@@ -13,6 +13,8 @@
       <view class="s-label">总正确率</view>
     </view>
   </view>
+  <!-- 第十五轮：学了不止一门语言时才出现，说明这个「总正确率」是跨语种合计的 -->
+  <view class="lang-note" wx:if="{{langNote}}">ℹ️ {{langNote}}</view>
 
   <view class="card speak-card">
     <view class="section-title">🎤 口语练习</view>

@@ -4,6 +4,7 @@ const storage = require('../../utils/storage')
 const { getWords, getLangMeta } = require('../../utils/words')
 const pager = require('../../utils/pager')
 const practiceTimer = require('../../utils/practice-timer')
+const feedback = require('../../utils/feedback')
 const kidMode = require('../../utils/kid-mode')
 const badges = require('../../utils/badges')
 
@@ -112,12 +113,15 @@ Page({
   },
 
   grade(e) {
+    practiceTimer.touch()
     const q = Number(e.currentTarget.dataset.q)
     const cur = this.data.current
     if (!cur) return
     storage.review(cur.id, q)
     // 错词本里答对（q>=1）就销掉一格，减到 0 这个词就毕业、下次刷新不再出现
     if (q >= 1) storage.clearLapse(cur.id)
+    // 第十五轮：答对/答错给一下触觉反馈
+    if (q === 0) feedback.warn(); else feedback.success()
     badges.check()
     const next = this.data.reviewIndex + 1
     if (next >= this.data.items.length) {

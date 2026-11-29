@@ -25,6 +25,11 @@ const logger = require('../../utils/logger')
 const shareCopy = require('../../utils/share-copy')
 const badges = require('../../utils/badges')
 
+// 评分转圈的最长等待（第十五轮）。插件回调在弱网下可能永远不来，
+// 而 scoring 一旦停在 true，那句「🔍 正在识别发音…」会一直挂着，
+// 连切到下一句都不消失 —— 用户只能退出页面重进。12 秒和 AI 评测的超时对齐。
+const SCORE_TIMEOUT = 12000
+
 // 跟读模式：word=单词 | sentence=句子 | dialogue=情景对话 | custom=自建素材
 Page({
   behaviors: [theme],
@@ -263,7 +268,9 @@ Page({
     // 同一个动作要渲染两轮，进度条会先显示上一张的数字再跳。
     this.setData(Object.assign({
       current: w, hasRecording: false, justRated: false,
-      score: null, recognized: '', playingMine: false, scoreDetail: null, wrongWords: [],
+      // 第十五轮：scoring 必须一起复位。原来的坑是某次评分没收到回调，
+      // 切到下一句时「正在识别发音…」还挂在上面，用户以为新这句已经在识别了。
+      score: null, scoring: false, recognized: '', playingMine: false, scoreDetail: null, wrongWords: [],
       comparing: false, shadowTip: '',
       aiLoading: false, aiFeedback: null,
       trainRecording: false, trainBusy: false, trainResult: null, trainErr: '',
@@ -712,8 +719,25 @@ Page({
       this.setData({ recording: true, hasRecording: false })
     } catch (e) {
       logger.warn('[speak] 录音启动失败', e)
+      // 第十五轮：这里原来只弹 toast。可 scoring 是在上面 start() 之前就设成 true 的，
+      // 录音没起来 → 识别器也不会有结果 → 「正在识别发音…」永久挂在页面上。
+      this.setData({ scoring: false })
       wx.showToast({ title: '录音启动失败', icon: 'none' })
+      return
     }
+    // 看门狗：只有真的开录了才需要等结果
+    this._startScoreWatchdog()
+  },
+
+  // 评分转圈的兜底（第十五轮）：三条收尾路径（出分 / 插件报错 / 到点）都靠它兜住。
+  // 不主动 cancel —— 回调里先判 !scoring 直接返回，同一次录音重复触发也没副作用。
+  _startScoreWatchdog() {
+    const that = this
+    this.later(function () {
+      if (!that.data.scoring) return
+      that.setData({ scoring: false })
+      wx.showToast({ title: '这次没识别出来，可以先自评', icon: 'none' })
+    }, SCORE_TIMEOUT)
   },
 
   stopRecord() {
@@ -832,6 +856,7 @@ Page({
 
   // ---------- 自评 / 翻页 ----------
   rate(e) {
+    practiceTimer.touch()
     const q = Number(e.currentTarget.dataset.q)
     if (!this.data.current || this.data.justRated) return
     const cur = this.data.current

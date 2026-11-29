@@ -86,3 +86,16 @@
 .theme-dark .kid-card .kid-line { color: #E6EBF5; }
 .theme-dark .kid-card .kid-num { color: #8FA8FF; }
 .theme-dark .kid-card .kid-tip { color: #9AA3B5; }
+
+/* 第十五轮：跨语种口径说明。只在学了不止一门语言时出现，所以可以放心占一行。 */
+.lang-note {
+  margin: -8rpx 8rpx 20rpx;
+  padding: 20rpx 24rpx;
+  background: #EEF3FF;
+  border: 1rpx solid #D6E0FF;
+  border-radius: 16rpx;
+  font-size: 24rpx;
+  line-height: 1.6;
+  color: #5A6474;
+}
+.theme-dark .lang-note { background: #2E3648; border-color: #3B455C; color: #C9D2E3; }

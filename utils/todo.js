@@ -1,0 +1,138 @@
+// 今日待练清单的唯一来源（第十五轮）。
+//
+// 为什么抽出来：这段逻辑原来只写在 pages/today/today.js 里，首页为了显示
+// 「N 项待办」自己另算了一遍 —— 而且只数了到期词：
+//
+//   const dueCount = kidMode.allowedWords(storage.getDueWords(lang), isKid).length
+//   <view class="cta-badge" wx:if="{{dueCount > 0}}">{{dueCount}} 项待办</view>
+//
+// 于是「当天没有到期词、但有 5 个错词」的人，首页徽标整块不渲染（wx:if 为假），
+// 看到的「今日待练」入口干干净净，他根本不会点进去 —— 而里面其实有 5 条该做的事。
+// 实测：dueCount 0 / 今日待练实际 2 项。
+//
+// 现在清单只由这里算，首页要的计数也从这里拿，两个数字不可能再分叉。
+const storage = require('./storage')
+const speaking = require('./speaking')
+const sentences = require('./sentences')
+const sentenceProgress = require('./sentence-progress')
+const kidMode = require('./kid-mode')
+const { getWords } = require('./words')
+
+// 清单里最多直接列出 10 条到期句子，超出的补一条「还有 N 条」
+const SENT_SHOW_MAX = 10
+
+// 同一个词可能既到期、又答错过，于是同时进「到期」和「错词」两栏。
+// 按优先级只留一条：到期 > 错词 > 口语重点 > 句子。
+const PRIORITY = { due: 0, wrong: 1, focus: 2, sent: 3, sentmore: 9 }
+// 注意不能写 `PRIORITY[t] || 9`：due 的优先级是 0，会被 || 当成假值抬到 9，
+// 结果「错词」反而压过「到期」。
+function rank(t) { const v = PRIORITY[t]; return v === undefined ? 9 : v }
+
+// 返回 { items, total, dueCount, wrongCount, focusCount, sentDueCount, allDone }
+// lang：当前语种；isKid：是否儿童档案（词与句子都按适龄分类过滤）
+function build(lang, isKid) {
+  const words = kidMode.allowedWords(getWords(lang), !!isKid)
+  const prog = storage.getProgress()
+  const now = Date.now()
+  const items = []
+
+  // 1) FSRS 到期词（学过且 dueAt<=now）
+  words.forEach(function (w) {
+    const p = prog[w.id]
+    if (p && p.dueAt <= now) {
+      items.push({
+        id: w.id, say: w.word, sayId: w.id, label: w.word, sub: w.meaning,
+        type: 'due', typeName: '复习', target: '/pages/learn/learn?mode=due'
+      })
+    }
+  })
+
+  // 2) 句子到期复习（句子/台词有自己的调度表，见 utils/sentence-progress.js）
+  //    只把「练过且到点」的句子放进来，没练过的句子不刷屏。
+  const sentItems = sentences.getAllItems(lang)
+  const sentProg = sentenceProgress.all()
+  const sentDue = []
+  sentItems.forEach(function (it) {
+    const p = sentProg[it.id]
+    if (p && p.dueAt && p.dueAt <= now) sentDue.push({ item: it, p: p })
+  })
+  sentDue.slice(0, SENT_SHOW_MAX).forEach(function (x) {
+    const it = x.item
+    items.push({
+      id: 's_' + it.id, say: it.word, sayId: it.id, label: it.word,
+      sub: '句子复习' + (x.p.lapses > 0 ? ' · 错过 ' + x.p.lapses + ' 次' : ''),
+      type: 'sent', typeName: '句子', target: 'due'
+    })
+  })
+  if (sentDue.length > SENT_SHOW_MAX) {
+    items.push({
+      id: 's_more', say: '', sayId: '', label: '还有 ' + (sentDue.length - SENT_SHOW_MAX) + ' 条到期句子',
+      sub: '点这里按顺序练完', type: 'sentmore', typeName: '句子', target: 'due'
+    })
+  }
+
+  // 3) 口语重点项（词 + 句 + 对话台词）
+  //    范围必须和统计页/徽章一致：getWords(lang) + sentences.getAllItems(lang)
+  speaking.getFocusItems(words.concat(sentItems)).forEach(function (it) {
+    items.push({
+      id: 'f_' + it.id, say: it.word, sayId: it.id, label: it.word,
+      sub: '重点复练 ×' + it.focusCount, type: 'focus', typeName: '口语',
+      target: '/pages/speak/speak?focus=1'
+    })
+  })
+
+  // 4) 错词本（lapses>0）
+  words.forEach(function (w) {
+    const p = prog[w.id]
+    if (p && p.lapses > 0) {
+      items.push({
+        id: 'w_' + w.id, say: w.word, sayId: w.id, label: w.word,
+        sub: '答错 ' + p.lapses + ' 次', type: 'wrong', typeName: '错词',
+        target: '/pages/wrong/wrong'
+      })
+    }
+  })
+
+  // 去重（第十二轮）：按优先级每个 sayId 只留一条，顺序按首次出现
+  const best = {}
+  items.forEach(function (it) {
+    if (!it.sayId) return
+    const cur = best[it.sayId]
+    if (!cur || rank(it.type) < rank(cur.type)) best[it.sayId] = it
+  })
+  const seen = {}
+  const list = []
+  items.forEach(function (it) {
+    if (!it.sayId) { list.push(it); return }
+    if (seen[it.sayId]) return
+    seen[it.sayId] = true
+    list.push(best[it.sayId])
+  })
+
+  // 三个数字也要跟着去重后的清单走，否则「待复习 3 + 错词 3」但列表只有 3 条
+  let dueCount = 0, wrongCount = 0, focusCount = 0
+  list.forEach(function (it) {
+    if (it.type === 'due') dueCount++
+    else if (it.type === 'wrong') wrongCount++
+    else if (it.type === 'focus') focusCount++
+  })
+
+  return {
+    items: list,
+    total: list.length,
+    dueCount: dueCount,
+    wrongCount: wrongCount,
+    focusCount: focusCount,
+    sentDueCount: sentDue.length,
+    allDone: list.length === 0
+  }
+}
+
+// 首页只要数字。单独留一个入口是为了让调用处读起来明确：
+// 「今日待练的徽标」和「今日待练页的列表」是同一份口径。
+function count(lang, isKid) {
+  const r = build(lang, !!isKid)
+  return { total: r.total, due: r.dueCount, wrong: r.wrongCount, focus: r.focusCount, sent: r.sentDueCount }
+}
+
+module.exports = { build: build, count: count, SENT_SHOW_MAX: SENT_SHOW_MAX, PRIORITY: PRIORITY }

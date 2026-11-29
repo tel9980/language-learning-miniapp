@@ -2276,7 +2276,9 @@ async function runTailTests() {
 
     // 上一次儿童模式只过滤了学习页和测验，听写/今日待练/总数全漏了
     ok(/kidMode\.allowedWords/.test(read('pages/dictation/dictation.js')), '听写按适龄分类取词')
-    ok(/kidMode\.allowedWords/.test(read('pages/today/today.js')), '今日待练按适龄分类取词')
+    // 第十五轮：今日待练的取词逻辑收口到 utils/todo.js，所以这条断言跟着搬家
+    ok(/kidMode\.allowedWords/.test(read('utils/todo.js')), '今日待练按适龄分类取词（utils/todo.js）')
+    ok(/todo\.build\(/.test(read('pages/today/today.js')), '今日待练页要调 utils/todo.js 的 build()')
     ok(/allowedWords\(getWords\(lang\), isKid\)/.test(read('pages/learn/learn.js')), '学习页总数跟着过滤走')
     ok(/kidMode\.allowedWords/.test(read('pages/quiz/quiz.js')), '测验统一走 allowedWords')
 
@@ -2755,10 +2757,11 @@ async function runTailTests() {
     ok(/if \(q >= 1\) storage\.clearLapse\(cur\.id\)/.test(wrongSrcR), '错词本答对要销错词标记')
 
     // R4 今日待练去重：同一个词既到期又答错过，会同时进「到期」和「错词」两栏
-    const todaySrcR = read('pages/today/today.js')
-    ok(/const PRIORITY = \{ due: 0, wrong: 1, focus: 2, sent: 3, sentmore: 9 \}/.test(todaySrcR),
+    // 第十五轮：去重逻辑从 pages/today/today.js 搬到 utils/todo.js（首页徽标也要用同一份）
+    const todoSrcR = read('utils/todo.js')
+    ok(/const PRIORITY = \{ due: 0, wrong: 1, focus: 2, sent: 3, sentmore: 9 \}/.test(todoSrcR),
       '今日待练要按类型优先级去重')
-    ok(/return v === undefined \? 9 : v/.test(todaySrcR),
+    ok(/return v === undefined \? 9 : v/.test(todoSrcR),
       '优先级不能用 || 取默认值（due 是 0，会被抬成 9，错词反而压过到期）')
 
     // R5 徽章解锁提示：compute() 以前只有统计页调用，解锁了当时看不到
@@ -3173,6 +3176,208 @@ async function runTailTests() {
     ok(/已同意，可以录音了[^}]*icon: 'none'/.test(read('pages/voiceprint/voiceprint.js')), '「已同意，可以录音了」9 字要改 icon:none')
     ok(/到期句子复习完成！[\s\S]{0,60}?icon: 'none'/.test(read('pages/speak/speak.js')), '「到期句子复习完成！」9 字要改 icon:none')
     ok(/已存入「我的素材」[^}]*icon: 'none'/.test(searchSrcT), '「已存入「我的素材」」9 字要改 icon:none')
+  })()
+
+  // ---------- U. 第十五轮：评分卡死 / 徽标口径 / 空闲计时 / 触觉反馈 / 轮末重练 ----------
+
+  // U1 口语页评分永久转圈：三条收尾路径（出分 / 插件报错 / 到点兜底）任何一条漏了都会挂着
+  ;(function () {
+    const src = read('pages/speak/speak.js')
+    ok(/const SCORE_TIMEOUT = 12000/.test(src), '评分要有 12 秒兜底超时')
+    ok(/this\._startScoreWatchdog\(\)/.test(src), '开录之后要挂看门狗')
+    ok(/if \(!that\.data\.scoring\) return/.test(src),
+      '看门狗触发前要先判 scoring，避免和正常出分重复弹 toast')
+    ok(/catch \(e\) \{\n      logger\.warn\('\[speak\] 录音启动失败', e\)[\s\S]{0,220}this\.setData\(\{ scoring: false \}\)/,
+      '录音启动抛错时要把 scoring 复位（原来只弹 toast，转圈永远不结束）')
+    ok(/score: null, scoring: false, recognized: ''/.test(src), 'next() 切下一句时要把 scoring 复位')
+  })()
+
+  // U2 首页「今日待练」徽标口径：原来和「单词学习」共用 dueCount，只数到期词，
+  //    当天没有到期词但有错词时徽标整块不渲染 → 入口看着是空的
+  ;(function () {
+    const todoMod = require('../utils/todo')
+    ok(typeof todoMod.build === 'function' && typeof todoMod.count === 'function',
+      'utils/todo.js 要导出 build / count（首页与今日待练共用一份口径）')
+    eq(todoMod.SENT_SHOW_MAX, 10, '句子到期最多展示 10 条')
+    const idxSrc = read('pages/index/index.js')
+    ok(/const todo = require\('\.\.\/\.\.\/utils\/todo'\)/.test(idxSrc), '首页要 require utils/todo')
+    ok(/todo\.count\(lang, !!this\.data\.isKid\)\.total/.test(idxSrc), '首页徽标要用 todo.count 的总数')
+    const idxWxml = read('pages/index/index.wxml')
+    ok(/wx:if="\{\{todoCount > 0\}\}"/.test(idxWxml), '徽标按 todoCount 显示，不再用 dueCount')
+    ok(/\{\{todoCount\}\} 项待办/.test(idxWxml), '徽标文案要显示 todoCount')
+    // 真跑：同一个词既到期又答错时不能重复占两条
+    const stT = require('../utils/storage')
+    const lang = stT.getCurrentLang()
+    const w = require('../utils/words').getWords(lang)[0]
+    stT.review(w.id, 0)
+    stT.flushAll()
+    const r = todoMod.build(lang, false)
+    const ids = r.items.map(function (it) { return it.sayId })
+    ok(new Set(ids).size === ids.length, '今日待练不能有重复条目')
+    ok(r.total === r.items.length, 'total 要等于去重后的条数')
+  })()
+
+  // U3 练习时长跳过空闲：原来只有 3 秒下限、没有上限，手机开着页面去吃饭回来能记成两小时
+  ;(function () {
+    const timerMod = require('../utils/practice-timer')
+    eq(timerMod.IDLE_MS, 90000, '单段空闲上限 90 秒')
+    ok(/practiceTimer\.touch\(\)/.test(read('pages/learn/learn.js')), '学习页评分要打点')
+    ok(/practiceTimer\.touch\(\)/.test(read('pages/quiz/quiz.js')), '测验选答案要打点')
+    ok(/practiceTimer\.touch\(\)/.test(read('pages/dictation/dictation.js')), '听写播放/提交要打点')
+    ok(/practiceTimer\.touch\(\)/.test(read('pages/today/today.js')), '今日待练要打点')
+    ok(/practiceTimer\.touch\(\)/.test(read('pages/wrong/wrong.js')), '错词本作答要打点')
+    ok(/practiceTimer\.touch\(\)/.test(read('pages/speak/speak.js')), '口语评分要打点')
+
+    const st3 = require('../utils/storage')
+    const realNow = Date.now
+    let fake = 1700000000000
+    Date.now = function () { return fake }
+    const baseOf = function () { st3.flush(); return st3.getPracticeSeconds() }
+    try {
+      // 一直在练：每 30 秒评一次，10 分钟
+      let b = baseOf()
+      timerMod.start(false)
+      for (let i = 0; i < 20; i++) { fake += 30000; timerMod.touch() }
+      timerMod.stop()
+      eq(st3.getPracticeSeconds() + 0 - b, 600, '一直在练 10 分钟要记满 600 秒')
+
+      // 开着页面走了 3 小时：只算 90 秒
+      b = baseOf()
+      timerMod.start(false)
+      fake += 3 * 3600 * 1000
+      timerMod.stop()
+      eq(st3.getPracticeSeconds() + 0 - b, 90, '离开 3 小时只记 90 秒（空闲封顶）')
+
+      // 练 2 分钟 + 走 1 小时 + 再练 5 分钟
+      b = baseOf()
+      timerMod.start(false)
+      for (let i = 0; i < 4; i++) { fake += 30000; timerMod.touch() }
+      fake += 3600 * 1000
+      timerMod.touch()
+      for (let i = 0; i < 10; i++) { fake += 30000; timerMod.touch() }
+      timerMod.stop()
+      eq(st3.getPracticeSeconds() + 0 - b, 120 + 90 + 300, '中间那段空闲只补 90 秒')
+
+      // 切进来 2 秒就走：不记
+      b = baseOf()
+      timerMod.start(false)
+      fake += 2000
+      timerMod.stop()
+      eq(st3.getPracticeSeconds() + 0 - b, 0, '少于 3 秒不记（误触）')
+    } finally {
+      Date.now = realNow
+      timerMod.reset()
+    }
+  })()
+
+  // U4 「总正确率」口径：stats 是按档案累加、不分语种，同页的词汇分布按当前语种 → 至少要说清楚
+  ;(function () {
+    const src = read('pages/stats/stats.js')
+    ok(/const learnedLangs = \{\}/.test(src), '要统计学过的语种')
+    ok(/const langCount = Object\.keys\(learnedLangs\)\.length/.test(src), '要数语种个数')
+    ok(/langCount > 1/.test(src), '只有学了不止一门语言时才提示口径')
+    ok(/langNote: langNote/.test(src), 'langNote 要进 setData')
+    ok(/class="lang-note" wx:if="\{\{langNote\}\}"/.test(read('pages/stats/stats.wxml')), '统计页要有口径说明行')
+    ok(/\.theme-dark \.lang-note/.test(read('pages/stats/stats.wxss')), '口径说明要有深色样式')
+  })()
+
+  // U5 触觉反馈：success() 原来震两下（vibrate 一下 + playTone 里又 vibrateShort 一下）
+  ;(function () {
+    // 只查代码，不查注释 —— feedback.js 的文件头注释里写了「删掉 playTone」的原因
+    const src = read('utils/feedback.js').split('\n').filter(function (l) { return !/^\s*\/\//.test(l) }).join('\n')
+    ok(!/playTone/.test(src), '删掉 playTone 空壳（它只是又调了一次 vibrateShort）')
+    const fb = require('../utils/feedback')
+    const savedShort = global.wx.vibrateShort
+    const savedLong = global.wx.vibrateLong
+    let short = 0
+    let long = 0
+    global.wx.vibrateShort = function () { short++ }
+    global.wx.vibrateLong = function () { long++ }
+    try {
+      fb.success()
+      eq(short, 1, 'success() 只震一次')
+      eq(long, 0, 'success() 不震长震')
+      fb.warn()
+      eq(short, 2, 'warn() 也是一次轻震')
+      fb.tap()
+      eq(short, 3, 'tap() 轻震一次')
+    } finally {
+      global.wx.vibrateShort = savedShort
+      global.wx.vibrateLong = savedLong
+    }
+  })()
+
+  // U6 触觉反馈接线：以前只有口语页有，学习/测验/听写/错词本安静地答完像没点上
+  ;(function () {
+    ok(/feedback\.warn\(\); else feedback\.success\(\)/.test(read('pages/learn/learn.js')), '学习页评分要有触觉反馈')
+    ok(/feedback\.success\(\); else feedback\.warn\(\)/.test(read('pages/quiz/quiz.js')), '测验判定要有触觉反馈')
+    ok(/feedback\.success\(\); else feedback\.warn\(\)/.test(read('pages/dictation/dictation.js')), '听写判定要有触觉反馈')
+    ok(/feedback\.warn\(\); else feedback\.success\(\)/.test(read('pages/wrong/wrong.js')), '错词本作答要有触觉反馈')
+    ok(/feedback\.success\(\)/.test(read('pages/today/today.js')), '今日待练标「会了」要有触觉反馈')
+  })()
+
+  // U7 学习页轮末：答错的词按 FSRS 要 10 分钟后才到期，所以练完根本没法马上再过一遍
+  ;(function () {
+    const src = read('pages/learn/learn.js')
+    ok(/_retryRound\(/.test(src), '要有「再练一遍」的入口')
+    ok(/this\._roundWrong = \[\]/.test(src), '每轮开始要清空本轮的错词')
+    ok(/有 ' \+ wrong\.length \+ ' 个词没记住/.test(src), '轮末要说清错了几个')
+    ok(/if \(res\.confirm\) \{ that\._retryRound\(wrong\); return \}/.test(src), '点「再练一遍」走重练队列')
+
+    const savedBehavior = global.Behavior
+    const savedPage = global.Page
+    const savedGetApp = global.getApp
+    const savedModal = global.wx.showModal
+    const savedToast = global.wx.showToast
+    const savedNetwork = global.wx.getNetworkType
+    global.Behavior = function (o) { return o || {} }
+    let def = null
+    global.Page = function (o) { def = o; return o }
+    global.getApp = function () { return { globalData: {}, isOnline: () => true, refreshTheme() {} } }
+    global.wx.getNetworkType = function (o) { if (o && o.success) o.success({ networkType: 'mobile' }) }
+    const realNow = Date.now
+    let fake = realNow()
+    Date.now = function () { return fake }
+    let modals = []
+    global.wx.showModal = function (o) { modals.push(o) }
+    global.wx.showToast = function () {}
+    try {
+      delete require.cache[require.resolve('../pages/learn/learn.js')]
+      require('../pages/learn/learn.js')
+      const inst = Object.assign({}, def)
+      inst.data = JSON.parse(JSON.stringify(def.data || {}))
+      inst.setData = function (o, cb) { Object.assign(this.data, o); if (cb) cb.call(this) }
+      ;(def.behaviors || []).forEach(function (b) {
+        Object.assign(inst.data, b.data || {})
+        Object.assign(inst, b.methods || {})
+      })
+      inst.data.mode = 'new'
+      inst.load()
+      const n = (inst._queue || []).length
+      ok(n >= 3, '学习页要有队列才能测轮末')
+      // 前两张答错，其余答对
+      for (let i = 0; i < n; i++) {
+        fake += 400
+        inst.rate({ currentTarget: { dataset: { q: i < 2 ? 0 : 5 } } })
+      }
+      eq((inst._roundWrong || []).length, 2, '本轮记下 2 个答错的词')
+      eq(modals.length, 1, '轮末弹一次「再练一遍」')
+      ok(/有 2 个词没记住/.test(modals[0].content), '弹窗要说清错了 2 个')
+      modals[0].success({ confirm: true })
+      eq((inst._queue || []).length, 2, '重练队列就是刚才答错的 2 个词')
+      ok(!!(inst.data.current && inst.data.current.word), '重练队列里必须是词对象，不是 id 字符串')
+      eq(inst.data.index, 0, '重练要从第一张开始')
+    } finally {
+      Date.now = realNow
+      global.wx.showModal = savedModal
+      global.wx.showToast = savedToast
+      global.wx.getNetworkType = savedNetwork
+      global.Behavior = savedBehavior
+      global.Page = savedPage
+      global.getApp = savedGetApp
+      // 清掉缓存，后面单独的页面冒烟测试才能重新触发 Page()
+      delete require.cache[require.resolve('../pages/learn/learn.js')]
+    }
   })()
 
   // K. 对练（我说中文，给我目标语言的说法）

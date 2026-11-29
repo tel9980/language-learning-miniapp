@@ -10,6 +10,7 @@ const quiz = require('../../utils/quiz')
 const dictation = require('../../utils/dictation')
 const audio = require('../../utils/audio')
 const practiceTimer = require('../../utils/practice-timer')
+const feedback = require('../../utils/feedback')
 const pageTimers = require('../../utils/page-timers')
 const screen = require('../../utils/screen')
 const badges = require('../../utils/badges')
@@ -107,6 +108,7 @@ Page({
   },
 
   play() {
+    practiceTimer.touch()
     const cur = this.data.current
     if (!cur) return
     const that = this
@@ -133,6 +135,7 @@ Page({
   onInput(e) { this.setData({ input: e.detail.value }) },
 
   submit() {
+    practiceTimer.touch()
     if (this.data.revealed) return
     const val = String(this.data.input || '').trim()
     if (!val) return
@@ -157,6 +160,8 @@ Page({
       // 同上：听写答对也算「真的记住了」，销掉一格错词标记
       if (right) storage.clearLapse(cur.id)
     }
+    // 第十五轮：答对/答错给一下触觉反馈
+    if (right) feedback.success(); else feedback.warn()
     // 徽章解锁提示（第十二轮）：以前只有统计页会算，解锁了当时看不到
     badges.check()
     this.setData({

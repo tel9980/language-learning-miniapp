@@ -7,6 +7,9 @@ const family = require('../../utils/family')
 const { getLangMeta, LANG_KEYS } = require('../../utils/lang')
 const modePicker = require('../../utils/mode-picker')
 const kidMode = require('../../utils/kid-mode')
+// 今日待练清单（第十五轮）：徽标的数字必须和点进去看到的条数一致，
+// 所以两边都读 utils/todo.js，不在首页另算一遍。
+const todo = require('../../utils/todo')
 const shareCopy = require('../../utils/share-copy')
 const prompt = require('../../utils/prompt')
 
@@ -19,7 +22,7 @@ const _firstLangMeta = getLangMeta(storage.getCurrentLang())
 Page({
   behaviors: [theme],
   data: {
-    stats: {}, today: {}, mastered: 0, dueCount: 0,
+    stats: {}, today: {}, mastered: 0, dueCount: 0, todoCount: 0,
     lang: storage.getCurrentLang(), langName: _firstLangMeta.name, langFlag: _firstLangMeta.flag,
     dailyGoal: 20, goalPercent: 0, goalTip: '',
     speakCount: 0, focusCount: 0, unreadComments: 0,
@@ -69,7 +72,10 @@ Page({
     const today = storage.getToday()
     // 儿童模式下首页的「N 待复习」要和学习页真正能练到的数量一致，
     // 否则会写「5 待复习」、点进去一条都没有（见 utils/kid-mode.js）
+    // 单词学习入口的「N 待复习」：只对到期词负责，所以还是只数词
     const dueCount = kidMode.allowedWords(storage.getDueWords(lang), !!this.data.isKid).length
+    // 今日待练入口的「N 项待办」：到期词 + 错词 + 口语重点 + 到期句子，去重后
+    const todoCount = todo.count(lang, !!this.data.isKid).total
     const mastered = storage.getMasteredCount(lang)
     const dailyGoal = storage.getSettings().dailyGoal || 20
     const goalPercent = Math.min(100, Math.round(today.reviewed / dailyGoal * 100))
@@ -78,7 +84,7 @@ Page({
     const focusCount = speaking.getFocusWords(lang).length
     app.globalData.lang = lang
     const showFirstTip = !storage.getFirstTipClosed() && storage.getPracticeDayCount() <= 3
-    this.setData({ stats, today, dueCount, mastered, lang, langName: meta.name, langFlag: meta.flag, dailyGoal, goalPercent, goalTip, speakCount, focusCount, unreadComments: family.unreadComments(), myName: p.name, myAvatar: p.avatar, modeName: modeNames[p.mode] || '标准', showFirstTip })
+    this.setData({ stats, today, dueCount, todoCount, mastered, lang, langName: meta.name, langFlag: meta.flag, dailyGoal, goalPercent, goalTip, speakCount, focusCount, unreadComments: family.unreadComments(), myName: p.name, myAvatar: p.avatar, modeName: modeNames[p.mode] || '标准', showFirstTip })
   },
   // 新手提示条：关掉就永久记住（不是「今天不再显示」——这条只对头几天有用）
   closeFirstTip() {

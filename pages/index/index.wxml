@@ -59,7 +59,9 @@
       <view class="cta-title">今日待练</view>
       <view class="cta-sub">复习 · 口语重点 · 错词，一处全看清</view>
     </view>
-    <view class="cta-badge" wx:if="{{dueCount > 0}}">{{dueCount}} 项待办</view>
+    <!-- 第十五轮：原来这里和「单词学习」共用 dueCount（只数到期词），
+         当天没有到期词但有错词时徽标整块不渲染，入口看着空空的，用户不会点进去。 -->
+    <view class="cta-badge" wx:if="{{todoCount > 0}}">{{todoCount}} 项待办</view>
     <view class="arrow">›</view>
   </view>
 

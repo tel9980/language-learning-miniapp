@@ -7,6 +7,7 @@ const audio = require('../../utils/audio')
 const localAudio = require('../../utils/local-audio')
 const kidMode = require('../../utils/kid-mode')
 const practiceTimer = require('../../utils/practice-timer')
+const feedback = require('../../utils/feedback')
 const pageTimers = require('../../utils/page-timers')
 const badges = require('../../utils/badges')
 
@@ -106,6 +107,7 @@ Page({
     // 队列只在页面内部流转，不进 data：400 词的队列约 60KB，
     // 每次都塞进 setData 会让切页明显发卡，页面其实只需要「当前」和「共几条」。
     this._queue = list
+    this._roundWrong = []
     this._roundSig = this._sig()
     this.setData({
       queueLen: list.length,
@@ -124,6 +126,8 @@ Page({
   goSpeak() { nav.go('/pages/speak/speak') },
   goStats() { nav.go('/pages/stats/stats') },
   flip() {
+    // 第十五轮：翻卡也算「在练」，否则一直翻卡不算操作、休息计时会被判成空闲
+    practiceTimer.touch()
     // 刚滑动过就不要当成点击（同一次抬手会先 touchend 再 tap）。
     // 第十四轮：这里原来靠一个 300ms 的定时器复位 _swiped，而 onHide 会 pageTimers.clear(this)
     // 把它清掉 → 滑一下再切页，_swiped 永远为 true，卡片永久点不动（tabBar 页实例常驻，
@@ -155,17 +159,29 @@ Page({
     return false
   },
   rate(e) {
+    practiceTimer.touch()
     const q = Number(e.currentTarget.dataset.q)
     const w = this.data.current
     if (!w) return
     if (this._tooFast()) return
     storage.review(w.id, q)
+    // 第十五轮：记下这一轮答错的词，练完可以立刻重练（见 _advance）
+    if (q === 0) {
+      // 存的是词对象本身，不是 id —— 重练时队列要直接能被 setData 拿去渲染
+      const rw = this._roundWrong || (this._roundWrong = [])
+      let dup = false
+      for (let i = 0; i < rw.length; i++) { if (rw[i] && rw[i].id === w.id) { dup = true; break } }
+      if (!dup) rw.push(w)
+    }
+    // 第十五轮：答对/答错给一下触觉反馈（以前只有口语页有，安静地评完一张卡像没点上）
+    if (q === 0) feedback.warn(); else feedback.success()
     // 徽章解锁提示（第十二轮）：以前只有统计页会算徽章，解锁了当时看不到
     badges.check()
     this._advance()
   },
   // 「早就认识」：这词不用学，直接推到最远间隔，别再当新词推给我
   markKnown() {
+    practiceTimer.touch()
     const w = this.data.current
     if (!w) return
     if (this._tooFast()) return
@@ -187,9 +203,44 @@ Page({
       this.setData({ index: nextIndex, current: queue[nextIndex], flipped: false })
       if (queue[nextIndex + 1]) audio.prefetch(queue[nextIndex + 1].id)
     } else {
-      wx.showToast({ title: '本轮完成！', icon: 'success' })
-      this.later(() => this.load(), 600)
+      // 第十五轮：原来这里只有一句「本轮完成！」的 toast。答错的词按 FSRS 要 10 分钟后
+      // 才到期，也就是说刚练完根本没法马上重练一遍 —— 想巩固只能去错词本里翻。
+      // 现在直接给出「再练这 N 个」，走的是同一套队列，不改任何进度数据。
+      const wrong = this._roundWrong || []
+      if (!wrong.length) {
+        wx.showToast({ title: '本轮完成！', icon: 'success' })
+        this.later(() => this.load(), 600)
+        return
+      }
+      const that = this
+      wx.showModal({
+        title: '这一轮练完了',
+        content: '有 ' + wrong.length + ' 个词没记住。要不要现在再过一遍？',
+        confirmText: '再练一遍',
+        cancelText: '先歇会儿',
+        success(res) {
+          if (res.confirm) { that._retryRound(wrong); return }
+          that.load()
+        },
+        // 弹窗被系统打断（来电、切后台）时也要把页面恢复成「可以继续」的状态
+        fail() { that.load() }
+      })
     }
+  },
+  // 只把这一轮答错的词排成新一轮，不写进度、不动到期时间
+  _retryRound(wrong) {
+    this._queue = wrong.slice()
+    this._roundWrong = []
+    this._roundSig = this._sig()
+    this.setData({
+      queueLen: this._queue.length,
+      index: 0,
+      current: this._queue[0],
+      flipped: false,
+      catEmpty: false
+    })
+    if (this._queue[1]) audio.prefetch(this._queue[1].id)
+    wx.showToast({ title: '再过一遍这 ' + this._queue.length + ' 个', icon: 'none' })
   },
   // ---- 滑动手势 ----
   // 没翻面时左右滑 = 翻面（都表示「让我看看答案」）；

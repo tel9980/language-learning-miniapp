@@ -15,6 +15,8 @@ const { getWords } = require('../../utils/words')
 const modePicker = require('../../utils/mode-picker')
 const pageTimers = require('../../utils/page-timers')
 const chartPalette = require('../../utils/chart-palette')
+const { langOfId, getLangMeta } = require('../../utils/lang')
+const sentenceProgress = require('../../utils/sentence-progress')
 
 const app = getApp()
 
@@ -29,7 +31,8 @@ Page({
     levels: [], days: [], speak: {},
     calendar: [], unlockedCount: 0, badges: [], shareTitle: '',
     feedbackEnabled: true, fontScale: 1, darkMode: false, ttsCacheKb: 0, voiceprintAgreed: false,
-    recCount: 0, recKb: 0, recMaxMb: 6, recText: '还没录过'
+    recCount: 0, recKb: 0, recMaxMb: 6, recText: '还没录过',
+    langNote: ''
   },
   // 定时器登记（第十一轮）：导入成功后 800/900ms reLaunch
   later(fn, ms) { return pageTimers.later(this, fn, ms) },
@@ -70,8 +73,25 @@ Page({
     const speakDaily = speaking.getDaily()
 
     // 总正确率
+    // 第十五轮：stats.totalReviews / totalCorrect 是按「档案」累加的，不分语种；
+    // 而同一页的「掌握分布」「词汇分布」是按 getWords(lang) 算的当前语种。
+    // 学了英语又练过日语的用户，等于把两门语言的正确率压在一张只有一门语言的图上面。
+    // 这里不改表结构（要迁移老数据），只把口径说清楚。
     const accuracy = stats.totalReviews > 0
       ? Math.round(stats.totalCorrect / stats.totalReviews * 100) : 0
+    const learnedLangs = {}
+    Object.keys(prog).forEach(function (id) {
+      const l = langOfId(id)
+      if (l) learnedLangs[l] = true
+    })
+    Object.keys(sentenceProgress.all()).forEach(function (id) {
+      const l = langOfId(id)
+      if (l) learnedLangs[l] = true
+    })
+    const langCount = Object.keys(learnedLangs).length
+    const langNote = langCount > 1
+      ? '「总正确率」是 ' + langCount + ' 个语种合计的；下面的词汇分布只看「' + getLangMeta(lang).name + '」。'
+      : ''
 
     // 掌握分布：按 level 0..6 分桶
     const names = ['生词', '初识', '熟悉', '巩固', '掌握', '熟练', '精通']
@@ -145,7 +165,7 @@ Page({
       dailyGoal: settings.dailyGoal || 20,
       feedbackEnabled: settings.feedbackEnabled !== false,
       voiceprintAgreed: !!settings.voiceprintAgreed,
-      practiceMin: practiceMin,
+      practiceMin: practiceMin, langNote: langNote,
       todayLearned: (storage.getToday() || {}).learned || 0,
       kidAiUnlocked: storage.getKidAiUnlocked(),
       kidTip: practiceMin >= 30 ? '今天够啦，休息一下，明天再来。'

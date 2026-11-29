@@ -6,6 +6,7 @@ const quiz = require('../../utils/quiz')
 const sentences = require('../../utils/sentences')
 const sentenceProgress = require('../../utils/sentence-progress')
 const practiceTimer = require('../../utils/practice-timer')
+const feedback = require('../../utils/feedback')
 const kidMode = require('../../utils/kid-mode')
 const badges = require('../../utils/badges')
 
@@ -73,6 +74,7 @@ Page({
     })
   },
   choose(e) {
+    practiceTimer.touch()
     if (this.data.revealed) return
     this.setData({ selected: e.currentTarget.dataset.val })
   },
@@ -105,6 +107,8 @@ Page({
     } else {
       storage.quizAnswer(right)
     }
+    // 第十五轮：答对/答错给一下触觉反馈
+    if (right) feedback.success(); else feedback.warn()
     // 徽章解锁提示（第十二轮）：以前只有统计页会算，解锁了当时看不到
     badges.check()
     const patch = {
