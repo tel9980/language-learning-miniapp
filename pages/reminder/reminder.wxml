@@ -13,7 +13,7 @@
 
   <view class="card setting-row">
     <view class="label">开启提醒偏好<text class="tag-off" wx:if="{{!supported}}">仅记录</text></view>
-    <view class="switch {{enabled?'on':''}} {{supported ? '' : 'off-disabled'}}" bindtap="toggle"><view class="knob"></view></view>
+    <view class="switch {{enabled?'on':''}} {{supported ? '' : 'off-disabled'}}" bindtap="toggle" aria-role="button"><view class="knob"></view></view>
   </view>
   <view class="card setting-row">
     <view class="label">提醒时间</view>

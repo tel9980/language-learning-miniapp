@@ -4,7 +4,7 @@
     <view class="muted">每人一份独立进度，互不干扰</view>
   </view>
 
-  <view wx:for="{{profiles}}" wx:key="id" class="profile card {{item.isCurrent?'current':''}}" bindtap="choose" data-id="{{item.id}}">
+  <view wx:for="{{profiles}}" wx:key="id" class="profile card {{item.isCurrent?'current':''}}" bindtap="choose" data-id="{{item.id}}" aria-role="button">
     <view class="avatar">{{item.avatar}}</view>
     <view class="info">
       <view class="name-row">
@@ -14,20 +14,20 @@
       </view>
       <view class="muted">连续 {{item.streak}} 天 · 已学 {{item.learned}} 词</view>
     </view>
-    <view class="actions" catchtap="noop">
-      <view class="mini-btn" catchtap="rename" data-id="{{item.id}}">改名</view>
-      <view class="mini-btn danger" wx:if="{{!item.isCurrent}}" catchtap="remove" data-id="{{item.id}}">删除</view>
+    <view class="actions" catchtap="noop" aria-role="button">
+      <view class="mini-btn" catchtap="rename" data-id="{{item.id}}" aria-role="button">改名</view>
+      <view class="mini-btn danger" wx:if="{{!item.isCurrent}}" catchtap="remove" data-id="{{item.id}}" aria-role="button">删除</view>
     </view>
     <!-- 模式直接摊开成三个 chip：以前藏在一个「模式」按钮 + ActionSheet 里，
          一次只能看一项，还容易点错人。 -->
-    <view class="mode-row" catchtap="noop">
+    <view class="mode-row" catchtap="noop" aria-role="button">
       <view wx:for="{{modes}}" wx:key="key" wx:for-item="m"
             class="mode-chip {{item.mode === m.key ? 'on' : ''}}"
-            catchtap="pickMode" data-id="{{item.id}}" data-mode="{{m.key}}">{{m.name}}</view>
+            catchtap="pickMode" data-id="{{item.id}}" data-mode="{{m.key}}" aria-role="button">{{m.name}}</view>
     </view>
   </view>
 
-  <view class="add-btn" bindtap="addProfile">＋ 新增家人档案</view>
+  <view class="add-btn" bindtap="addProfile" aria-role="button">＋ 新增家人档案</view>
 
   <view class="card tip-card">
     <view class="muted tip">切换档案后，首页、口语、学习、测验、统计里的数据都会跟着切换。数据只存在这台设备的微信里，不会上传。</view>

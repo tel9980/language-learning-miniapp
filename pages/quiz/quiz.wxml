@@ -24,7 +24,7 @@
       <view class="options" wx:if="{{current.type==='choice'||current.type==='sent'}}">
         <view wx:for="{{current.options}}" wx:key="*this" wx:for-index="oi"
               class="option {{selected===item?'selected':''}} {{revealed?(item===current.answer?'right':(selected===item?'wrong':'')):''}}"
-              bindtap="choose" data-val="{{item}}">
+              bindtap="choose" data-val="{{item}}" aria-role="button">
           <text class="opt-letter">{{indexLetters[oi]}}</text>{{item}}
         </view>
       </view>

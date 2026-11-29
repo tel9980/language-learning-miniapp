@@ -99,3 +99,7 @@
   color: #5A6474;
 }
 .theme-dark .lang-note { background: #2E3648; border-color: #3B455C; color: #C9D2E3; }
+
+/* 上次备份时间（第十六轮） */
+.backup-line { font-size: 24rpx; color: #5A6474; margin: 4rpx 0 8rpx; }
+.theme-dark .backup-line { color: #C9D2E3; }

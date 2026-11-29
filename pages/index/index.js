@@ -29,7 +29,10 @@ Page({
     myName: '我', myAvatar: '😀', modeName: '标准',
     // 新手提示条（第十三轮）：首页有 11 个入口卡平铺，第一次打开的人不知道点哪个。
     // 只在「练过的天数 ≤ 3 天 且 没关过」时出现，点「知道了」永久不再出现。
-    showFirstTip: false
+    showFirstTip: false,
+    // 备份提醒条（第十六轮）：学了 50 个词以上、又 30 天没备份（或从没备份）才出现，
+    // 关一次 30 天后再提。数据丢了才想起备份是最常见的后悔。
+    showBackupTip: false
   },
   // 第九轮：首页的「今日复习目标」卡片原来点不动，改目标要进「统计 → 使用设置」，
   // 而这张卡是每天都要看一眼的地方。现在点一下就能改。
@@ -84,7 +87,17 @@ Page({
     const focusCount = speaking.getFocusWords(lang).length
     app.globalData.lang = lang
     const showFirstTip = !storage.getFirstTipClosed() && storage.getPracticeDayCount() <= 3
-    this.setData({ stats, today, dueCount, todoCount, mastered, lang, langName: meta.name, langFlag: meta.flag, dailyGoal, goalPercent, goalTip, speakCount, focusCount, unreadComments: family.unreadComments(), myName: p.name, myAvatar: p.avatar, modeName: modeNames[p.mode] || '标准', showFirstTip })
+    // 备份提醒：学过 50 个词才值得提醒（刚上手没什么可丢的），
+    // 上次备份超过 30 天或从没备份过，且距上次提醒也已满 30 天
+    const DAY = 86400000
+    const now = Date.now()
+    const learnedTotal = (stats && stats.totalLearned) || 0
+    const lastBk = storage.getLastBackupAt()
+    const bkDays = lastBk ? Math.floor((now - lastBk) / DAY) : -1
+    const stale = bkDays < 0 || bkDays >= 30
+    const tipGapOk = now - storage.getBackupTipAt() > 30 * DAY
+    const showBackupTip = !showFirstTip && learnedTotal >= 50 && stale && tipGapOk
+    this.setData({ stats, today, dueCount, todoCount, mastered, lang, langName: meta.name, langFlag: meta.flag, dailyGoal, goalPercent, goalTip, speakCount, focusCount, unreadComments: family.unreadComments(), myName: p.name, myAvatar: p.avatar, modeName: modeNames[p.mode] || '标准', showFirstTip, showBackupTip })
   },
   // 新手提示条：关掉就永久记住（不是「今天不再显示」——这条只对头几天有用）
   closeFirstTip() {
@@ -94,6 +107,16 @@ Page({
   goLearnFromTip() {
     this.closeFirstTip()
     wx.switchTab({ url: '/pages/learn/learn' })
+  },
+  // 备份提示：点「去备份」直接进统计页，不常驻、不挡操作
+  goBackup() {
+    storage.setBackupTipAt(Date.now())
+    this.setData({ showBackupTip: false })
+    wx.switchTab({ url: '/pages/stats/stats' })
+  },
+  closeBackupTip() {
+    storage.setBackupTipAt(Date.now())
+    this.setData({ showBackupTip: false })
   },
   switchLang() {
     const langs = LANG_KEYS

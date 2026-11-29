@@ -73,3 +73,11 @@
 .theme-dark .first-tip-title { color: #8FA8FF; }
 .theme-dark .first-tip-text { color: #9AA3B5; }
 .theme-dark .first-tip-close { color: #8A94A6; }
+/* 备份提醒条（第十六轮）：用琥珀色区分，别和「第一次用？」的蓝色混在一起 */
+.backup-tip { background: #FFF8E8; border-color: #F3E2BC; }
+.backup-tip .first-tip-title { color: #8A5A00; }
+.backup-tip .first-tip-text { color: #6B5A3A; }
+.backup-tip .first-tip-go { background: #E4A94A; color: #fff; }
+.theme-dark .backup-tip { background: #3E3527; border-color: #5A4A2E; }
+.theme-dark .backup-tip .first-tip-title { color: #E4A94A; }
+.theme-dark .backup-tip .first-tip-text { color: #C9A96E; }

@@ -33,7 +33,7 @@
           <view class="group-sec" wx:if="{{item.lastSec}}">{{item.lastSec}}s</view>
           <view class="group-time">{{item.lastTime}}</view>
         </view>
-        <view class="group-play {{compareId===item.itemId?'playing':''}}" data-item="{{item.itemId}}" bindtap="compareGroup">
+        <view class="group-play {{compareId===item.itemId?'playing':''}}" data-item="{{item.itemId}}" bindtap="compareGroup" aria-role="button">
           {{compareId===item.itemId?'⏸ 播放中':'🔁 前后对比'}}
         </view>
       </view>
@@ -51,12 +51,12 @@
       <view class="rec-bottom">
         <view class="rec-time">{{item.timeText}} · {{item.kind==='dialogue'?'对话':(item.kind==='sentence'?'句子':'单词')}}</view>
         <view class="rec-actions">
-          <view class="btn-play {{playingId===item.id?'playing':''}}" bindtap="play" data-id="{{item.id}}">{{playingId===item.id?'⏸ 停止':'▶️ 播放'}}</view>
-          <view class="btn-del" bindtap="remove" data-id="{{item.id}}">删除</view>
+          <view class="btn-play {{playingId===item.id?'playing':''}}" bindtap="play" data-id="{{item.id}}" aria-role="button">{{playingId===item.id?'⏸ 停止':'▶️ 播放'}}</view>
+          <view class="btn-del" bindtap="remove" data-id="{{item.id}}" aria-role="button">删除</view>
         </view>
       </view>
     </view>
-    <view class="clear-btn" bindtap="clearAll">清空全部录音</view>
+    <view class="clear-btn" bindtap="clearAll" aria-role="button">清空全部录音</view>
   </block>
 
   <view class="empty card" wx:else>

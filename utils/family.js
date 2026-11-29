@@ -73,11 +73,26 @@ function addComment(recordingId, text) {
   return true
 }
 
+// 删除一条点评：只有写这条点评的那个档案能删（第十六轮）。
+// 以前这个函数谁都能删、而且根本没有入口——写错一句话就永远留在孩子录音下面。
+// 返回 true = 删掉了；false = 找不到，或者不是自己写的。
 function removeComment(recordingId, commentId) {
+  if (!recordingId || !commentId) return false
   const all = rawRead(KEY_COMMENTS, {})
   const arr = all[recordingId] || []
-  all[recordingId] = arr.filter(function (c) { return c.id !== commentId })
+  const myId = profile.current()
+  const target = arr.filter(function (c) { return c.id === commentId })[0]
+  if (!target || target.profileId !== myId) return false
+  const left = arr.filter(function (c) { return c.id !== commentId })
+  if (left.length) all[recordingId] = left
+  else delete all[recordingId]
   rawWrite(KEY_COMMENTS, all)
+  return true
+}
+
+// 当前档案 id —— 录音墙据此决定哪些点评显示「删除」
+function myId() {
+  return profile.current()
 }
 
 // 未读点评数：当前档案之外的家人，在"我"的录音下留下的、晚于上次查看时间的点评
@@ -107,4 +122,4 @@ function markCommentsSeen() {
   rawWrite(KEY_SEEN, seen)
 }
 
-module.exports = { leaderboard, familyRecordings, getComments, addComment, removeComment, unreadComments, markCommentsSeen }
+module.exports = { leaderboard, familyRecordings, getComments, addComment, removeComment, myId, unreadComments, markCommentsSeen }

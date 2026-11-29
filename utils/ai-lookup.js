@@ -80,9 +80,18 @@ function lookup(word, lang, cb) {
   })
 }
 
+// 本地缓存现状（第十六轮）：统计页要显示「N 条 · 清理」，只给 clearCache 没有读数不直观
+function cacheInfo() {
+  const all = cacheAll()
+  const keys = Object.keys(all)
+  let bytes = 0
+  try { bytes = JSON.stringify(all).length } catch (e) { bytes = 0 }
+  return { count: keys.length, bytes: bytes }
+}
+
 function clearCache() {
   try { wx.removeStorageSync(CACHE_KEY) } catch (e) {}
   return true
 }
 
-module.exports = { lookup: lookup, configured: configured, clearCache: clearCache, AI_URLS: AI_URLS, MAX_CACHE: MAX_CACHE }
+module.exports = { lookup: lookup, configured: configured, clearCache: clearCache, cacheInfo: cacheInfo, AI_URLS: AI_URLS, MAX_CACHE: MAX_CACHE }

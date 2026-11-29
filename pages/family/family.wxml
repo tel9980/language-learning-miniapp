@@ -4,9 +4,9 @@
     <view class="muted">看看今天谁最用功，数据都在本机</view>
   </view>
   <view class="sorts">
-    <view class="sort {{sortKey=='todaySpeak'?'active':''}}" bindtap="setSort" data-key="todaySpeak">今日口语</view>
-    <view class="sort {{sortKey=='streak'?'active':''}}" bindtap="setSort" data-key="streak">连续天数</view>
-    <view class="sort {{sortKey=='learned'?'active':''}}" bindtap="setSort" data-key="learned">累计学词</view>
+    <view class="sort {{sortKey=='todaySpeak'?'active':''}}" bindtap="setSort" data-key="todaySpeak" aria-role="button">今日口语</view>
+    <view class="sort {{sortKey=='streak'?'active':''}}" bindtap="setSort" data-key="streak" aria-role="button">连续天数</view>
+    <view class="sort {{sortKey=='learned'?'active':''}}" bindtap="setSort" data-key="learned" aria-role="button">累计学词</view>
   </view>
   <view wx:for="{{rows}}" wx:key="id" class="row card {{item.isCurrent?'me':''}}">
     <view class="rank {{item.rank<=3?'top':''}}">{{item.rank}}</view>

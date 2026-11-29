@@ -5,14 +5,14 @@
         <view class="greeting">你好，{{myName}} 👋</view>
         <view class="hero-title">今天也开口说一说吧</view>
       </view>
-      <view class="lang-badge" hover-class="tap-hover" bindtap="switchLang">{{langFlag}} {{langName}} ▾</view>
+      <view class="lang-badge" hover-class="tap-hover" bindtap="switchLang" aria-role="button">{{langFlag}} {{langName}} ▾</view>
     </view>
     <!-- 拆成两件事：左边改「显示模式」，右边才是「换人」。
          以前整条都是一个「切换家人档案」，用户根本想不到改模式要先去换人。 -->
     <view class="profile-bar">
       <view class="avatar">{{myAvatar}}</view>
-      <view class="profile-name" hover-class="tap-hover" bindtap="openMode">{{myName}} · {{modeName}}模式 ›</view>
-      <view class="muted switch-people" hover-class="tap-hover" bindtap="goProfiles">👪 换人</view>
+      <view class="profile-name" hover-class="tap-hover" bindtap="openMode" aria-role="button">{{myName}} · {{modeName}}模式 ›</view>
+      <view class="muted switch-people" hover-class="tap-hover" bindtap="goProfiles" aria-role="button">👪 换人</view>
     </view>
     <view class="hero-stats">
       <view class="hero-stat">
@@ -30,7 +30,7 @@
     </view>
   </view>
 
-  <view class="speak-cta card" hover-class="tap-hover" bindtap="goSpeak">
+  <view class="speak-cta card" hover-class="tap-hover" bindtap="goSpeak" aria-role="button">
     <view class="cta-icon">🎤</view>
     <view class="cta-body">
       <view class="cta-title">开始口语练习</view>
@@ -47,13 +47,25 @@
       <view class="first-tip-title">第一次用？</view>
       <view class="first-tip-text">先从「单词学习」开始最省力：每天 20 个词，5 分钟就够。</view>
       <view class="first-tip-actions">
-        <view class="first-tip-go" catchtap="goLearnFromTip">带我去学单词</view>
-        <view class="first-tip-close" catchtap="closeFirstTip">知道了</view>
+        <view class="first-tip-go" catchtap="goLearnFromTip" aria-role="button">带我去学单词</view>
+        <view class="first-tip-close" catchtap="closeFirstTip" aria-role="button">知道了</view>
       </view>
     </view>
   </view>
 
-  <view class="today-cta card" hover-class="tap-hover" bindtap="goToday">
+  <!-- 备份提醒条（第十六轮）：和「第一次用？」用同一套样式，但两者不会同时出现 -->
+  <view class="first-tip backup-tip" wx:if="{{showBackupTip}}">
+    <view class="first-tip-body">
+      <view class="first-tip-title">备份一下进度？</view>
+      <view class="first-tip-text">进度只存在这台手机的微信里，清理缓存或换手机会丢。导出一次就能带走。</view>
+      <view class="first-tip-actions">
+        <view class="first-tip-go" catchtap="goBackup" aria-role="button">去备份</view>
+        <view class="first-tip-close" catchtap="closeBackupTip" aria-role="button">稍后</view>
+      </view>
+    </view>
+  </view>
+
+  <view class="today-cta card" hover-class="tap-hover" bindtap="goToday" aria-role="button">
     <view class="cta-icon">📋</view>
     <view class="cta-body">
       <view class="cta-title">今日待练</view>
@@ -65,7 +77,7 @@
     <view class="arrow">›</view>
   </view>
 
-  <view class="goal card" hover-class="tap-hover" bindtap="editGoal">
+  <view class="goal card" hover-class="tap-hover" bindtap="editGoal" aria-role="button">
     <view class="row between">
       <view class="title">今日复习目标</view>
       <view class="muted">{{today.reviewed}} / {{dailyGoal}} ›</view>
@@ -77,7 +89,7 @@
   </view>
 
   <view class="entry-list">
-    <view class="entry card" hover-class="tap-hover" bindtap="goLearn">
+    <view class="entry card" hover-class="tap-hover" bindtap="goLearn" aria-role="button">
       <view class="entry-icon learn">📚</view>
       <view class="entry-body">
         <view class="entry-title">单词学习</view>
@@ -86,7 +98,7 @@
       <view class="entry-badge" wx:if="{{dueCount > 0}}">{{dueCount}} 待复习</view>
       <view class="arrow">›</view>
     </view>
-    <view class="entry card" hover-class="tap-hover" bindtap="goQuiz">
+    <view class="entry card" hover-class="tap-hover" bindtap="goQuiz" aria-role="button">
       <view class="entry-icon quiz">✏️</view>
       <view class="entry-body">
         <view class="entry-title">小测验</view>
@@ -94,7 +106,7 @@
       </view>
       <view class="arrow">›</view>
     </view>
-    <view class="entry card" hover-class="tap-hover" bindtap="goDictation">
+    <view class="entry card" hover-class="tap-hover" bindtap="goDictation" aria-role="button">
       <view class="entry-icon dictation">🎧</view>
       <view class="entry-body">
         <view class="entry-title">听写练习</view>
@@ -102,7 +114,7 @@
       </view>
       <view class="arrow">›</view>
     </view>
-    <view class="entry card" hover-class="tap-hover" bindtap="goStats">
+    <view class="entry card" hover-class="tap-hover" bindtap="goStats" aria-role="button">
       <view class="entry-icon stats">📊</view>
       <view class="entry-body">
         <view class="entry-title">进度统计</view>
@@ -110,7 +122,7 @@
       </view>
       <view class="arrow">›</view>
     </view>
-    <view class="entry card" hover-class="tap-hover" bindtap="goSearch">
+    <view class="entry card" hover-class="tap-hover" bindtap="goSearch" aria-role="button">
       <view class="entry-icon search">🔎</view>
       <view class="entry-body">
         <view class="entry-title">查词</view>
@@ -118,7 +130,7 @@
       </view>
       <view class="arrow">›</view>
     </view>
-    <view class="entry card" hover-class="tap-hover" bindtap="goWrong">
+    <view class="entry card" hover-class="tap-hover" bindtap="goWrong" aria-role="button">
       <view class="entry-icon wrong">📕</view>
       <view class="entry-body">
         <view class="entry-title">错词本</view>
@@ -126,7 +138,7 @@
       </view>
       <view class="arrow">›</view>
     </view>
-    <view class="entry card" hover-class="tap-hover" bindtap="goRecordings">
+    <view class="entry card" hover-class="tap-hover" bindtap="goRecordings" aria-role="button">
       <view class="entry-icon record">🎧</view>
       <view class="entry-body">
         <view class="entry-title">我的录音</view>
@@ -138,7 +150,7 @@
 
   <view class="family-section">
     <view class="section-label">👪 家人朋友</view>
-    <view class="entry card" hover-class="tap-hover" bindtap="goFamily">
+    <view class="entry card" hover-class="tap-hover" bindtap="goFamily" aria-role="button">
       <view class="entry-icon family">🏆</view>
       <view class="entry-body">
         <view class="entry-title">家庭排行榜</view>
@@ -146,7 +158,7 @@
       </view>
       <view class="arrow">›</view>
     </view>
-    <view class="entry card" hover-class="tap-hover" bindtap="goFamilyRecordings">
+    <view class="entry card" hover-class="tap-hover" bindtap="goFamilyRecordings" aria-role="button">
       <view class="entry-icon famrec">🎧</view>
       <view class="entry-body">
         <view class="entry-title">全家录音墙 <text class="red-dot" wx:if="{{unreadComments > 0}}">{{unreadComments}}</text></view>
@@ -154,7 +166,7 @@
       </view>
       <view class="arrow">›</view>
     </view>
-    <view class="entry card" hover-class="tap-hover" bindtap="goShare">
+    <view class="entry card" hover-class="tap-hover" bindtap="goShare" aria-role="button">
       <view class="entry-icon share">📣</view>
       <view class="entry-body">
         <view class="entry-title">邀请朋友</view>
@@ -162,7 +174,7 @@
       </view>
       <view class="arrow">›</view>
     </view>
-    <view class="entry card" hover-class="tap-hover" bindtap="goReminder">
+    <view class="entry card" hover-class="tap-hover" bindtap="goReminder" aria-role="button">
       <view class="entry-icon remind">⏰</view>
       <view class="entry-body">
         <view class="entry-title">学习提醒</view>

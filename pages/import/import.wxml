@@ -28,14 +28,17 @@
   </view>
 
   <view class="card mine-card" wx:if="{{mine.length}}">
-    <view class="field-label">我的素材 · 共 {{mine.length}} 条</view>
+    <view class="mine-head">
+      <view class="field-label">我的素材 · 共 {{mine.length}} 条</view>
+      <view class="mine-clear" bindtap="clearMine" aria-role="button" aria-label="清空我的素材">清空</view>
+    </view>
     <view class="mine-item" wx:for="{{mine}}" wx:key="id">
       <view class="mine-main">
         <view class="mine-text">{{item.text}}</view>
         <view class="mine-cn" wx:if="{{item.cn}}">{{item.cn}}</view>
         <view class="mine-scene" wx:if="{{item.scene}}">{{item.scene}}</view>
       </view>
-      <view class="mine-del" data-id="{{item.id}}" bindtap="removeOne">删除</view>
+      <view class="mine-del" data-id="{{item.id}}" bindtap="removeOne" aria-role="button">删除</view>
     </view>
   </view>
 </view>

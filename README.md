@@ -70,7 +70,7 @@
 
 | 位置 | 内容 | 体积 |
 | --- | --- | --- |
-| 主包 | 只有代码（wxml/wxss/js/json + tabBar 图标） | 约 **1012KB / 2048KB**（含 828 英语词 + 150 韩语词） |
+| 主包 | 只有代码（wxml/wxss/js/json + tabBar 图标） | 约 **1028KB / 2048KB**（含 828 英语词 + 150 韩语词） |
 | Cloudflare Pages | 日语朗读 353 条（100 句 + 33 行台词 + 110 词 + 110 条例句） | 约 1.8MB（不进包） |
 | Cloudflare Pages | 英语朗读 1804 条（828 词 + 828 例句 + 120 句 + 28 行台词） | 约 11MB（不进包） |
 | Cloudflare Pages | 越南语朗读 304 条（100 句 + 44 行台词 + 80 词 + 80 条例句） | 约 1.5MB（不进包） |
@@ -310,7 +310,7 @@ node tools/validate.js           # 主包体积、页面四件套、JSON/JS 语�
 - **提醒页不再让用户白设**：`TM_PLID` 是空串，订阅消息发不出去。原来只在页面底部用一段灰字说明，用户还是会去拨开关、以为设好了。现在标题直接写「（暂不支持推送）」，开头一块醒目的说明「现在设了也收不到通知」，开关旁标「仅记录」并做成弱化态。填了模板 ID 后这个页面会自动改口，不用再改文案。
 - **交通分类补到 12 个**：原来 5 个（turn / car / road / drive / street）。补 train / bus / bike / ticket / station / airport / traffic（词频取 ECDICT，station 841 最靠前），英语词库 800 → 821 → **828**，并补了 14 条预生成音频。
 - **本地播不出音频的环境现在也能出声**：有些环境不许 `InnerAudioContext` 播本地文件（`USER_DATA_PATH` 下的 `wxfile://usr/...`，以及开发者工具里的临时文件），报 `operateAudio:fail:access denied`。而这块代码原来的路径恰恰是「下载 → 复制进 `USER_DATA_PATH/tts/` → 播这个本地文件」，所以每个词都要先失败一次才兜底，日志里一片 `access denied`。更糟的是它把**好文件**当坏缓存 `ttsCache.forget()` 删了——下次再听还得重下。现在撞到这类错误就把「本地不可播」记在模块级（不持久化，换环境自动恢复），本次运行内直接流播 CDN、不再白试本地、也不再删缓存；顺便修了换源时旧 `InnerAudioContext` 从不 `destroy` 的泄漏（实测一次播放留下 2 个，全部没销毁）。
-- 已量过但**不做**的：`words.en.js` 拆字段（`ex2/ex2c/col` 占 35.4%，但 parse 只省 1ms）；`storage.init` 再压（剩的 22 次同步读是刚性）；分片 8→16（每张卡只省 3.6KB）；主包拆分包（1012KB / 2048KB）；深色跟随系统（要重写 216 种硬编码色，还会和现有手动开关打架）；20MB mp3 移出 git（要改发布链路，风险中高）。
+- 已量过但**不做**的：`words.en.js` 拆字段（`ex2/ex2c/col` 占 35.4%，但 parse 只省 1ms）；`storage.init` 再压（剩的 22 次同步读是刚性）；分片 8→16（每张卡只省 3.6KB）；主包拆分包（1028KB / 2048KB）；深色跟随系统（要重写 216 种硬编码色，还会和现有手动开关打架）；20MB mp3 移出 git（要改发布链路，风险中高）。
 
 ### 第十二轮：长单词顶出卡片、搜索漏儿童模式、错词本只进不出、徽章没有解锁提示
 
@@ -359,6 +359,16 @@ node tools/validate.js           # 主包体积、页面四件套、JSON/JS 语�
 - **触觉反馈只有口语页有**：`utils/feedback.js` 的 `success()` 还震两下——`vibrate()` 一下，`playTone()` 里又 `vibrateShort()` 一下，而 `playTone` 注释写着「播放极短数据音」实际什么都不放，是个空壳。删掉空壳，并把触觉反馈接到学习页评分、测验判定、听写判定、错词本作答、今日待练标「会了」五处（以前答完一整轮静悄悄的，像没点上）。
 - **练完这一轮没法立刻再过一遍**：答错的词按 FSRS 排到 **10 分钟后**才到期，所以「本轮完成！」之后想巩固只能去错词本里翻。现在轮末会数出这一轮答错了几个，弹「有 N 个词没记住。要不要现在再过一遍？」，点「再练一遍」直接把那几个词排成新一轮（只组队列，**不写进度、不动到期时间**）。
 - 已量过但**不做**的（第十五轮复核）：性能——逐页 `onLoad+onShow` 实测 0.49–3.31ms，`setInterval` 全仓 0 处，`ai-lookup`/`favorites` 都有上限，`utils/pager.js` 状态自洽，`practiceTimer` 只挂在真在练的 6 页上（首页/统计/查词/家人/录音墙不计时是对的），所以本轮**一项性能优化都没做**。另外 `wrong` 页用的是 `items` 不是 `list`、今日待练的计数键是 `dueCount/focusCount/wrongCount`，都不是 bug（我第一版审计脚本看错字段，误报了两条）。
+
+### 第十六轮：点评只能写不能删、iPhone 底部被横条压住、素材不能清空、备份从没被提醒过
+
+- **家人点评写错了删不掉**：`utils/family.js` 里 `removeComment()` 早就写好了、也导出了，但**全仓没有一处调用**——点评一直是用 `wx.showModal` 拼成一整段文本弹出来看的，弹窗里塞不下删除按钮。现在录音墙改成内联展开：点「💬 点评」在卡片里展开列表，**只有自己写的那条**显示「删除」。权限校验放在 `family.removeComment()` 里而不是只藏按钮（`target.profileId !== profile.current()` 直接返回 `false`），删别人的、删不存在的都会返回 `false` 并提示「只能删自己写的点评」。实测两个档案互删：乙删甲的 → 失败、条数仍 2；甲删自己的 → 成功、剩 1。
+- **iPhone 底部横条压住最后一行**：全项目 `safe-area` 原来 **0 处**，`.container` 只有 `padding: 32rpx`（16px），而 iPhone X 之后的 home indicator 占约 34px——设置页最后一行、声纹授权页的按钮最容易被横条压住。现在 `.container` 与声纹页（唯一不用 `.container` 的页面，用 `.page`）都补了 `constant()`（iOS 11.0–11.2）与 `env()`（11.2+）两行，不支持的机型两行都无效、仍是原来的 32rpx。
+- **「我的素材」不能一键清空**：上限 300 条，但界面只有单条删除。导错一批 300 条的素材要点 300 次确认。现在标题行右侧有「清空」，确认弹窗写明「当前语种的全部 N 条」并注明「已产生的跟读记录保留」，`storage.clearCustomItems(lang)` **只清当前语种**。实测 en 2 条 + ja 1 条 → 清 en 返回 2、ja 仍 1。
+- **四个「导出了但没人调」的函数**：`favorites.isFav`、`lang.normalizeLang` 直接删掉（导出同步去掉）；`ai-lookup.clearCache` 原来无处可点，现在统计页有了「🤖 AI 查词缓存 · N 条」一行，点了能清（并显示条数）；`family.removeComment` 经上面那条已经接上了。
+- **备份从没被提醒过**：进度只在本机 storage，清理缓存/换手机就没了，但界面上从来看不出「我到底备份过没有」。现在导出的两条路径（复制成功 / 文件分享成功，**取消不算**）都会记下 `lastBackupAt`，统计页备份卡显示「上次备份：今天 / N 天前」，超过 30 天加一句「建议再备份一次」；首页在「学过 50 个词以上 且 30 天没备份 且 距上次提醒也满 30 天」时出现一条琥珀色提示条（与「第一次用？」互斥，不会同时出现两条）。
+- **无障碍**：全项目 `aria-*`/`role=` 原来是 0 处。给所有可点的 `view` 补了 `aria-role="button"`（**123 处**），两个 canvas 图补了 `aria-label`（读屏软件以前只会念「图像」），图标按钮（清空素材、删除点评、写点评）补了 `aria-label`。WXML 结构用引号感知的扫描脚本复核过：17 个文件标签全部配对、引号全部闭合。
+- 已量过但**不做**的（第十六轮复核）：性能——逐页 `onLoad+onShow` 实测 0.34–9.72ms（最重的 speak 9.72ms 里大半是 22 个 `require`），`setInterval` 0 处，`showLoading/hideLoading` 只有统计页一对，`position: fixed` 只有口语页的引导层与星星动画（没有底部固定条），`wx.onNetworkStatusChange` 只在 `onLaunch` 注册一次，录音器回调有 `if (this._recManager) return` 守卫、切走时 `stopAll()` 会停录音。数据层做了 600 步随机 fuzz + 导出往返，`lapses` 非负、`dueAt` 是数字、`knownIds ⊆ progress`、`daily ≤ 400`、`totalCorrect ≤ totalReviews` 全部成立；连续打卡用**假 Date 类**测了 7 种场景（跨月/跨年/断签/同日两次）全对——注意用 `Date.now = () => fake` 打桩是测不出来的，`todayKey()` 走的是 `new Date()`。`level` 上限是 8 不是 5（`fsrs.js` 与导入都 clamp 到 8，统计页用 `Math.min(level, 6)` 收进 7 个桶），不是 bug。
 
 ## 给家人朋友用（多人场景）
 
@@ -539,7 +549,7 @@ node tools/validate.js && node tests/run-tests.js && git push
 纯函数（FSRS/高亮/徽章/相似度/素材数据）有 Node 单元测试，另有页面冒烟测试：
 
 ```bash
-node tests/run-tests.js     # 1363 条，含下面的页面冒烟
+node tests/run-tests.js     # 1411 条，含下面的页面冒烟
 node tests/smoke-pages.js   # 只跑页面冒烟（17 页 onLoad/onShow + 模块引用守门）
 node tests/kid-check.js     # 单跑儿童模式取词实测（末行输出 JSON）
 ```
@@ -636,7 +646,7 @@ node tests/kid-check.js     # 单跑儿童模式取词实测（末行输出 JSON
 
 | # | 操作 | 期望结果 | 出问题时看哪里 |
 |---|---|---|---|
-| 1 | 冷启动进首页 | 2 秒内出来，首屏不白 | Console 有无 `SyntaxError`；主包是否 1012KB |
+| 1 | 冷启动进首页 | 2 秒内出来，首屏不白 | Console 有无 `SyntaxError`；主包是否 1028KB |
 | 2 | 口语页 →「标准发音」（英语句子） | 立刻有声，字幕跟随高亮 | 日志 `[audio] CDN 预生成音频播放失败` 或 `所有发音源都失败` |
 | 3 | 口语页切日语 →「标准发音」 | 有声（走 CDN） | 上面同一条日志；确认 `yb.qy663.de5.net` 在 request 域名里 |
 | 3b | 口语页切越南语 →「标准发音」 | 有声（走 CDN `audio-vi/`） | `[audio] CDN 离线音频播放失败`；越南语没有在线兜底，CDN 挂了就是没声音 |

@@ -12,6 +12,20 @@
 .btn.comment { background: #FFF4E5; color: #E48A00; }
 .empty { text-align: center; padding: 60rpx 24rpx; }
 
+/* 内联点评列表（第十六轮） */
+.cmt-box { margin-top: 16rpx; padding-top: 16rpx; border-top: 1rpx dashed #E3E8F2; }
+.cmt-empty { font-size: 24rpx; padding: 8rpx 0 12rpx; }
+.cmt-row { display: flex; align-items: flex-start; gap: 12rpx; padding: 10rpx 0; }
+.cmt-main { flex: 1; min-width: 0; }
+.cmt-head { display: flex; align-items: baseline; gap: 12rpx; }
+.cmt-name { font-size: 24rpx; font-weight: 600; color: #4A6CF7; }
+.cmt-time { font-size: 20rpx; color: #A9B2C2; }
+.cmt-text { font-size: 26rpx; color: #1F2430; line-height: 1.6; margin-top: 2rpx; word-break: break-word; }
+.cmt-del { flex: none; font-size: 22rpx; color: #E24A4A; padding: 2rpx 14rpx; border: 1rpx solid #F3C9C9; border-radius: 999rpx; }
+.cmt-del:active { background: #FFF0F0; }
+.cmt-add { display: inline-block; margin-top: 10rpx; font-size: 24rpx; color: #4A6CF7; padding: 10rpx 22rpx; border: 1rpx dashed #C7D3F5; border-radius: 999rpx; }
+.cmt-add:active { background: #EEF2FF; }
+
 /* 深色模式（第十轮修复：原来整页 0 条 .theme-dark） */
 .theme-dark .header .title { color: #E8EAF0; }
 .theme-dark .owner { color: #E8EAF0; }
@@ -19,3 +33,11 @@
 .theme-dark .cn { color: #9AA3B5; }
 .theme-dark .btn.play { background: #333C50; color: #8FA8FF; }
 .theme-dark .btn.comment { background: #3E3527; color: #E4A94A; }
+.theme-dark .cmt-box { border-top-color: #3B455C; }
+.theme-dark .cmt-text { color: #E8EAF0; }
+.theme-dark .cmt-name { color: #8FA8FF; }
+.theme-dark .cmt-time { color: #6E7A91; }
+.theme-dark .cmt-del { color: #FF8A8A; border-color: #6B3A3A; }
+.theme-dark .cmt-del:active { background: #3E2A2A; }
+.theme-dark .cmt-add { color: #8FA8FF; border-color: #4A5580; }
+.theme-dark .cmt-add:active { background: #333C50; }

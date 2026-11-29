@@ -11,8 +11,24 @@
     <view class="label">{{item.label || '口语练习'}}</view>
     <view wx:if="{{item.cn}}" class="muted cn">{{item.cn}}</view>
     <view class="rec-actions">
-      <view class="btn play" bindtap="play" data-id="{{item.id}}">{{playingId==item.id?'⏸ 停止':'▶ 播放'}}</view>
-      <view class="btn comment" bindtap="comments" data-id="{{item.id}}">💬 点评{{item.commentCount>0?'('+item.commentCount+')':''}}</view>
+      <view class="btn play" bindtap="play" data-id="{{item.id}}" aria-role="button" aria-label="播放这段录音">{{playingId==item.id?'⏸ 停止':'▶ 播放'}}</view>
+      <view class="btn comment" bindtap="comments" data-id="{{item.id}}" aria-role="button" aria-label="查看这段录音的家人点评">💬 点评{{item.commentCount>0?'('+item.commentCount+')':''}}{{expandedId==item.id?' ▴':' ▾'}}</view>
+    </view>
+    <!-- 内联点评列表（第十六轮）：以前点「点评」是一个 showModal，只能看不能删。
+         现在展开在卡片里，自己写的点评右边有「删除」。 -->
+    <view class="cmt-box" wx:if="{{expandedId==item.id}}">
+      <view class="cmt-empty muted" wx:if="{{comments.length==0}}">还没有家人点评，来说第一句吧～</view>
+      <view class="cmt-row" wx:for="{{comments}}" wx:for-item="c" wx:key="id">
+        <view class="cmt-main">
+          <view class="cmt-head">
+            <text class="cmt-name">{{c.name}}</text>
+            <text class="cmt-time">{{c.timeText}}</text>
+          </view>
+          <view class="cmt-text">{{c.text}}</view>
+        </view>
+        <view class="cmt-del" wx:if="{{c.mine}}" data-rid="{{item.id}}" data-cid="{{c.id}}" bindtap="delComment" aria-role="button" aria-label="删除这条点评">删除</view>
+      </view>
+      <view class="cmt-add" data-id="{{item.id}}" bindtap="askComment" aria-role="button" aria-label="写点评">＋ 写点评</view>
     </view>
   </view>
   <view wx:if="{{list.length==0}}" class="card empty muted">全家还没有录音。先去「口语」练一句并录音吧～</view>

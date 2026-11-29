@@ -30,7 +30,7 @@ function defaults() {
   return {
     progress: {},
     stats: { totalLearned: 0, totalReviews: 0, totalCorrect: 0, streak: 0, lastActive: '', firstDay: '' },
-    settings: { lang: 'en', dailyGoal: 20, feedbackEnabled: true, guideSeen: false, aiEvalAgreed: false, voiceprintAgreed: false, voiceprintAgreedAt: '', guardianAgreed: false, guardianAgreedAt: '', kidAiUnlocked: false, kidAiUnlockedAt: '', kidRest: '', firstTipClosed: false },
+    settings: { lang: 'en', dailyGoal: 20, feedbackEnabled: true, guideSeen: false, aiEvalAgreed: false, voiceprintAgreed: false, voiceprintAgreedAt: '', guardianAgreed: false, guardianAgreedAt: '', kidAiUnlocked: false, kidAiUnlockedAt: '', kidRest: '', firstTipClosed: false, lastBackupAt: 0, backupTipAt: 0 },
     daily: {},
     custom: [],
     theme: { fontScale: 1, darkMode: false }
@@ -285,6 +285,21 @@ function getFirstTipClosed() { return !!getSettings().firstTipClosed }
 function setFirstTipClosed(v) { const s = getSettings(); s.firstTipClosed = !!v; write(KEY_SETTINGS, s) }
 // 练过的天数 = daily 里有记录的天数（不等于连续打卡，断签也算练过）
 function getPracticeDayCount() { return Object.keys(getDaily()).length }
+// 备份时间（第十六轮）：导出/存成文件成功时记一笔，统计页据此显示「上次备份 N 天前」。
+// 小程序 storage 会被「清理缓存/换手机/卸载重装」清掉，可用户从来不知道上次备份是什么时候。
+function getLastBackupAt() { return Number(getSettings().lastBackupAt) || 0 }
+function setLastBackupAt(ts) {
+  const s = getSettings()
+  s.lastBackupAt = Number(ts) || Date.now()
+  write(KEY_SETTINGS, s)
+}
+// 上次提醒备份的时间——30 天后再提一次，不是每次开 app 都弹
+function getBackupTipAt() { return Number(getSettings().backupTipAt) || 0 }
+function setBackupTipAt(ts) {
+  const s = getSettings()
+  s.backupTipAt = Number(ts) || Date.now()
+  write(KEY_SETTINGS, s)
+}
 // AI 听音评测需要把录音上传，必须用户亲口同意一次才记下来（问过一次就不再问）
 function setAiEvalAgreed(v) { const s = getSettings(); s.aiEvalAgreed = !!v; write(KEY_SETTINGS, s) }
 // 声纹授权：微信审核要求「独立的《声纹授权协议》+ 取得用户授权同意后才能采集」。
@@ -349,6 +364,17 @@ function addCustomItems(items) {
 }
 function removeCustomItem(id) {
   write(KEY_CUSTOM, read(KEY_CUSTOM, []).filter(function (x) { return x.id !== id }))
+}
+// 清空某个语种的全部素材（第十六轮）。以前只能一条条删，上限 300 条，导错一批要点 300 次。
+// 只清这个语种：素材列表本来就是按语种展示的，别把别的语种的也带走。
+// 返回清掉的条数，0 表示本来就没有。
+function clearCustomItems(lang) {
+  const key = lang || 'en'
+  const all = read(KEY_CUSTOM, [])
+  const kept = all.filter(function (x) { return (x.lang || 'en') !== key })
+  const removed = all.length - kept.length
+  if (removed) write(KEY_CUSTOM, kept)
+  return removed
 }
 
 function getProgress() { return clone(loadProgress()) }
@@ -739,7 +765,8 @@ module.exports = {
   init, todayKey, getSettings, setLang, getCurrentLang, setDailyGoal,
   setFeedbackEnabled, setGuideSeen, setLearnCat, setAiEvalAgreed, getVoiceprintAgreed, setVoiceprintAgreed, getTheme, setFontScale, setDarkMode,
   addPracticeSeconds, getPracticeSeconds, getGuardianAgreed, setGuardianAgreed, getKidAiUnlocked, setKidAiUnlocked, kidRestSeen, markKidRestSeen, getFirstTipClosed, setFirstTipClosed, getPracticeDayCount,
-  getCustomItems, addCustomItems, removeCustomItem, CUSTOM_MAX,
+  getLastBackupAt, setLastBackupAt, getBackupTipAt, setBackupTipAt,
+  getCustomItems, addCustomItems, removeCustomItem, clearCustomItems, CUSTOM_MAX,
   getProgress, getStats, getDaily, getDueWords, getNewWords, getToday,
   review, quizAnswer, getMasteredCount, INTERVALS, clearLapse,
   markKnown, getKnownIds, restoreKnown, KNOWN_AHEAD_DAYS,

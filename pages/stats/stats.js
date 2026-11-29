@@ -10,6 +10,7 @@ const theme = require('../../utils/theme')
 const familyBackup = require('../../utils/family-backup')
 const ttsCache = require('../../utils/tts-cache')
 const onlineData = require('../../utils/online-data')
+const aiLookup = require('../../utils/ai-lookup')
 const logger = require('../../utils/logger')
 const { getWords } = require('../../utils/words')
 const modePicker = require('../../utils/mode-picker')
@@ -31,7 +32,7 @@ Page({
     levels: [], days: [], speak: {},
     calendar: [], unlockedCount: 0, badges: [], shareTitle: '',
     feedbackEnabled: true, fontScale: 1, darkMode: false, ttsCacheKb: 0, voiceprintAgreed: false,
-    recCount: 0, recKb: 0, recMaxMb: 6, recText: '还没录过',
+    recCount: 0, recKb: 0, recMaxMb: 6, recText: '还没录过', aiCacheCount: 0, backupText: '',
     langNote: ''
   },
   // 定时器登记（第十一轮）：导入成功后 800/900ms reLaunch
@@ -43,6 +44,16 @@ Page({
     this.refresh()
     // 发音缓存体积（离线缓存 mp3 用掉了多少本地空间）
     this.setData({ ttsCacheKb: Math.round(ttsCache.totalBytes() / 1024) })
+    // AI 查词缓存（第十六轮）：clearCache 早就写好了却没人调，用户没法自己回收。
+    // 本地最多 40 条，每条几百字节，看完的词留着也占存储。
+    try {
+      this.setData({ aiCacheCount: aiLookup.cacheInfo().count })
+    } catch (e) {
+      this.setData({ aiCacheCount: 0 })
+    }
+    // 上次备份时间（第十六轮）：storage 会被「清理缓存/换手机/卸载重装」清掉，
+    // 但以前界面上完全看不出「我到底备份过没有」。
+    this.setData({ backupText: this.buildBackupText() })
     // 录音占用（第十轮）：录音才是 6MB 的大头，之前一点都不显示
     try {
       const ru = recordings.usage()
@@ -460,6 +471,26 @@ Page({
 
   goRecordings() { wx.navigateTo({ url: '/pages/recordings/recordings' }) },
 
+  // AI 查词缓存清理（第十六轮）
+  clearAiCache() {
+    const that = this
+    const n = this.data.aiCacheCount
+    if (!n) {
+      wx.showToast({ title: '还没有 AI 查词缓存', icon: 'none' })
+      return
+    }
+    wx.showModal({
+      title: '清掉 AI 查词缓存？',
+      content: '会清掉本地 ' + n + ' 条 AI 查词结果。清理后再查同一个词会重新联网（结果可能有变化）。',
+      success(res) {
+        if (!res.confirm) return
+        aiLookup.clearCache()
+        that.setData({ aiCacheCount: 0 })
+        wx.showToast({ title: '已清理', icon: 'none' })
+      }
+    })
+  },
+
   clearTtsCache() {
     const that = this
     const kb = Math.round(ttsCache.totalBytes() / 1024)
@@ -484,10 +515,27 @@ Page({
   // 原来只有「复制到剪贴板」一条路。828 词全学完的备份约 60KB，
   // 换手机时得粘进备忘录、再整段复制回来，错一个字符就整包失败 ——
   // 备份功能是有的，但真正要用的时候用不上。所以多给一条「存成文件」。
+  // 「上次备份：今天 / N 天前 / 还没备份过」，超过 30 天加一句建议
+  buildBackupText() {
+    const ts = storage.getLastBackupAt()
+    if (!ts) return '还没备份过'
+    const days = Math.floor((Date.now() - ts) / 86400000)
+    if (days <= 0) return '上次备份：今天'
+    return '上次备份：' + days + ' 天前' + (days >= 30 ? ' · 建议再备份一次' : '')
+  },
+
+  // 只在「真的拿到手」的时候记：复制成功、或文件分享成功（取消不算）
+  markBackupDone() {
+    storage.setLastBackupAt(Date.now())
+    this.setData({ backupText: this.buildBackupText() })
+  },
+
   copyText(text, tip) {
+    const that = this
     wx.setClipboardData({
       data: text,
       success() {
+        that.markBackupDone()
         wx.showModal({ title: '已复制到剪贴板', content: tip, showCancel: false })
       },
       fail() { wx.showToast({ title: '复制失败', icon: 'none' }) }
@@ -504,6 +552,7 @@ Page({
       return
     }
     backupFile.share(r.filePath, r.name, function (res) {
+      if (res.ok) { that.markBackupDone() }
       if (res.ok || res.reason === 'cancelled') return
       if (res.reason === 'unsupported') {
         that.copyText(text, '这个版本的微信不支持分享文件，已改为复制到剪贴板。')

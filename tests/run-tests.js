@@ -118,7 +118,7 @@ ok(Array.isArray(family.leaderboard()), 'leaderboard returns array')
 const favorites = require('../utils/favorites')
 eq(favorites.list('en').length, 0, 'favorites initially empty')
 ok(favorites.toggle('en', 'en_001'), 'toggle adds favorite')
-ok(favorites.isFav('en', 'en_001'), 'isFav true after add')
+ok(favorites.list('en').indexOf('en_001') >= 0, 'favorite recorded after add')
 ok(!favorites.toggle('en', 'en_001'), 'toggle removes favorite')
 favorites.pushHistory('en', ' hello ')
 favorites.pushHistory('en', 'world')
@@ -3378,6 +3378,115 @@ async function runTailTests() {
       // 清掉缓存，后面单独的页面冒烟测试才能重新触发 Page()
       delete require.cache[require.resolve('../pages/learn/learn.js')]
     }
+  })()
+
+  // V. 第十六轮：点评可删、安全区、素材清空、死导出清理、备份时间、aria
+  // 注意开头的分号：上一段是以 })() 结尾的立即执行函数，不加分号会被当成链式调用
+  ;(function () {
+    // ---- V1 家人点评：只能删自己的 ----
+    const a = profile.add('点评甲', 'standard')
+    const b = profile.add('点评乙', 'standard')
+    const cur0 = profile.current()
+    profile.switchTo(a)
+    ok(family.addComment('r_del', '第一条'), 'V1 甲写点评成功')
+    profile.switchTo(b)
+    ok(family.addComment('r_del', '第二条'), 'V1 乙写点评成功')
+    eq(family.getComments('r_del').length, 2, 'V1 两条点评都在')
+    const cs = family.getComments('r_del')
+    const cA = cs.filter(c => c.text === '第一条')[0]
+    const cB = cs.filter(c => c.text === '第二条')[0]
+    ok(!family.removeComment('r_del', cA.id), 'V1 乙删不掉甲的点评')
+    eq(family.getComments('r_del').length, 2, 'V1 删失败后条数不变')
+    ok(family.removeComment('r_del', cB.id), 'V1 乙能删自己的点评')
+    eq(family.getComments('r_del').length, 1, 'V1 删完只剩一条')
+    profile.switchTo(a)
+    eq(family.myId(), a, 'V1 myId 跟着档案走')
+    ok(family.removeComment('r_del', cA.id), 'V1 甲删自己的点评成功')
+    eq(family.getComments('r_del').length, 0, 'V1 全删干净')
+    ok(!family.removeComment('r_del', 'c_不存在'), 'V1 删不存在的点评返回 false')
+    // 页面：不再用 showModal 展示点评，改成内联列表 + 删除按钮
+    const frJs = read('pages/family-recordings/family-recordings.js')
+    const frWxml = read('pages/family-recordings/family-recordings.wxml')
+    ok(/delComment\(e\)/.test(frJs) && /loadComments\(id\)/.test(frJs), 'V1 页面有展开与删除方法')
+    ok(/expandedId: ''/.test(frJs) && /comments: \[\]/.test(frJs), 'V1 页面记住展开状态')
+    ok(!/title: '家人点评'/.test(frJs), 'V1 不再用弹窗展示点评（弹窗里放不下删除按钮）')
+    ok(/class="cmt-del"/.test(frWxml) && /wx:if="\{\{c\.mine\}\}"/.test(frWxml), 'V1 只有自己的点评显示删除')
+    ok(/family\.removeComment\(rid, cid\)/.test(frJs), 'V1 页面调用 family.removeComment')
+    profile.remove(a); profile.remove(b); profile.switchTo(cur0)
+
+    // ---- V2 iPhone 底部安全区 ----
+    const appWxss = read('app.wxss')
+    ok(/padding-bottom: calc\(32rpx \+ constant\(safe-area-inset-bottom\)\)/.test(appWxss), 'V2 container 写了 constant 版安全区')
+    ok(/padding-bottom: calc\(32rpx \+ env\(safe-area-inset-bottom\)\)/.test(appWxss), 'V2 container 写了 env 版安全区')
+    const vpWxss = read('pages/voiceprint/voiceprint.wxss')
+    ok(/env\(safe-area-inset-bottom\)/.test(vpWxss), 'V2 声纹页（用 .page 而不是 .container）也补了')
+
+    // ---- V3 我的素材一键清空 ----
+    ok(typeof storage.clearCustomItems === 'function', 'V3 clearCustomItems 导出')
+    storage.addCustomItems([{ text: 'en one', lang: 'en' }, { text: 'en two', lang: 'en' }, { text: 'ja one', lang: 'ja' }])
+    eq(storage.clearCustomItems('en'), 2, 'V3 只清掉 en 的 2 条')
+    eq(storage.getCustomItems('en').length, 0, 'V3 en 清空')
+    eq(storage.getCustomItems('ja').length, 1, 'V3 ja 不受影响')
+    storage.clearCustomItems('ja')
+    eq(storage.clearCustomItems('en'), 0, 'V3 没有可清的返回 0')
+    const impJs = read('pages/import/import.js')
+    const impWxml = read('pages/import/import.wxml')
+    ok(/clearMine\(\)/.test(impJs) && /storage\.clearCustomItems\(storage\.getCurrentLang\(\)\)/.test(impJs), 'V3 素材页有一键清空')
+    ok(/class="mine-clear"/.test(impWxml), 'V3 模板里有清空入口')
+
+    // ---- V4 死导出清理 ----
+    ok(typeof favorites.isFav === 'undefined', 'V4 favorites.isFav 已删（全仓没人调）')
+    const langMod = require('../utils/lang')
+    ok(typeof langMod.normalizeLang === 'undefined', 'V4 lang.normalizeLang 已删')
+    ok(typeof langMod.getLangMeta === 'function', 'V4 getLangMeta 仍在')
+    const aiMod = require('../utils/ai-lookup')
+    ok(typeof aiMod.cacheInfo === 'function' && typeof aiMod.clearCache === 'function', 'V4 ai-lookup 有 cacheInfo / clearCache')
+    const info = aiMod.cacheInfo()
+    ok(typeof info.count === 'number' && typeof info.bytes === 'number', 'V4 cacheInfo 返回条数与字节')
+    const statsJs = read('pages/stats/stats.js')
+    const statsWxml = read('pages/stats/stats.wxml')
+    ok(/aiLookup\.cacheInfo\(\)/.test(statsJs) && /clearAiCache\(\)/.test(statsJs), 'V4 统计页接了 AI 缓存读数与清理')
+    ok(/bindtap="clearAiCache"/.test(statsWxml), 'V4 设置里有「AI 查词缓存」一行')
+
+    // ---- V5 备份时间可见 + 逾期提醒 ----
+    const realNow2 = Date.now
+    try {
+      ok(typeof storage.getLastBackupAt === 'function' && typeof storage.setLastBackupAt === 'function', 'V5 备份时间可读可写')
+      ok(typeof storage.getBackupTipAt === 'function' && typeof storage.setBackupTipAt === 'function', 'V5 提醒时间可读可写')
+      storage.setLastBackupAt(0)   // 0 = 交给 setter 记成「现在」，这里改用直接构造
+      const t0 = realNow2()
+      storage.setLastBackupAt(t0)
+      eq(storage.getLastBackupAt(), t0, 'V5 写入后读回一致')
+      // 造「35 天前备份」的备份时间，看文案是否提示再备份
+      storage.setLastBackupAt(t0 - 35 * 86400000)
+      const days = Math.floor((realNow2() - storage.getLastBackupAt()) / 86400000)
+      eq(days, 35, 'V5 35 天前的备份读出来还是 35 天')
+      ok(/上次备份/.test(statsWxml), 'V5 统计页显示上次备份')
+      ok(/backup-line/.test(statsWxml) && /backupText/.test(statsJs), 'V5 备份文案由 js 算好（模板不能调方法）')
+      const homeJs = read('pages/index/index.js')
+      const homeWxml = read('pages/index/index.wxml')
+      ok(/learnedTotal >= 50/.test(homeJs), 'V5 学过 50 个词才提醒')
+      ok(/bkDays >= 30/.test(homeJs), 'V5 超过 30 天没备份才提醒')
+      ok(/goBackup\(\)/.test(homeJs) && /closeBackupTip\(\)/.test(homeJs), 'V5 首页有「去备份 / 稍后」')
+      ok(/showBackupTip/.test(homeWxml) && /class="first-tip backup-tip"/.test(homeWxml), 'V5 首页有备份提示条')
+      ok(/!showFirstTip && learnedTotal/.test(homeJs), 'V5 和新手提示条互斥，不同时出现两条')
+    } finally {
+      Date.now = realNow2
+    }
+
+    // ---- V6 无障碍 ----
+    let ariaRole = 0, ariaLabel = 0
+    ;['index', 'speak', 'learn', 'quiz', 'dictation', 'stats', 'search', 'today', 'wrong',
+      'recordings', 'family', 'family-recordings', 'share', 'import', 'reminder', 'voiceprint', 'profiles'
+    ].forEach(function (n) {
+      const w = read('pages/' + n + '/' + n + '.wxml')
+      ariaRole += (w.match(/aria-role=/g) || []).length
+      ariaLabel += (w.match(/aria-label=/g) || []).length
+    })
+    ok(ariaRole >= 100, 'V6 可点元素补了 aria-role="button"（实得 ' + ariaRole + ' 处）')
+    ok(ariaLabel >= 5, 'V6 图标按钮与图表补了 aria-label（实得 ' + ariaLabel + ' 处）')
+    ok(/aria-label="近 7 天复习量柱状图"/.test(statsWxml), 'V6 柱状图有文字替代')
+    ok(/aria-label="近 14 天口语流利度折线图"/.test(statsWxml), 'V6 折线图有文字替代')
   })()
 
   // K. 对练（我说中文，给我目标语言的说法）

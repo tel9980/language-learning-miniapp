@@ -6,6 +6,12 @@ page {
 .container {
   min-height: 100vh;
   padding: 32rpx;
+  /* iPhone X 及以后的底部横条（home indicator）约 34px，而这里只有 16px，
+     长页面滚到最底时最后一行会被横条压住。两行都要写：
+     constant() 给 iOS 11.0–11.2，env() 给 11.2+，支持的机型用后一行覆盖前一行；
+     不支持 safe-area 的旧机型这两行都无效，仍是 32rpx，不影响现有布局。 */
+  padding-bottom: calc(32rpx + constant(safe-area-inset-bottom));
+  padding-bottom: calc(32rpx + env(safe-area-inset-bottom));
   box-sizing: border-box;
 }
 .card {

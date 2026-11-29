@@ -13,7 +13,7 @@
 
     <view class="word-list">
       <view class="word-item card" wx:for="{{items}}" wx:key="id"
-            data-id="{{item.id}}" bindtap="toggleDetail">
+            data-id="{{item.id}}" bindtap="toggleDetail" aria-role="button">
         <view class="word-head">
           <view class="word-main">
             <text class="word-text">{{item.word}}</text>
@@ -31,7 +31,7 @@
         </view>
       </view>
 
-      <view class="load-more" wx:if="{{hasMore}}" bindtap="loadMore">加载更多（已显示 {{items.length}}/{{total}}）</view>
+      <view class="load-more" wx:if="{{hasMore}}" bindtap="loadMore" aria-role="button">加载更多（已显示 {{items.length}}/{{total}}）</view>
     </view>
 
     <view class="empty" wx:if="{{total === 0}}">

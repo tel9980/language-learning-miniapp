@@ -13,6 +13,6 @@
     <view><view class="step-title">对方点开卡片即可试用</view><view class="muted">体验成员无需审核；正式发布后可扫码使用</view></view>
   </view>
   <button class="share-btn" open-type="share">转发给朋友</button>
-  <view class="copy-btn" bindtap="copyInvite">复制邀请文案</view>
+  <view class="copy-btn" bindtap="copyInvite" aria-role="button">复制邀请文案</view>
   <view class="card tip-card"><view class="muted tip">注：小程序昵称/分享卡片需在正式发布后显示完整名称；测试号阶段可先转发给体验成员试用。</view></view>
 </view>

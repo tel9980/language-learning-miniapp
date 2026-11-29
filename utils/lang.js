@@ -21,11 +21,6 @@ function getLangMeta(lang) {
   return LANGS[lang] || LANGS.en
 }
 
-// 把任意值收成受支持的语种码（未知一律当英语）
-function normalizeLang(lang) {
-  return LANGS[lang] ? lang : 'en'
-}
-
 // 从素材 id 前缀反推语种：转发卡片可能来自别的语种设置，
 // 「找不到这条」比「自动切过去」糟得多。
 //   en_001 / st_s001 / dl_d008_4  → en
@@ -41,4 +36,4 @@ function langOfId(id) {
   return ''
 }
 
-module.exports = { LANGS, LANG_KEYS, getLangMeta, normalizeLang, langOfId }
+module.exports = { LANGS, LANG_KEYS, getLangMeta, langOfId }

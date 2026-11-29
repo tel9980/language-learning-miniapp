@@ -5,7 +5,7 @@ const prompt = require('../../utils/prompt')
 
 Page({
   behaviors: [theme],
-  data: { list: [], commentCounts: {}, playingId: '' },
+  data: { list: [], commentCounts: {}, playingId: '', expandedId: '', comments: [] },
   _player: null,
 
   onShow() { this.syncTheme(); this.refresh(); family.markCommentsSeen() },
@@ -46,16 +46,39 @@ Page({
 
   comments(e) {
     const id = e.currentTarget.dataset.id
+    // 点开/收起内联点评列表（第十六轮）。
+    // 以前点评是在 showModal 里拼成一整段文本，弹窗里放不了删除按钮，
+    // 所以「写错了想撤回」这件事在界面上根本做不到。
+    if (this.data.expandedId === id) { this.setData({ expandedId: '', comments: [] }); return }
+    this.setData({ expandedId: id })
+    this.loadComments(id)
+  },
+
+  loadComments(id) {
+    const myId = family.myId()
+    const list = family.getComments(id).map(c => Object.assign({}, c, {
+      mine: c.profileId === myId,
+      timeText: this.formatTime(c.at)
+    }))
+    this.setData({ comments: list })
+  },
+
+  delComment(e) {
     const that = this
-    const list = family.getComments(id)
-    const lines = list.length ? list.map(c => c.name + '：' + c.text).join('\n') : '还没有家人点评，来说第一句吧～'
+    const rid = e.currentTarget.dataset.rid
+    const cid = e.currentTarget.dataset.cid
     wx.showModal({
-      title: '家人点评',
-      content: lines,
-      confirmText: '写点评',
-      cancelText: '关闭',
+      title: '删除这条点评？',
+      content: '删掉后家人都看不到了，不能再恢复。',
+      confirmText: '删除',
+      confirmColor: '#E24A4A',
       success(res) {
-        if (res.confirm) that.askComment(id)
+        if (!res.confirm) return
+        const ok = family.removeComment(rid, cid)
+        if (!ok) { wx.showToast({ title: '只能删自己写的点评', icon: 'none' }); return }
+        that.loadComments(rid)
+        that.refresh()
+        wx.showToast({ title: '已删除', icon: 'none' })
       }
     })
   },
@@ -69,8 +92,9 @@ Page({
       maxLen: 40,
       done(text) {
         family.addComment(id, text)
+        that.loadComments(id)
         that.refresh()
-        wx.showToast({ title: '已点评', icon: 'success' })
+        wx.showToast({ title: '已点评', icon: 'none' })
       }
     })
   }

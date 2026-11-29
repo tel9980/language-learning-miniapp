@@ -31,8 +31,6 @@ function toggle(lang, id) {
   if (list(lang).indexOf(id) >= 0) { remove(lang, id); return false }
   add(lang, id); return true
 }
-function isFav(lang, id) { return list(lang).indexOf(id) >= 0 }
-
 // 搜索历史：最新在前，去重，最多 20 条
 function history(lang) {
   const all = read(KEY_HISTORY, {})
@@ -52,4 +50,4 @@ function clearHistory(lang) {
   write(KEY_HISTORY, all)
 }
 
-module.exports = { list, add, remove, toggle, isFav, history, pushHistory, clearHistory }
+module.exports = { list, add, remove, toggle, history, pushHistory, clearHistory }

@@ -9,9 +9,9 @@
     <view class="empty-title">今天全部完成！</view>
     <view class="muted">没有到期的复习、口语重点或错词，去自由练习吧</view>
     <view class="quick-btns">
-      <view class="quick-btn" bindtap="goLearn">复习单词</view>
-      <view class="quick-btn" bindtap="goSpeak">练口语</view>
-      <view class="quick-btn" bindtap="goWrong">错词本</view>
+      <view class="quick-btn" bindtap="goLearn" aria-role="button">复习单词</view>
+      <view class="quick-btn" bindtap="goSpeak" aria-role="button">练口语</view>
+      <view class="quick-btn" bindtap="goWrong" aria-role="button">错词本</view>
     </view>
   </view>
 
@@ -24,19 +24,19 @@
 
     <view class="card list-card">
       <view class="section-title">待练清单</view>
-      <view class="item" wx:for="{{items}}" wx:key="id" data-type="{{item.type}}" bindtap="goItem">
+      <view class="item" wx:for="{{items}}" wx:key="id" data-type="{{item.type}}" bindtap="goItem" aria-role="button">
         <view class="item-badge {{item.type}}">{{item.typeName}}</view>
         <view class="item-main">
           <view class="item-label">{{item.label}}</view>
           <view class="item-sub">{{item.sub}}</view>
         </view>
         <!-- catchtap：不能让点发音冒泡到整行的 goItem，否则一按就跳走了 -->
-        <view class="item-play" wx:if="{{item.say}}" data-text="{{item.say}}" data-id="{{item.sayId}}" catchtap="playItem">🔊</view>
+        <view class="item-play" wx:if="{{item.say}}" data-text="{{item.say}}" data-id="{{item.sayId}}" catchtap="playItem" aria-role="button">🔊</view>
         <!-- 第九轮：清单里能听但没法标「会了」，听完想标记还得跳去练习页走一遍流程 -->
-        <view class="item-known" wx:if="{{item.type==='due'}}" data-id="{{item.id}}" catchtap="knownItem">✓ 会了</view>
+        <view class="item-known" wx:if="{{item.type==='due'}}" data-id="{{item.id}}" catchtap="knownItem" aria-role="button">✓ 会了</view>
         <view class="item-arrow">›</view>
       </view>
-      <view class="load-more" wx:if="{{hasMore}}" bindtap="loadMore">加载更多（已显示 {{items.length}}/{{total}}）</view>
+      <view class="load-more" wx:if="{{hasMore}}" bindtap="loadMore" aria-role="button">加载更多（已显示 {{items.length}}/{{total}}）</view>
     </view>
   </block>
 </view>

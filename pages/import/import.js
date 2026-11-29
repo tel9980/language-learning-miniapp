@@ -40,6 +40,26 @@ Page({
     })
   },
 
+  // 一键清空当前语种的全部素材（第十六轮）：上限 300 条，导错一整批时一条条删要点 300 次。
+  // 只清这个语种，别的语种的素材保留；确认弹窗里把条数写清楚。
+  clearMine() {
+    const that = this
+    const n = this.data.mine.length
+    if (!n) return
+    wx.showModal({
+      title: '清空我的素材？',
+      content: `会删掉当前语种的全部 ${n} 条自建素材，删掉后不能再恢复（已产生的跟读记录保留）。`,
+      confirmText: '全部清空',
+      confirmColor: '#E24A4A',
+      success(res) {
+        if (!res.confirm) return
+        const removed = storage.clearCustomItems(storage.getCurrentLang())
+        that.refreshMine()
+        wx.showToast({ title: `已清空 ${removed} 条`, icon: 'none' })
+      }
+    })
+  },
+
   onTextInput(e) { this.updatePreview(e.detail.value) },
   onSceneInput(e) { this.setData({ scene: e.detail.value }) },
 

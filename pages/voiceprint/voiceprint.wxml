@@ -50,12 +50,12 @@
   </view>
 
   <block wx:if="{{!agreed}}">
-    <view class="btn primary" bindtap="agree">同意并开始录音</view>
-    <view class="btn ghost" bindtap="revoke">暂不同意</view>
+    <view class="btn primary" bindtap="agree" aria-role="button">同意并开始录音</view>
+    <view class="btn ghost" bindtap="revoke" aria-role="button">暂不同意</view>
   </block>
   <block wx:else>
-    <view class="btn ghost" bindtap="revoke">撤回授权</view>
-    <view class="btn ghost danger" bindtap="deleteRecordings">删除全部录音</view>
+    <view class="btn ghost" bindtap="revoke" aria-role="button">撤回授权</view>
+    <view class="btn ghost danger" bindtap="deleteRecordings" aria-role="button">删除全部录音</view>
   </block>
 
   <view class="foot">本协议自你点击同意时生效。项目开源，全部代码可在 GitHub 上查看，上面写的每一句都能在源码里对上。</view>
