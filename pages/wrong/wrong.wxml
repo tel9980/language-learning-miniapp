@@ -48,7 +48,7 @@
       <view class="progress-track"><view class="progress-fill" style="width:{{(reviewIndex)/reviewTotal*100}}%"></view></view>
     </view>
     <view class="review-card card" wx:if="{{current}}">
-      <view class="review-word">{{current.word}}</view>
+      <view class="review-word {{longWord ? 'long' : ''}}">{{current.word}}</view>
       <view class="review-phonetic">{{current.phonetic}}
         <text class="play" data-word="{{current.word}}" data-id="{{current.id}}" catchtap="playWord">🔊</text>
       </view>

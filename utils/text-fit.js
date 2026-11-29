@@ -77,6 +77,20 @@ function speakNeedsSmall(text) {
   return emWidth(text) > SPEAK_MAX_EM
 }
 
+/**
+ * 错词本复习卡上的大单词。
+ * 可用宽 638rpx（750 − 容器 24×2 − 卡片 32×2），超大字号下是 64×1.35 = 86.4rpx，
+ * 理论上限 638/86.4 = 7.38em，取 6.9 留 6% 余量。
+ * 第十八轮之前这个类根本不跟字号走，所以从来没溢出过；接入 --fs 之后
+ * accommodation（7.668em）在超大档会到 663rpx，必须给它一条降档路径。
+ */
+const WRONG_MAX_EM = 6.9
+
+/** 这个单词在错词本复习卡上要不要降字号。 */
+function wrongNeedsSmall(text) {
+  return emWidth(text) > WRONG_MAX_EM
+}
+
 module.exports = {
   ADV,
   charEm,
@@ -84,6 +98,8 @@ module.exports = {
   textWidth,
   learnNeedsSmall,
   speakNeedsSmall,
+  wrongNeedsSmall,
   LEARN_MAX_EM,
-  SPEAK_MAX_EM
+  SPEAK_MAX_EM,
+  WRONG_MAX_EM
 }

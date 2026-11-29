@@ -2325,13 +2325,21 @@ async function runTailTests() {
     const appWxss = read('app.wxss')
     const pct = appWxss.match(/\.theme-(sm|lg|xl)[^{]*\{[^}]*font-size:\s*\d+%/g) || []
     eq(pct.length, 0, '字号模式不许再用百分比（%相对16px算，方向是反的）')
-    ok(/\.theme-xl \.stage-word \{ font-size: 86rpx; \}/.test(appWxss), '超大字号把大单词放大到 86rpx')
-    ok(/\.theme-sm \.stage-word \{ font-size: 58rpx; \}/.test(appWxss), '小字号把大单词缩到 58rpx')
-    ;['theme-sm', 'theme-lg', 'theme-xl'].forEach(function (m) {
-      ;['.word', '.stage-word', '.meaning', '.example', '.option', '.q-prompt'].forEach(function (cls) {
-        ok(new RegExp('\\.' + m + ' \\' + cls + ' \\{').test(appWxss) || new RegExp('\\.' + m + ' \\' + cls + ',').test(appWxss),
-          m + ' 要覆盖 ' + cls)
-      })
+    // 第十八轮把「每档各写一遍」换成倍率变量，这里改成盯倍率本身
+    eq(/\.theme-sm \{ --fs: 0\.9; \}/.test(appWxss), true, '小字号倍率 0.9')
+    eq(/\.theme-lg \{ --fs: 1\.18; \}/.test(appWxss), true, '大字号倍率 1.18')
+    eq(/\.theme-xl \{ --fs: 1\.35; \}/.test(appWxss), true, '超大字号倍率 1.35')
+    eq(/\bpage \{ --fs: 1; \}/.test(appWxss), true, '正常字号倍率 1 定义在 page 上')
+    // 基准字号必须写成 calc(Nrpx * var(--fs, 1))，写死就等于不跟设置走
+    ;[['pages/speak/speak.wxss', '.stage-word', 64],
+      ['pages/learn/learn.wxss', '.word', 72],
+      ['pages/learn/learn.wxss', '.meaning', 40],
+      ['pages/quiz/quiz.wxss', '.option', 28],
+      ['pages/quiz/quiz.wxss', '.q-prompt', 36],
+      ['pages/learn/learn.wxss', '.example', 28]].forEach(function (t) {
+      const css = read(t[0])
+      ok(new RegExp('\\' + t[1] + ' \\{[^}]*font-size: calc\\(' + t[2] + 'rpx \\* var\\(--fs, 1\\)\\)').test(css),
+        t[1] + ' 基准字号是 ' + t[2] + 'rpx × var(--fs)')
     })
 
     // B. 声纹协议页根节点必须挂 themeClass（本页写了 14 处 .theme-dark，不挂就全失效）
@@ -3551,15 +3559,92 @@ async function runTailTests() {
     ok(res.problems.length === 0,
       'W4 文字排版检查要零问题' + (res.problems.length ? '（' + res.problems.join('；') + '）' : ''))
     eq(res.rows.length, checker.SLOTS.length * checker.THEMES.length, 'W4 每个节点 × 每档都要算到')
-    ok(res.heightRows.every(function (r) { return r.total <= 560 }),
-      'W4 学习页卡片背面内容高不能超过 560rpx（卡片 640 − padding 80）')
+    // 卡片高度按档不同（大 700 / 超大 780 / 儿童 700），预算必须跟着档算
+    const badH = res.heightRows.filter(function (r) {
+      const key = checker.THEMES.filter(function (t) { return t.label === r.theme })[0].key
+      const cardH = checker.THEME_CARD_H[key] || checker.CARD_H
+      return r.total > cardH - 80
+    })
+    eq(badH.length, 0, 'W4 学习页卡片背面内容高不能超过「当档卡片高 − 80rpx」' +
+      (badH.length ? '（' + badH.map(function (r) { return r.theme + ' ' + r.total }).join('，') + '）' : ''))
 
-    // W5 没有长文本变体的两个节点要有 overflow-wrap 兜底
+    // W5 固定高度的卡片底部要有 overflow-wrap 兜底
     ok(/\.review-word \{[^}]*overflow-wrap: break-word/.test(read('pages/wrong/wrong.wxss')),
       'W5 错词本的单词要有 overflow-wrap 兜底')
     ok(/\.word-small \{[^}]*overflow-wrap: break-word/.test(read('pages/learn/learn.wxss')),
       'W5 卡片翻面后的小单词要有 overflow-wrap 兜底')
   })()
+
+  // X. 第十八轮：字号改成倍率变量、深色补 46 处、两条守门
+  {
+    const appW = read('app.wxss')
+
+    // X1 倍率变量本身
+    eq(/\.theme-sm \{ --fs: 0\.9; \}/.test(appW), true, 'X1 小字号 --fs 0.9')
+    eq(/\.theme-lg \{ --fs: 1\.18; \}/.test(appW), true, 'X1 大字号 --fs 1.18')
+    eq(/\.theme-xl \{ --fs: 1\.35; \}/.test(appW), true, 'X1 超大 --fs 1.35')
+    eq(/\.theme-kid \{ --fs: 1\.14; \}/.test(appW), true, 'X1 儿童 --fs 1.14（非统一倍率的兜底）')
+    eq(/\bpage \{ --fs: 1; \}/.test(appW), true, 'X1 正常档 1 定义在 page 上')
+
+    // X2 覆盖率：全项目字号声明里走 var(--fs) 的必须占绝大多数
+    const files = ['app.wxss']
+    ;require('fs').readdirSync(require('path').join(__dirname, '..', 'pages')).forEach(function (d) {
+      const f = 'pages/' + d + '/' + d + '.wxss'
+      if (require('fs').existsSync(require('path').join(__dirname, '..', f))) files.push(f)
+    })
+    let varCount = 0
+    let plainCount = 0
+    const plainSels = []
+    files.forEach(function (f) {
+      const clean = read(f).replace(/\/\*[\s\S]*?\*\//g, '')
+      const re = /([^{}]+)\{([^{}]*)\}/g
+      let m
+      while ((m = re.exec(clean))) {
+        const sels = m[1].split(',').map(function (x) { return x.trim() })
+        if (!/font-size/.test(m[2])) continue
+        if (/font-size:\s*calc\([\d.]+rpx \* var\(--fs, 1\)\)/.test(m[2])) { varCount++; continue }
+        if (sels.every(function (x) { return x.indexOf('.theme-') === 0 })) continue
+        plainCount++
+        plainSels.push(f + ' ' + sels.join(','))
+      }
+    })
+    ok(varCount >= 300, 'X2 走 var(--fs) 的字号声明不少于 300 条（实际 ' + varCount + '）')
+    eq(plainCount, 6, 'X2 只剩 6 条写死字号，且都是图标方块（实际 ' + plainCount + '：' + plainSels.join(' | ') + '）')
+
+    // X3 四个历史例外必须保留（它们是逐档手工定过的值，换成倍率会变样）
+    ok(/\.theme-xl \.word\.long \{ font-size: 74rpx; \}/.test(appW), 'X3 超大档长单词 74rpx 保留')
+    ok(/\.theme-xl \.stage-word\.long \{ font-size: 68rpx; \}/.test(appW), 'X3 超大档舞台长单词 68rpx 保留')
+    ok(/\.theme-sm \.stage-word\.long \{ font-size: 50rpx; \}/.test(appW), 'X3 小字号舞台长单词 50rpx 保留')
+
+    // X4 卡片高度跟着字号走（不改就会被放大后的背面文字挤爆）
+    const learnCss = read('pages/learn/learn.wxss')
+    ok(/\.theme-lg \.flashcard \{ height: 700rpx; \}/.test(learnCss), 'X4 大字号卡片放高到 700rpx')
+    ok(/\.theme-xl \.flashcard \{ height: 780rpx; \}/.test(learnCss), 'X4 超大字号卡片放高到 780rpx')
+    ok(/\.theme-kid \.flashcard \{ height: 700rpx; \}/.test(learnCss), 'X4 儿童模式卡片 700rpx')
+
+    // X5 错词本也接上了长单词降档（第十八轮之前这个类根本不跟字号走）
+    const wrongWxml = read('pages/wrong/wrong.wxml')
+    ok(/class="review-word \{\{longWord \? 'long' : ''\}\}"/.test(wrongWxml), 'X5 错词本挂了 long 变体')
+    ok(/longWord: textFit\.wrongNeedsSmall\(item\.word\)/.test(read('pages/wrong/wrong.js')),
+      'X5 用 wrongNeedsSmall 判定')
+    ok(/\.review-word\.long \{ font-size: calc\(56rpx \* var\(--fs, 1\)\); \}/.test(read('pages/wrong/wrong.wxss')),
+      'X5 .review-word.long 存在且仍跟倍率走')
+
+    // X6 检查器能解析 calc × --fs（不认的话宽度全算错，等于没检查）
+    const checker = require('../tools/check-text-fit')
+    eq(checker.resolveSize(72, 1.35), 72, 'X6 写死的字号不乘倍率')
+    eq(Math.round(checker.resolveSize({ calc: 72 }, 1.35) * 10) / 10, 97.2, 'X6 calc 字号乘倍率')
+    eq(checker.resolveSize(undefined, 1.35), 0, 'X6 未声明返回 0')
+    eq(checker.THEMES.filter(function (t) { return t.key === 'xl' })[0].fs, 1.35, 'X6 检查器的倍率与 wxss 一致')
+    eq(checker.THEME_CARD_H.xl, 780, 'X6 检查器的卡片高度与 wxss 一致')
+
+    // X7 深色 46 处已补齐：确认几处最典型的
+    ok(/\.theme-dark \.history-row \{ background: #262D3D; \}/.test(read('pages/search/search.wxss')), 'X7 搜索历史行深色')
+    ok(/\.theme-dark \.mode-tabs \{ background: #333C50; \}/.test(learnCss), 'X7 学习页分段控件深色')
+    ok(/\.theme-dark \.record-btn \{ background: #333C50; \}/.test(read('pages/speak/speak.wxss')), 'X7 口语页录音键深色')
+    ok(/\.theme-dark \.entry-icon\.learn \{ background: #2A3350; \}/.test(read('pages/index/index.wxss')), 'X7 首页入口图标深色')
+    eq(typeof checker.guardScaleAndDark, 'function', 'X7 守门函数已导出')
+  }
 
   // K. 对练（我说中文，给我目标语言的说法）
   // 关键约束：只放在情景对话里，不做独立翻译页（个人主体 + 教育类目，

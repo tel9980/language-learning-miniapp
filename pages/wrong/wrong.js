@@ -6,6 +6,7 @@ const pager = require('../../utils/pager')
 const practiceTimer = require('../../utils/practice-timer')
 const feedback = require('../../utils/feedback')
 const kidMode = require('../../utils/kid-mode')
+const textFit = require('../../utils/text-fit')
 const badges = require('../../utils/badges')
 
 const INTERVALS = storage.INTERVALS
@@ -27,6 +28,7 @@ Page({
     reviewTotal: 0,
     showAnswer: false,
     current: null,
+    longWord: false,
     doneCount: 0,
     hasMore: false
   },
@@ -105,7 +107,12 @@ Page({
   loadCurrent() {
     const item = this.data.items[this.data.reviewIndex]
     if (!item) { this.finishReview(); return }
-    this.setData({ current: item, showAnswer: false, reviewTotal: this.data.items.length })
+    this.setData({
+      current: item,
+      longWord: textFit.wrongNeedsSmall(item.word),
+      showAnswer: false,
+      reviewTotal: this.data.items.length
+    })
   },
 
   showAnswer() {

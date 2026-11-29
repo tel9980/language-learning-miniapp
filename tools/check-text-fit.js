@@ -52,8 +52,12 @@ function parseWxss(src) {
     const selector = m[1].trim().replace(/\s+/g, ' ')
     const body = m[2]
     const decls = {}
+    // 第十八轮起基准字号写成 calc(72rpx * var(--fs, 1))，倍率在 app.wxss 的 .theme-* 上。
+    // 这里解析成 { calc: 72 }，真正的像素值在 resolveSize() 里乘上该档的 --fs。
+    const fsCalc = body.match(/font-size\s*:\s*calc\(\s*([\d.]+)rpx\s*\*\s*var\(--fs,\s*1\)\s*\)/)
     const fsMatch = body.match(/font-size\s*:\s*([\d.]+)rpx/)
-    if (fsMatch) decls['font-size'] = parseFloat(fsMatch[1])
+    if (fsCalc) decls['font-size'] = { calc: parseFloat(fsCalc[1]) }
+    else if (fsMatch) decls['font-size'] = parseFloat(fsMatch[1])
     const lsMatch = body.match(/letter-spacing\s*:\s*(-?[\d.]+)rpx/)
     if (lsMatch) decls['letter-spacing'] = parseFloat(lsMatch[1])
     if (/overflow-wrap\s*:\s*break-word/.test(body)) decls['overflow-wrap'] = 'break-word'
@@ -67,6 +71,18 @@ function parseWxss(src) {
 function ruleFor(rules, sel) {
   for (const r of rules) if (r.selector === sel) return r.decls
   return null
+}
+
+/**
+ * 把一条 font-size 声明算成真正的 rpx 数值。
+ *  - 纯数字（.theme-kid / .long 这类逐档写死的）直接返回
+ *  - { calc: 72 } 表示 72rpx × 该档的 --fs
+ * 返回 0 表示「没声明」，调用方自己兜底。
+ */
+function resolveSize(decl, fs) {
+  if (decl === undefined || decl === null) return 0
+  if (typeof decl === 'number') return decl
+  return decl.calc * (fs === undefined ? 1 : fs)
 }
 
 // ------------------------------------------------------------------ 检查项
@@ -114,8 +130,9 @@ const SLOTS = [
     pageCss: 'pages/wrong/wrong.wxss',
     wxml: 'pages/wrong/wrong.wxml',
     sel: '.review-word',
-    longSel: null,
-    needsSmall: null,
+    longSel: '.review-word.long',
+    needsSmall: 'wrongNeedsSmall',
+    wxmlFlag: /\{\{longWord \? 'long' : ''\}\}/,
     // 750 - .container padding 24×2 - .review-card padding 32×2 = 638rpx
     avail: 638,
     note: '750 − 容器 48 − 卡片 64',
@@ -135,22 +152,27 @@ const SLOTS = [
   }
 ]
 
-// .flashcard 固定 640rpx 高，.face padding 40rpx 上下各一份 → 内容区只有 560rpx
-const CARD_INNER_H = 640 - 80
+// .flashcard 固定高，.face padding 40rpx 上下各一份 → 内容区只有 (H − 80)rpx。
+// 第十八轮起大字号/儿童模式会把卡片放高（见 pages/learn/learn.wxss 的 .theme-* .flashcard），
+// 这里的数值必须和那份 wxss 一致，否则预算算的是错的。
+const CARD_H = 640
+const THEME_CARD_H = { sm: 640, lg: 700, xl: 780, kid: 700 }
 
+// fs 必须和 app.wxss 里 .theme-* 的 --fs 一致（第十八轮改成倍率变量）。
+// 数字对不上的话，这里算出来的宽度就是错的，等于没检查。
 const THEMES = [
-  { key: 'default', cls: null, label: '正常' },
-  { key: 'sm', cls: '.theme-sm', label: '小' },
-  { key: 'lg', cls: '.theme-lg', label: '大' },
-  { key: 'xl', cls: '.theme-xl', label: '超大' },
-  { key: 'kid', cls: '.theme-kid', label: '儿童' }
+  { key: 'default', cls: null, label: '正常', fs: 1 },
+  { key: 'sm', cls: '.theme-sm', label: '小', fs: 0.9 },
+  { key: 'lg', cls: '.theme-lg', label: '大', fs: 1.18 },
+  { key: 'xl', cls: '.theme-xl', label: '超大', fs: 1.35 },
+  { key: 'kid', cls: '.theme-kid', label: '儿童', fs: 1.14 }
 ]
 
 // ------------------------------------------------------- 学习页卡片背面高度
 /**
  * 学习页的卡片是**固定高度**（.flashcard height: 640rpx，.face padding 40rpx），
  * 所以背面文字一多不会"撑高卡片"，而是直接漫出白色圆角矩形、压到下面的按钮上。
- * 这里按真实换行逐段累加高度，跟 560rpx 的内容区比。
+ * 这里按真实换行逐段累加高度，跟「卡片高度 − 80rpx padding」的内容区比。
  *
  * 字段顺序与 pages/learn/learn.wxml:24-31 一致。
  */
@@ -214,6 +236,90 @@ function loadWords() {
   return out
 }
 
+
+// ------------------------------------------------ 两条守门（第十八轮）
+/**
+ * 为什么要有这两条：第十八轮之前，字号只覆盖 207 个文字类里的 37 个（18%），
+ * 深色模式漏了 46 处浅色底 —— 都不是某一次写错，而是「每加一个类就要记得补 4 遍」的
+ * 机制必然漏。所以把这两件事变成 CI 检查，新写的类不跟上就直接报错。
+ */
+
+/** 允许「字号写死、不跟 --fs」的类：它们是图标/字母方块，尺寸由 height 决定。 */
+const FIXED_SIZE_OK = ['.avatar', '.cta-icon', '.entry-icon', '.opt-letter']
+
+function allCssFiles() {
+  const out = ['app.wxss']
+  for (const d of fs.readdirSync(path.join(ROOT, 'pages'))) {
+    const f = `pages/${d}/${d}.wxss`
+    if (fs.existsSync(path.join(ROOT, f))) out.push(f)
+  }
+  return out
+}
+
+/** 去掉注释后把 wxss 摊成 [{ file, sel, body }]（逗号选择器拆开）。 */
+function flatRules(files) {
+  const out = []
+  for (const f of files) {
+    const clean = read(f).replace(/\/\*[\s\S]*?\*\//g, '')
+    const re = /([^{}]+)\{([^{}]*)\}/g
+    let m
+    while ((m = re.exec(clean))) {
+      const body = m[2]
+      for (const raw of m[1].split(',')) {
+        const sel = raw.trim().replace(/\s+/g, ' ')
+        if (sel) out.push({ file: f, sel, body })
+      }
+    }
+  }
+  return out
+}
+
+/** 这条 background 是不是「浅色」。只认十六进制，rgba()/linear-gradient() 不算。 */
+function isLightBg(value) {
+  const hex6 = value.match(/#([0-9a-fA-F]{6})\b/)
+  const hex3 = value.match(/#([0-9a-fA-F]{3})\b/)
+  let h = null
+  if (hex6) h = hex6[1]
+  else if (hex3) h = hex3[1].split('').map((c) => c + c).join('')
+  if (!h) return null
+  const r = parseInt(h.slice(0, 2), 16)
+  const g = parseInt(h.slice(2, 4), 16)
+  const b = parseInt(h.slice(4, 6), 16)
+  return (r + g + b) / 3 > 200
+}
+
+function guardScaleAndDark(problems) {
+  const rules = flatRules(allCssFiles())
+
+  // 守门 A：字号必须跟 --fs 走
+  for (const r of rules) {
+    if (r.sel.startsWith('.theme-')) continue          // 主题块本身就是倍率的实现
+    const m = r.body.match(/font-size\s*:\s*([\d.]+)rpx/)
+    if (!m) continue
+    const cls = r.sel.split(/\s+/).pop()
+    if (FIXED_SIZE_OK.indexOf(cls) >= 0) continue
+    problems.push(`${r.file} 的 ${r.sel} 字号写死为 ${m[1]}rpx，没跟 var(--fs) 走`)
+  }
+
+  // 守门 B：浅色底必须有 .theme-dark 对应
+  const darkCls = new Set()
+  for (const r of rules) {
+    if (r.sel.indexOf('.theme-dark') < 0) continue
+    const tail = r.sel.split('.theme-dark')[1]
+    for (const t of tail.match(/\.[\w-]+/g) || []) darkCls.add(t)
+  }
+  for (const r of rules) {
+    if (r.sel.indexOf('.theme-dark') >= 0) continue
+    if (r.sel === 'page') continue                     // 窗口底色由 utils/chrome.js 管
+    const bg = r.body.match(/background(?:-color)?\s*:\s*([^;]+)/)
+    if (!bg) continue
+    if (isLightBg(bg[1].trim()) !== true) continue
+    const toks = r.sel.match(/\.[\w-]+/g) || []
+    if (toks.every((t) => darkCls.has(t))) continue
+    problems.push(`${r.file} 的 ${r.sel} 是浅色底（${bg[1].trim()}），但没有 .theme-dark 对应`)
+  }
+}
+
 // ------------------------------------------------------------------ 主流程
 function check() {
   const appRules = parseWxss(read('app.wxss'))
@@ -245,7 +351,8 @@ function check() {
     for (const theme of THEMES) {
       const themeSel = theme.cls ? `${theme.cls} ${slot.sel}` : null
       const themeDecl = themeSel ? ruleFor(appRules, themeSel) : null
-      const size = (themeDecl && themeDecl['font-size']) || base['font-size']
+      const size = resolveSize(themeDecl && themeDecl['font-size'], theme.fs) ||
+        resolveSize(base['font-size'], theme.fs)
       const ls = (themeDecl && themeDecl['letter-spacing'] !== undefined)
         ? themeDecl['letter-spacing']
         : base['letter-spacing']
@@ -255,7 +362,8 @@ function check() {
       if (slot.longSel) {
         const longThemeSel = theme.cls ? `${theme.cls} ${slot.longSel}` : null
         const longThemeDecl = longThemeSel ? ruleFor(appRules, longThemeSel) : null
-        sizeLong = (longThemeDecl && longThemeDecl['font-size']) || longBase['font-size'] || size
+        sizeLong = resolveSize(longThemeDecl && longThemeDecl['font-size'], theme.fs) ||
+          resolveSize(longBase['font-size'], theme.fs) || size
         lsLong = (longThemeDecl && longThemeDecl['letter-spacing'] !== undefined)
           ? longThemeDecl['letter-spacing']
           : (longBase['letter-spacing'] !== undefined ? longBase['letter-spacing'] : ls)
@@ -300,6 +408,8 @@ function check() {
     }
   }
 
+  guardScaleAndDark(problems)
+
   // ---------------------------------------------------- 学习页卡片背面高度预算
   const learnRules = parseWxss(read('pages/learn/learn.wxss'))
   const heightRows = []
@@ -317,6 +427,7 @@ function check() {
   })()
 
   for (const theme of THEMES) {
+    const innerH = (THEME_CARD_H[theme.key] || CARD_H) - 80
     let worstWord = null
     for (const w of allWords) {
       let total = 0
@@ -325,7 +436,8 @@ function check() {
         const pageDecl = ruleFor(learnRules, f.cls) || {}
         const themeSel = theme.cls ? `${theme.cls} ${f.cls}` : null
         const themeDecl = themeSel ? ruleFor(appRules, themeSel) : null
-        const size = (themeDecl && themeDecl['font-size']) || pageDecl['font-size'] || 0
+        const size = resolveSize(themeDecl && themeDecl['font-size'], theme.fs) ||
+          resolveSize(pageDecl['font-size'], theme.fs) || 0
         const spacing = pageDecl['letter-spacing']
         total += (f.marginTop || 0) + (f.marginBottom || 0) + (f.paddingY || 0) * 2
         if (f.fixed !== undefined) {
@@ -342,10 +454,10 @@ function check() {
       if (!worstWord || total > worstWord.total) worstWord = { word: w.word, total, extraLines }
     }
     heightRows.push({ theme: theme.label, ...worstWord })
-    if (worstWord.total > CARD_INNER_H) {
+    if (worstWord.total > innerH) {
       problems.push(
         `学习页卡片背面 @ ${theme.label}字号: 最高 ${Math.round(worstWord.total)}rpx，` +
-        `超出卡片内容区 ${CARD_INNER_H}rpx（${worstWord.word}，多出 ${Math.round(worstWord.total - CARD_INNER_H)}rpx）`
+        `超出卡片内容区 ${innerH}rpx（${worstWord.word}，多出 ${Math.round(worstWord.total - innerH)}rpx）`
       )
     }
   }
@@ -373,10 +485,10 @@ function report(rows, heightRows) {
     console.log('')
 
     // 背面高度：卡片是固定高，字大了不会撑高卡片，只会漫出去压到按钮
-    console.log('学习页卡片背面高度（.flashcard 640rpx − .face padding 80rpx = ' + CARD_INNER_H + 'rpx 可用）')
+    console.log('学习页卡片背面高度（.flashcard 高度按档不同，减去 .face padding 80rpx 后可用）')
     console.log(pad('字号档', 12) + padL('内容高', 10) + padL('余量', 10) + '  最挤的词')
     for (const r of heightRows) {
-      const left = CARD_INNER_H - r.total
+      const left = (THEME_CARD_H[THEMES.find(t => t.label === r.theme).key] || CARD_H) - 80 - r.total
       console.log(
         pad(r.theme, 12) + padL(Math.round(r.total), 10) +
         padL((left >= 0 ? '+' : '') + Math.round(left), 10) + '  ' + r.word
@@ -401,4 +513,7 @@ function main() {
 
 if (require.main === module) main()
 
-module.exports = { check, textWidth, parseWxss, SLOTS, THEMES, charEm }
+module.exports = {
+  check, textWidth, parseWxss, resolveSize, guardScaleAndDark,
+  SLOTS, THEMES, THEME_CARD_H, CARD_H, charEm
+}

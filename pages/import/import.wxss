@@ -1,15 +1,15 @@
 .intro { margin-bottom: 24rpx; }
 .intro .muted { margin-top: 12rpx; line-height: 1.7; }
-.field-label { font-size: 26rpx; font-weight: 600; color: #5A6474; margin: 24rpx 0 12rpx; }
+.field-label { font-size: calc(26rpx * var(--fs, 1)); font-weight: 600; color: #5A6474; margin: 24rpx 0 12rpx; }
 .field-label:first-child { margin-top: 0; }
-.input { width: 100%; box-sizing: border-box; background: #F7F9FE; border-radius: 14rpx; padding: 22rpx 24rpx; font-size: 28rpx; }
-.textarea { width: 100%; box-sizing: border-box; min-height: 260rpx; background: #F7F9FE; border-radius: 14rpx; padding: 22rpx 24rpx; font-size: 28rpx; line-height: 1.6; }
-.hint { font-size: 22rpx; color: #8A94A6; margin-top: 16rpx; }
+.input { width: 100%; box-sizing: border-box; background: #F7F9FE; border-radius: 14rpx; padding: 22rpx 24rpx; font-size: calc(28rpx * var(--fs, 1)); }
+.textarea { width: 100%; box-sizing: border-box; min-height: 260rpx; background: #F7F9FE; border-radius: 14rpx; padding: 22rpx 24rpx; font-size: calc(28rpx * var(--fs, 1)); line-height: 1.6; }
+.hint { font-size: calc(22rpx * var(--fs, 1)); color: #8A94A6; margin-top: 16rpx; }
 .preview-card { margin-top: 24rpx; }
 .preview-item { padding: 16rpx 0; border-bottom: 1rpx solid #F0F2F8; }
 .preview-item:last-child { border-bottom: none; }
-.preview-text { font-size: 28rpx; color: #1F2733; }
-.preview-cn { font-size: 24rpx; color: #8A94A6; margin-top: 6rpx; }
+.preview-text { font-size: calc(28rpx * var(--fs, 1)); color: #1F2733; }
+.preview-cn { font-size: calc(24rpx * var(--fs, 1)); color: #8A94A6; margin-top: 6rpx; }
 .btn-row { display: flex; gap: 20rpx; margin-top: 32rpx; }
 .btn-row button { flex: 1; }
 
@@ -18,15 +18,15 @@
 /* 「我的素材」标题行：左边条数、右边一键清空（第十六轮） */
 .mine-head { display: flex; align-items: center; justify-content: space-between; }
 .mine-head .field-label { margin: 24rpx 0 12rpx; }
-.mine-clear { font-size: 24rpx; color: #E24A4A; padding: 6rpx 20rpx; border: 1rpx solid #F3C9C9; border-radius: 999rpx; }
+.mine-clear { font-size: calc(24rpx * var(--fs, 1)); color: #E24A4A; padding: 6rpx 20rpx; border: 1rpx solid #F3C9C9; border-radius: 999rpx; }
 .mine-clear:active { background: #FFF0F0; }
 .mine-item { display: flex; align-items: flex-start; gap: 16rpx; padding: 18rpx 0; border-bottom: 1rpx solid #F0F2F8; }
 .mine-item:last-child { border-bottom: none; }
 .mine-main { flex: 1; min-width: 0; }
-.mine-text { font-size: 28rpx; color: #1F2733; line-height: 1.5; word-break: break-word; }
-.mine-cn { font-size: 24rpx; color: #8A94A6; margin-top: 6rpx; }
-.mine-scene { font-size: 22rpx; color: #A9B2C2; margin-top: 6rpx; }
-.mine-del { flex: none; font-size: 24rpx; color: #E24A4A; padding: 4rpx 16rpx; border: 1rpx solid #F3C9C9; border-radius: 999rpx; }
+.mine-text { font-size: calc(28rpx * var(--fs, 1)); color: #1F2733; line-height: 1.5; word-break: break-word; }
+.mine-cn { font-size: calc(24rpx * var(--fs, 1)); color: #8A94A6; margin-top: 6rpx; }
+.mine-scene { font-size: calc(22rpx * var(--fs, 1)); color: #A9B2C2; margin-top: 6rpx; }
+.mine-del { flex: none; font-size: calc(24rpx * var(--fs, 1)); color: #E24A4A; padding: 4rpx 16rpx; border: 1rpx solid #F3C9C9; border-radius: 999rpx; }
 /* 深色模式 */
 .theme-dark .mine-text { color: #E8ECF5; }
 .theme-dark .mine-cn { color: #9AA6BC; }

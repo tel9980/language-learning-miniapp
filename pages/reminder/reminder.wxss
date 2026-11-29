@@ -1,12 +1,12 @@
 .header { margin-bottom: 20rpx; }
-.header .title { font-size: 36rpx; font-weight: 700; color: #1F2430; }
+.header .title { font-size: calc(36rpx * var(--fs, 1)); font-weight: 700; color: #1F2430; }
 .setting-row { display: flex; align-items: center; justify-content: space-between; padding: 28rpx 24rpx; margin-bottom: 16rpx; }
-.label { font-size: 28rpx; color: #1F2430; }
+.label { font-size: calc(28rpx * var(--fs, 1)); color: #1F2430; }
 .switch { width: 88rpx; height: 48rpx; border-radius: 24rpx; background: #D5DAE6; position: relative; transition: background .2s; }
 .switch.on { background: #4A6CF7; }
 .knob { width: 40rpx; height: 40rpx; border-radius: 50%; background: #fff; position: absolute; top: 4rpx; left: 4rpx; box-shadow: 0 2rpx 6rpx rgba(0,0,0,.15); transition: left .2s; }
 .switch.on .knob { left: 44rpx; }
-.picker-val { color: #4A6CF7; font-size: 28rpx; }
+.picker-val { color: #4A6CF7; font-size: calc(28rpx * var(--fs, 1)); }
 .note .section-title { margin-bottom: 12rpx; }
 .note .muted { display: block; line-height: 1.7; margin-bottom: 8rpx; }
 
@@ -20,9 +20,9 @@
 
 /* 暂不支持推送时（第十一轮）：开关做成"只记录"的弱化态，别让人以为设好了就能收到 */
 .warn-box { margin-bottom: 20rpx; background: #FFF8E8; border: 1rpx solid #F3E2BC; }
-.warn-title { font-size: 28rpx; font-weight: 700; color: #8A5A00; margin-bottom: 10rpx; }
+.warn-title { font-size: calc(28rpx * var(--fs, 1)); font-weight: 700; color: #8A5A00; margin-bottom: 10rpx; }
 .warn-box .muted { display: block; line-height: 1.7; margin-bottom: 8rpx; color: #8A6A2E; }
-.tag-off { margin-left: 12rpx; font-size: 22rpx; color: #8A6A2E; background: #F3E2BC; padding: 2rpx 10rpx; border-radius: 8rpx; }
+.tag-off { margin-left: 12rpx; font-size: calc(22rpx * var(--fs, 1)); color: #8A6A2E; background: #F3E2BC; padding: 2rpx 10rpx; border-radius: 8rpx; }
 .switch.off-disabled { opacity: .55; }
 
 .theme-dark .warn-box { background: #3E3527; border-color: #5A4A2E; }
