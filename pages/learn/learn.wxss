@@ -1,6 +1,6 @@
 .mode-tabs { display: flex; background: #E9EDF7; border-radius: 999rpx; padding: 6rpx; margin-bottom: 36rpx; }
-.mode-tab { flex: 1; text-align: center; padding: 18rpx 0; font-size: calc(28rpx * var(--fs, 1)); color: #8A94A6; border-radius: 999rpx; }
-.mode-tab.active { background: #fff; color: #4A6CF7; font-weight: 700; box-shadow: 0 4rpx 12rpx rgba(0,0,0,0.06); }
+.mode-tab { flex: 1; text-align: center; padding: 18rpx 0; font-size: calc(28rpx * var(--fs, 1) * var(--kid, 1)); color: var(--ink-2); border-radius: 999rpx; }
+.mode-tab.active { background: #fff; color: var(--brand-ink); font-weight: 700; box-shadow: 0 4rpx 12rpx rgba(0,0,0,0.06); }
 .card-wrap { perspective: 1200rpx; }
 .flashcard {
   position: relative; width: 100%; height: 640rpx;
@@ -16,6 +16,10 @@
 .theme-lg .flashcard { height: 700rpx; }
 .theme-xl .flashcard { height: 780rpx; }
 .theme-kid .flashcard { height: 700rpx; }
+/* 儿童 + 超大：两个倍率相乘（1.35 × 1.14 = 1.539），背面比单开超大还高一档：
+   实测内容高 768rpx，所以卡片给到 900（内容区 820，留 52rpx 余量）。
+   选择器写成 .theme-xl.theme-kid（同一节点上的两个类）才能压过上面三条 0,2,0 的规则。 */
+.theme-xl.theme-kid .flashcard { height: 900rpx; }
 .face {
   position: absolute; width: 100%; height: 100%;
   backface-visibility: hidden; -webkit-backface-visibility: hidden;
@@ -25,59 +29,59 @@
 }
 .front { background: linear-gradient(160deg, #4A6CF7, #6E8BFF); color: #fff; }
 .back { background: #fff; transform: rotateY(180deg); }
-.category { position: absolute; top: 40rpx; font-size: calc(22rpx * var(--fs, 1)); background: rgba(255,255,255,0.2); padding: 8rpx 20rpx; border-radius: 999rpx; }
+.category { position: absolute; top: 40rpx; font-size: calc(22rpx * var(--fs, 1) * var(--kid, 1)); background: rgba(255,255,255,0.2); padding: 8rpx 20rpx; border-radius: 999rpx; }
 /* 长单词降一档字号（第十二轮）：卡片可用宽只有 606rpx
    （container padding 32×2 + .face padding 40×2），而 accommodation 这种
    13 个字母的词按 Arial Bold 算是 7.67em —— 72rpx 时 578rpx 刚好放得下，
    但「大 / 儿童 / 超大」三档会顶出卡片（97rpx 时 770rpx，比卡片宽 164rpx）。
    阈值取 >10 是算出来的：97rpx 下溢出的 15 个词最短也是 11 个字母。
    overflow-wrap 是最后一道兜底，万一以后加了更长的词也不会撑破。 */
-.word { font-size: calc(72rpx * var(--fs, 1)); font-weight: 800; letter-spacing: 2rpx; overflow-wrap: break-word; }
-.word.long { font-size: calc(56rpx * var(--fs, 1)); letter-spacing: 1rpx; }
-.phonetic { font-size: calc(30rpx * var(--fs, 1)); opacity: 0.85; margin-top: 20rpx; }
-.tap-hint { position: absolute; bottom: 44rpx; font-size: calc(24rpx * var(--fs, 1)); opacity: 0.8; }
-.word-small { font-size: calc(34rpx * var(--fs, 1)); color: #4A6CF7; font-weight: 700; overflow-wrap: break-word; }
-.meaning { font-size: calc(40rpx * var(--fs, 1)); font-weight: 700; margin-top: 24rpx; text-align: center; }
+.word { font-size: calc(72rpx * var(--fs, 1) * var(--kid, 1)); font-weight: 800; letter-spacing: 2rpx; overflow-wrap: break-word; }
+.word.long { font-size: calc(56rpx * var(--fs, 1) * var(--kid, 1)); letter-spacing: 1rpx; }
+.phonetic { font-size: calc(30rpx * var(--fs, 1) * var(--kid, 1)); opacity: 0.85; margin-top: 20rpx; }
+.tap-hint { position: absolute; bottom: 44rpx; font-size: calc(24rpx * var(--fs, 1) * var(--kid, 1)); opacity: 0.8; }
+.word-small { font-size: calc(34rpx * var(--fs, 1) * var(--kid, 1)); color: var(--brand-ink); font-weight: 700; overflow-wrap: break-word; }
+.meaning { font-size: calc(40rpx * var(--fs, 1) * var(--kid, 1)); font-weight: 700; margin-top: 24rpx; text-align: center; }
 .divider { width: 80rpx; height: 4rpx; background: #EEF1FB; margin: 32rpx 0; border-radius: 4rpx; }
-.example { font-size: calc(28rpx * var(--fs, 1)); text-align: center; color: #1F2733; line-height: 1.6; }
-.example-cn { font-size: calc(24rpx * var(--fs, 1)); text-align: center; color: #8A94A6; margin-top: 12rpx; line-height: 1.6; }
+.example { font-size: calc(28rpx * var(--fs, 1) * var(--kid, 1)); text-align: center; color: #1F2733; line-height: 1.6; }
+.example-cn { font-size: calc(24rpx * var(--fs, 1) * var(--kid, 1)); text-align: center; color: var(--ink-2); margin-top: 12rpx; line-height: 1.6; }
 .extra { margin-top: 20rpx; width: 100%; }
-.col { font-size: calc(22rpx * var(--fs, 1)); text-align: center; color: #4A6CF7; background: #EEF2FF; border-radius: 999rpx; padding: 6rpx 0; }
-.ex2 { font-size: calc(24rpx * var(--fs, 1)); text-align: center; color: #3A4250; line-height: 1.5; margin-top: 16rpx; }
-.ex2-cn { font-size: calc(22rpx * var(--fs, 1)); text-align: center; color: #8A94A6; line-height: 1.5; margin-top: 6rpx; }
-.speak-btn { text-align: center; color: #4A6CF7; font-size: calc(28rpx * var(--fs, 1)); padding: 24rpx; }
+.col { font-size: calc(22rpx * var(--fs, 1) * var(--kid, 1)); text-align: center; color: var(--brand-ink); background: #EEF2FF; border-radius: 999rpx; padding: 6rpx 0; }
+.ex2 { font-size: calc(24rpx * var(--fs, 1) * var(--kid, 1)); text-align: center; color: #3A4250; line-height: 1.5; margin-top: 16rpx; }
+.ex2-cn { font-size: calc(22rpx * var(--fs, 1) * var(--kid, 1)); text-align: center; color: var(--ink-2); line-height: 1.5; margin-top: 6rpx; }
+.speak-btn { text-align: center; color: var(--brand-ink); font-size: calc(28rpx * var(--fs, 1) * var(--kid, 1)); padding: 24rpx; }
 /* 「早就认识」：学新词时的免评分出口，视觉上要比三个评分键轻，别抢注意力 */
 .known-skip {
-  text-align: center; font-size: calc(24rpx * var(--fs, 1)); color: #8A94A6;
+  text-align: center; font-size: calc(24rpx * var(--fs, 1) * var(--kid, 1)); color: var(--ink-2);
   padding: 18rpx 24rpx; margin: 0 auto; max-width: 70%;
   border: 1px dashed #D5DBE6; border-radius: 999rpx;
 }
 .known-skip:active { background: #F2F5FA; }
 /* 误点之后的撤销入口 */
-.known-undo { text-align: center; font-size: calc(22rpx * var(--fs, 1)); color: #8A94A6; margin-top: 12rpx; text-decoration: underline; }
+.known-undo { text-align: center; font-size: calc(22rpx * var(--fs, 1) * var(--kid, 1)); color: var(--ink-2); margin-top: 12rpx; text-decoration: underline; }
 .theme-dark .known-skip { color: #9AA3B5; border-color: #3B455C; }
 .theme-dark .known-skip:active { background: #2A3244; }
 .theme-dark .known-undo { color: #9AA3B5; }
 .rate-area { margin-top: 12rpx; }
-.rate-title { text-align: center; font-size: calc(26rpx * var(--fs, 1)); color: #8A94A6; margin-bottom: 20rpx; }
+.rate-title { text-align: center; font-size: calc(26rpx * var(--fs, 1) * var(--kid, 1)); color: var(--ink-2); margin-bottom: 20rpx; }
 .rate-btns { display: flex; gap: 16rpx; }
-.rate-btn { flex: 1; font-size: calc(26rpx * var(--fs, 1)); border-radius: 999rpx; padding: 6rpx 0; }
+.rate-btn { flex: 1; font-size: calc(26rpx * var(--fs, 1) * var(--kid, 1)); border-radius: 999rpx; padding: 6rpx 0; }
 .rate-btn::after { border: none; }
-.forgot { background: #FFEBEB; color: #F05A5A; }
-.fuzzy { background: #FFF4E0; color: #E8952F; }
-.known { background: #E4F7EE; color: #22A06B; }
+.forgot { background: #FFEBEB; color: var(--bad); }
+.fuzzy { background: #FFF4E0; color: var(--warn); }
+.known { background: #E4F7EE; color: var(--ok); }
 .empty { text-align: center; padding: 100rpx 40rpx; }
-.empty-icon { font-size: calc(100rpx * var(--fs, 1)); margin-bottom: 24rpx; }
+.empty-icon { font-size: calc(100rpx * var(--fs, 1) * var(--kid, 1)); margin-bottom: 24rpx; }
 .empty .title { margin-bottom: 12rpx; }
 .empty-btn { margin-top: 40rpx; width: 60%; }
-.progress-line { text-align: center; font-size: calc(24rpx * var(--fs, 1)); color: #8A94A6; margin-top: 28rpx; }
+.progress-line { text-align: center; font-size: calc(24rpx * var(--fs, 1) * var(--kid, 1)); color: var(--ink-2); margin-top: 28rpx; }
 
 /* 学新词时的分类下拉 */
 .cat-row { display: flex; justify-content: center; margin: -8rpx 0 24rpx; }
 .cat-picker {
   background: #EDF1FF;
-  color: #4A6CF7;
-  font-size: calc(26rpx * var(--fs, 1));
+  color: var(--brand-ink);
+  font-size: calc(26rpx * var(--fs, 1) * var(--kid, 1));
   padding: 10rpx 28rpx;
   border-radius: 999rpx;
 }
@@ -92,8 +96,8 @@
 
 /* ===== 第九轮：学完新词后的下一步引导 ===== */
 .next-steps { margin-top: 40rpx; padding-top: 28rpx; border-top: 1rpx solid #EEF1FB; }
-.next-title { font-size: calc(26rpx * var(--fs, 1)); color: #8A94A6; margin-bottom: 20rpx; }
-.next-btn { font-size: calc(30rpx * var(--fs, 1)); color: #4A6CF7; background: #F3F6FF; border: 1rpx solid #DDE4FF; border-radius: 16rpx; padding: 24rpx 0; margin-bottom: 16rpx; }
+.next-title { font-size: calc(26rpx * var(--fs, 1) * var(--kid, 1)); color: var(--ink-2); margin-bottom: 20rpx; }
+.next-btn { font-size: calc(30rpx * var(--fs, 1) * var(--kid, 1)); color: var(--brand-ink); background: #F3F6FF; border: 1rpx solid #DDE4FF; border-radius: 16rpx; padding: 24rpx 0; margin-bottom: 16rpx; }
 .next-btn:active { background: #E6ECFF; }
 .theme-dark .next-steps { border-top-color: #2E3648; }
 .theme-dark .next-title { color: #9AA3B5; }

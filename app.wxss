@@ -24,20 +24,20 @@ page {
   background: #4A6CF7;
   color: #FFFFFF;
   border-radius: 999rpx;
-  font-size: calc(30rpx * var(--fs, 1));
+  font-size: calc(30rpx * var(--fs, 1) * var(--kid, 1));
   font-weight: 600;
 }
 .btn-primary::after { border: none; }
 .btn-ghost {
   background: #FFFFFF;
-  color: #4A6CF7;
+  color: var(--brand-ink);
   border: 2rpx solid #4A6CF7;
   border-radius: 999rpx;
-  font-size: calc(30rpx * var(--fs, 1));
+  font-size: calc(30rpx * var(--fs, 1) * var(--kid, 1));
 }
-.title { font-size: calc(36rpx * var(--fs, 1)); font-weight: 700; }
-.subtitle { font-size: calc(26rpx * var(--fs, 1)); color: #8A94A6; }
-.muted { color: #8A94A6; font-size: calc(24rpx * var(--fs, 1)); }
+.title { font-size: calc(36rpx * var(--fs, 1) * var(--kid, 1)); font-weight: 700; }
+.subtitle { font-size: calc(26rpx * var(--fs, 1) * var(--kid, 1)); color: var(--ink-2); }
+.muted { color: var(--ink-2); font-size: calc(24rpx * var(--fs, 1) * var(--kid, 1)); }
 .row { display: flex; align-items: center; }
 
 /* ===== 字号倍率（第十八轮）=====
@@ -46,18 +46,42 @@ page {
    四档 76 条，所以当年写到 19 个类就停手了 —— 实测 207 个真正的文字类里
    只有 37 个（18%）会跟着字号变，错词本和声纹授权页是 0 个。
 
-   现在改成：倍率只定义一处，基准声明写一次 calc(Nrpx * var(--fs, 1))。
-   var(--fs, 1) 的第二个参数是兜底：万一某些基础库不支持自定义属性，
-   会退化成「字号不缩放」，与加这套机制之前的表现一致，不会崩、不会错位。
+   现在改成：倍率只定义一处，基准声明写一次
+       font-size: calc(Nrpx * var(--fs, 1) * var(--kid, 1));
+   两个 var 的第二参数都是兜底：万一某些基础库不支持自定义属性，会退化成
+   「字号不缩放」，与加这套机制之前的表现一致，不会崩、不会错位。
 
-   儿童模式不是统一倍率（第 18 轮的 34 条实测是 24→28、26→30、28→32 这种
-   「加 4rpx」的加法规则，倍率从 1.00 到 1.27 都有），所以 .theme-kid 里
-   那些逐个写的字号保留不动，只给「没被单独特写」的类一个 1.14 的兜底。 */
-page { --fs: 1; }
+   为什么要两个倍率（第十九轮）：
+   - --fs  是用户在「统计 → 字号」里选的那一档（标准 1 / 小 .9 / 大 1.18 / 超大 1.35）；
+   - --kid 是儿童模式额外的一档（1.14）。两者相乘，所以「儿童 + 超大」= 1.539。
+   以前只有一个 --fs，儿童模式写的是 .theme-kid { --fs: 1.14 }，而它又排在
+   .theme-xl 后面 —— 同优先级比源码顺序，儿童恒赢，于是儿童模式下把字号切到
+   「超大」页面几乎不变，统计页却显示「超大」。乘起来之后两边各管一档，
+   用户的显式选择永远有效。
+
+   儿童模式自己那 18 条写死的字号（.theme-kid .word 82rpx 这类）是「标准档下
+   孩子看到的尺寸」，所以只乘 --fs、不乘 --kid，否则会重复放大一次。
+
+   注意：--kid 只由 .theme-kid 提供，普通用户恒为 1，不影响任何现有观感。 */
+/* 颜色变量（第十九轮）：把「色块」和「文字」分开。
+   #4A6CF7 作大色块很好看，但作文字压在白底上只有 4.39、压深卡片只有 3.13，
+   #8A94A6 作小字压白底只有 3.06 —— 都低于 WCAG AA 的 4.5（正文）/3.0（大字）。
+   所以色块继续用原蓝，文字改用能达标的 --brand-ink / --ink-2；
+   深色下两个都提亮（深色底反过来需要更亮的字）。 */
+page {
+  --fs: 1; --kid: 1;
+  --brand-ink: #3B5BE0;  /* 白底 5.59 / 浅底 5.21 */
+  --ink-2: #667085;      /* 白底 4.97 / 浅底 4.64 */
+  --ink-3: #6B7688;      /* 更淡的说明文字：白底 4.59 / 卡片底 4.2 */
+  --arrow: #7A8598;      /* 箭头、占位符：白底 3.73（图形，3.0 即达标） */
+  --ok: #15784E;         /* 绿：白底 5.49 / #E9F8F1 5.01 */
+  --warn: #96570A;       /* 橙黄：白底 5.73 / #FFF7EC 5.39 */
+  --bad: #C93A3A;        /* 红：白底 5.06 / #FFEBEB 4.42 */
+}
 .theme-sm { --fs: 0.9; }
 .theme-lg { --fs: 1.18; }
 .theme-xl { --fs: 1.35; }
-.theme-kid { --fs: 1.14; }
+.theme-kid { --kid: 1.14; }
 
 .between { justify-content: space-between; }
 
@@ -71,62 +95,86 @@ page { --fs: 1; }
    优先级又高于 .stage-word（一个类），一定赢。
    正确做法见上面的「字号倍率」：rpx 基准 × var(--fs)。
 
-   下面这些逐档写死的规则是历史遗留 —— 第十八轮起新类一律用 calc(... * var(--fs))，
-   只有儿童模式那批（非统一倍率）和两个长单词降档继续逐档写死。 */
+   下面这批「逐档写死」的规则是历史遗留（第十五～十八轮手调过的值），
+   第十九轮给它们补上了 var(--kid, 1)：值本身已经是该档的最终值，所以只乘 --kid、
+   不乘 --fs（否则 85 × 1.18 会二次放大）。新类一律用 calc(Nrpx * var(--fs) * var(--kid))。 */
 /* 长单词降档（第十二轮）：.word / .stage-word 在大字号下会被长单词撑破卡片，
    见 pages/learn/learn.wxss 的 .word 注释。这里给每档补一条 .long，
    优先级 0,3,0 高于 .word（0,2,0）与 .theme-xl .word（0,2,0），
    所以不受 app.wxss 与页面 wxss 的加载先后影响。 */
 
-.theme-sm .word { font-size: 65rpx; }
-.theme-sm .word.long { font-size: 52rpx; }
-.theme-sm .stage-word.long { font-size: 50rpx; }
-.theme-lg .word.long { font-size: 68rpx; }
-.theme-lg .stage-word.long { font-size: 64rpx; }
-.theme-xl .word.long { font-size: 74rpx; }
-.theme-xl .stage-word.long { font-size: 68rpx; }
+.theme-sm .word { font-size: calc(65rpx * var(--kid, 1)); }
+.theme-sm .word.long { font-size: calc(52rpx * var(--kid, 1)); }
+.theme-sm .stage-word.long { font-size: calc(50rpx * var(--kid, 1)); }
+.theme-lg .word.long { font-size: calc(68rpx * var(--kid, 1)); }
+.theme-lg .stage-word.long { font-size: calc(64rpx * var(--kid, 1)); }
+.theme-xl .word.long { font-size: calc(74rpx * var(--kid, 1)); }
+.theme-xl .stage-word.long { font-size: calc(68rpx * var(--kid, 1)); }
+
+/* 儿童 + 超大（第十九轮新增的组合档）：两个倍率相乘是 1.35 × 1.14 = 1.539，
+   .word 会到 110rpx、.stage-word 到 98rpx —— 实测 20 个长词、3 个句子超宽。
+   这三条是「组合档封顶」，优先级 0,3,0 压过 .theme-kid .word（0,2,0）与页面 .word。
+   数值来源：可用宽 ÷ 该档最宽的「不触发降档」词（见 utils/text-fit.js 的两个阈值）。
+   学习页 606rpx ÷ 5.8em ≈ 104，长词 606 ÷ 7.668 ≈ 79；
+   口语页 686 ÷ 7.6 ≈ 90，长词 686 ÷ 7.668 ≈ 89。各留 2–4rpx 余量。 */
+.theme-xl.theme-kid .word { font-size: 100rpx; }
+.theme-xl.theme-kid .word.long { font-size: 76rpx; }
+.theme-xl.theme-kid .stage-word { font-size: 90rpx; }
+.theme-xl.theme-kid .stage-word.long { font-size: 84rpx; }
+/* 错词本同档封顶：可用宽 638rpx ÷ 6.9em ≈ 92（不降档）/ ÷ 7.668 ≈ 83（降档）。 */
+.theme-xl.theme-kid .review-word { font-size: 90rpx; }
+.theme-xl.theme-kid .review-word.long { font-size: 82rpx; }
 
 /* 儿童模式：整页放大，而不是只放大标题。
    以前儿童模式只把 5 类元素放大 12%，例句正文、按钮、选项、进度一个字都没变——
    而例句恰好是孩子最需要看清的地方。这里按三个练习页里承载正文的类逐个放大，
    由 utils/theme.js 在档案是儿童模式时把 .theme-kid 加到 root view 上。
    注意 .stage-word.sentence 必须单独写：它和 .stage-word 同优先级，页面样式在后会盖掉。 */
-.theme-kid .word { font-size: 82rpx; }
-.theme-kid .word.long { font-size: 68rpx; }
-.theme-kid .stage-word.long { font-size: 62rpx; }
-.theme-kid .stage-word { font-size: 72rpx; }
-.theme-kid .stage-word.sentence { font-size: 42rpx; }
-.theme-kid .meaning { font-size: 44rpx; }
-.theme-kid .stage-meaning { font-size: 34rpx; }
+.theme-kid .word { font-size: calc(82rpx * var(--fs, 1)); }
+.theme-kid .word.long { font-size: calc(68rpx * var(--fs, 1)); }
+.theme-kid .stage-word.long { font-size: calc(62rpx * var(--fs, 1)); }
+.theme-kid .stage-word { font-size: calc(72rpx * var(--fs, 1)); }
+.theme-kid .stage-word.sentence { font-size: calc(42rpx * var(--fs, 1)); }
+.theme-kid .meaning { font-size: calc(44rpx * var(--fs, 1)); }
+.theme-kid .stage-meaning { font-size: calc(34rpx * var(--fs, 1)); }
 .theme-kid .phonetic,
-.theme-kid .stage-phonetic { font-size: 34rpx; }
+.theme-kid .stage-phonetic { font-size: calc(34rpx * var(--fs, 1)); }
 .theme-kid .example,
-.theme-kid .example-en { font-size: 33rpx; }
-.theme-kid .example-cn { font-size: 30rpx; }
-.theme-kid .q-prompt { font-size: 42rpx; }
-.theme-kid .q-hint { font-size: 34rpx; }
-.theme-kid .option { font-size: 33rpx; }
-.theme-kid .spell-input { font-size: 36rpx; }
+.theme-kid .example-en { font-size: calc(33rpx * var(--fs, 1)); }
+.theme-kid .example-cn { font-size: calc(30rpx * var(--fs, 1)); }
+.theme-kid .q-prompt { font-size: calc(42rpx * var(--fs, 1)); }
+.theme-kid .q-hint { font-size: calc(34rpx * var(--fs, 1)); }
+.theme-kid .option { font-size: calc(33rpx * var(--fs, 1)); }
+.theme-kid .spell-input { font-size: calc(36rpx * var(--fs, 1)); }
 .theme-kid .play-btn,
 .theme-kid .speak-btn,
 .theme-kid .play-example,
-.theme-kid .play-mine { font-size: 32rpx; }
+.theme-kid .play-mine { font-size: calc(32rpx * var(--fs, 1)); }
 .theme-kid .rate-btn,
 .theme-kid .rate-title,
 .theme-kid .mode-tab,
 .theme-kid .tool-btn,
 .theme-kid .record-label,
-.theme-kid .scene-picker { font-size: 30rpx; }
+.theme-kid .scene-picker { font-size: calc(30rpx * var(--fs, 1)); }
 .theme-kid .progress-line,
 .theme-kid .progress-text,
 .theme-kid .muted,
 .theme-kid .subtitle,
 .theme-kid .setting-label,
-.theme-kid .setting-value { font-size: 28rpx; }
+.theme-kid .setting-value { font-size: calc(28rpx * var(--fs, 1)); }
 .theme-kid .known-skip,
-.theme-kid .known-undo { font-size: 28rpx; }
+.theme-kid .known-undo { font-size: calc(28rpx * var(--fs, 1)); }
 
-.theme-dark { background: #1A1F2B; color: #E8EAF0; }
+.theme-dark {
+  background: #1A1F2B; color: #E8EAF0;
+  --brand-ink: #8FA8FF;  /* 深卡片 6.04 / 深底 7.23 */
+  --ink-2: #9AA3B5;      /* 深卡片 5.43 */
+  --ink-3: #8A94A6;      /* 深卡片 4.50 */
+  --arrow: #9AA3B5;      /* 深卡片 5.43 */
+  --ok: #5FD3A0;         /* 深卡片 7.42 */
+  --warn: #E9B45C;       /* 深卡片 7.31 */
+  --bad: #FF8A8A;        /* 深卡片 6.07 */
+}
 .theme-dark .card,
 .theme-dark .header,
 .theme-dark .stage,
@@ -157,9 +205,9 @@ page { --fs: 1; }
 
 /* 空状态（第十轮）：队列为空时不能再是纯白页 */
 .empty-box { text-align: center; padding: 64rpx 24rpx; }
-.empty-emoji { font-size: calc(88rpx * var(--fs, 1)); line-height: 1.2; }
-.empty-title { font-size: calc(34rpx * var(--fs, 1)); font-weight: 700; color: #1F2430; margin: 12rpx 0 10rpx; }
-.empty-tip { font-size: calc(26rpx * var(--fs, 1)); color: #8A94A6; line-height: 1.7; margin-bottom: 28rpx; }
+.empty-emoji { font-size: calc(88rpx * var(--fs, 1) * var(--kid, 1)); line-height: 1.2; }
+.empty-title { font-size: calc(34rpx * var(--fs, 1) * var(--kid, 1)); font-weight: 700; color: #1F2430; margin: 12rpx 0 10rpx; }
+.empty-tip { font-size: calc(26rpx * var(--fs, 1) * var(--kid, 1)); color: var(--ink-2); line-height: 1.7; margin-bottom: 28rpx; }
 .empty-btn { margin-top: 16rpx; }
 .theme-dark .empty-title { color: #E8EAF0; }
 .theme-dark .empty-tip { color: #9AA3B5; }

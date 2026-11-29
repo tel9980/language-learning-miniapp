@@ -52,11 +52,22 @@ function parseWxss(src) {
     const selector = m[1].trim().replace(/\s+/g, ' ')
     const body = m[2]
     const decls = {}
-    // 第十八轮起基准字号写成 calc(72rpx * var(--fs, 1))，倍率在 app.wxss 的 .theme-* 上。
-    // 这里解析成 { calc: 72 }，真正的像素值在 resolveSize() 里乘上该档的 --fs。
-    const fsCalc = body.match(/font-size\s*:\s*calc\(\s*([\d.]+)rpx\s*\*\s*var\(--fs,\s*1\)\s*\)/)
+    // 第十八轮起基准字号写成 calc(72rpx * var(--fs, 1))，第十九轮又乘了一个
+    // var(--kid, 1)（儿童模式额外一档），所以三种形态都要认：
+    //   calc(72rpx * var(--fs, 1) * var(--kid, 1))  → { calc: 72, kid: true }
+    //   calc(82rpx * var(--fs, 1))                  → { calc: 82, kid: false }（.theme-kid 自己的值）
+    //   calc(97rpx * var(--kid, 1))                 → { calc: 97, kid: true }
+    // 注意：不能用 [^)]* 去抓 calc 的尾巴 —— calc(40rpx * var(--fs, 1) * var(--kid, 1))
+    // 里第一个 ) 就把它截断了，--kid 会被漏掉（第一版就是这么写的，儿童档恒等于普通档）。
+    const fsCalcAll = body.match(/font-size\s*:\s*calc\(([\s\S]*?)\)\s*(?:;|$)/)
+    const fsCalc = fsCalcAll && /^\s*([\d.]+)rpx\b/.exec(fsCalcAll[1])
     const fsMatch = body.match(/font-size\s*:\s*([\d.]+)rpx/)
-    if (fsCalc) decls['font-size'] = { calc: parseFloat(fsCalc[1]) }
+    if (fsCalc) {
+      const tail = fsCalcAll[1]
+      // 关键：sm/lg/xl 那批历史字面量自己就是最终值（.theme-lg .word = 85rpx），
+      // 只带 --kid、不带 --fs；把它们也乘 --fs 会二次放大（85 × 1.18 = 100）。
+      decls['font-size'] = { calc: parseFloat(fsCalc[1]), fs: /--fs/.test(tail), kid: /--kid/.test(tail) }
+    }
     else if (fsMatch) decls['font-size'] = parseFloat(fsMatch[1])
     const lsMatch = body.match(/letter-spacing\s*:\s*(-?[\d.]+)rpx/)
     if (lsMatch) decls['letter-spacing'] = parseFloat(lsMatch[1])
@@ -75,14 +86,18 @@ function ruleFor(rules, sel) {
 
 /**
  * 把一条 font-size 声明算成真正的 rpx 数值。
- *  - 纯数字（.theme-kid / .long 这类逐档写死的）直接返回
- *  - { calc: 72 } 表示 72rpx × 该档的 --fs
+ *  - 纯数字（第三代之前逐档写死、没有变量的）直接返回
+ *  - { calc: 72, fs: true } 表示 72rpx × 该档的 --fs
+ *  - { calc: 85, kid: true } 表示 85rpx × --kid（.theme-lg 那批历史值自带档位，不再乘 fs）
  * 返回 0 表示「没声明」，调用方自己兜底。
  */
-function resolveSize(decl, fs) {
+function resolveSize(decl, fs, kid) {
   if (decl === undefined || decl === null) return 0
   if (typeof decl === 'number') return decl
-  return decl.calc * (fs === undefined ? 1 : fs)
+  // decl.kid 为 true 的声明要再乘 --kid（儿童模式那一档），否则只乘 --fs
+  const f = decl.fs ? (fs === undefined ? 1 : fs) : 1
+  const k = decl.kid ? (kid === undefined ? 1 : kid) : 1
+  return decl.calc * f * k
 }
 
 // ------------------------------------------------------------------ 检查项
@@ -156,16 +171,21 @@ const SLOTS = [
 // 第十八轮起大字号/儿童模式会把卡片放高（见 pages/learn/learn.wxss 的 .theme-* .flashcard），
 // 这里的数值必须和那份 wxss 一致，否则预算算的是错的。
 const CARD_H = 640
-const THEME_CARD_H = { sm: 640, lg: 700, xl: 780, kid: 700 }
+const THEME_CARD_H = { sm: 640, lg: 700, xl: 780, kid: 700, 'kid-lg': 780, 'kid-xl': 900 }
 
 // fs 必须和 app.wxss 里 .theme-* 的 --fs 一致（第十八轮改成倍率变量）。
 // 数字对不上的话，这里算出来的宽度就是错的，等于没检查。
+// 第十九轮：儿童模式与字号是两个 —— 前者是 --kid（1.14），后者是 --fs（1/0.9/1.18/1.35）。
+// 两个类会同时挂在同一个节点上（themeClass 是 'theme-xl theme-dark theme-kid'），
+// 所以「儿童 + 超大」= 1.35 × 1.14 = 1.539，必须单独列一档检查，否则那档永远没被量过。
 const THEMES = [
-  { key: 'default', cls: null, label: '正常', fs: 1 },
-  { key: 'sm', cls: '.theme-sm', label: '小', fs: 0.9 },
-  { key: 'lg', cls: '.theme-lg', label: '大', fs: 1.18 },
-  { key: 'xl', cls: '.theme-xl', label: '超大', fs: 1.35 },
-  { key: 'kid', cls: '.theme-kid', label: '儿童', fs: 1.14 }
+  { key: 'default', cls: null, label: '正常', fs: 1, kid: 1 },
+  { key: 'sm', cls: '.theme-sm', label: '小', fs: 0.9, kid: 1 },
+  { key: 'lg', cls: '.theme-lg', label: '大', fs: 1.18, kid: 1 },
+  { key: 'xl', cls: '.theme-xl', label: '超大', fs: 1.35, kid: 1 },
+  { key: 'kid', cls: '.theme-kid', label: '儿童', fs: 1, kid: 1.14 },
+  { key: 'kid-lg', cls: '.theme-lg.theme-kid', label: '儿童+大', fs: 1.18, kid: 1.14 },
+  { key: 'kid-xl', cls: '.theme-xl.theme-kid', label: '儿童+超大', fs: 1.35, kid: 1.14 }
 ]
 
 // ------------------------------------------------------- 学习页卡片背面高度
@@ -351,8 +371,8 @@ function check() {
     for (const theme of THEMES) {
       const themeSel = theme.cls ? `${theme.cls} ${slot.sel}` : null
       const themeDecl = themeSel ? ruleFor(appRules, themeSel) : null
-      const size = resolveSize(themeDecl && themeDecl['font-size'], theme.fs) ||
-        resolveSize(base['font-size'], theme.fs)
+      const size = resolveSize(themeDecl && themeDecl['font-size'], theme.fs, theme.kid) ||
+        resolveSize(base['font-size'], theme.fs, theme.kid)
       const ls = (themeDecl && themeDecl['letter-spacing'] !== undefined)
         ? themeDecl['letter-spacing']
         : base['letter-spacing']
@@ -362,8 +382,8 @@ function check() {
       if (slot.longSel) {
         const longThemeSel = theme.cls ? `${theme.cls} ${slot.longSel}` : null
         const longThemeDecl = longThemeSel ? ruleFor(appRules, longThemeSel) : null
-        sizeLong = resolveSize(longThemeDecl && longThemeDecl['font-size'], theme.fs) ||
-          resolveSize(longBase['font-size'], theme.fs) || size
+        sizeLong = resolveSize(longThemeDecl && longThemeDecl['font-size'], theme.fs, theme.kid) ||
+          resolveSize(longBase['font-size'], theme.fs, theme.kid) || size
         lsLong = (longThemeDecl && longThemeDecl['letter-spacing'] !== undefined)
           ? longThemeDecl['letter-spacing']
           : (longBase['letter-spacing'] !== undefined ? longBase['letter-spacing'] : ls)
@@ -436,8 +456,8 @@ function check() {
         const pageDecl = ruleFor(learnRules, f.cls) || {}
         const themeSel = theme.cls ? `${theme.cls} ${f.cls}` : null
         const themeDecl = themeSel ? ruleFor(appRules, themeSel) : null
-        const size = resolveSize(themeDecl && themeDecl['font-size'], theme.fs) ||
-          resolveSize(pageDecl['font-size'], theme.fs) || 0
+        const size = resolveSize(themeDecl && themeDecl['font-size'], theme.fs, theme.kid) ||
+          resolveSize(pageDecl['font-size'], theme.fs, theme.kid) || 0
         const spacing = pageDecl['letter-spacing']
         total += (f.marginTop || 0) + (f.marginBottom || 0) + (f.paddingY || 0) * 2
         if (f.fixed !== undefined) {

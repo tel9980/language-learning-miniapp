@@ -2329,7 +2329,7 @@ async function runTailTests() {
     eq(/\.theme-sm \{ --fs: 0\.9; \}/.test(appWxss), true, '小字号倍率 0.9')
     eq(/\.theme-lg \{ --fs: 1\.18; \}/.test(appWxss), true, '大字号倍率 1.18')
     eq(/\.theme-xl \{ --fs: 1\.35; \}/.test(appWxss), true, '超大字号倍率 1.35')
-    eq(/\bpage \{ --fs: 1; \}/.test(appWxss), true, '正常字号倍率 1 定义在 page 上')
+    eq(/page \{[^}]*--fs: 1;/.test(appWxss), true, '正常字号倍率 1 定义在 page 上（第十九轮起和 --kid 同一个 page 块）')
     // 基准字号必须写成 calc(Nrpx * var(--fs, 1))，写死就等于不跟设置走
     ;[['pages/speak/speak.wxss', '.stage-word', 64],
       ['pages/learn/learn.wxss', '.word', 72],
@@ -2338,8 +2338,8 @@ async function runTailTests() {
       ['pages/quiz/quiz.wxss', '.q-prompt', 36],
       ['pages/learn/learn.wxss', '.example', 28]].forEach(function (t) {
       const css = read(t[0])
-      ok(new RegExp('\\' + t[1] + ' \\{[^}]*font-size: calc\\(' + t[2] + 'rpx \\* var\\(--fs, 1\\)\\)').test(css),
-        t[1] + ' 基准字号是 ' + t[2] + 'rpx × var(--fs)')
+      ok(new RegExp('\\' + t[1] + ' \\{[^}]*font-size: calc\\(' + t[2] + 'rpx \\* var\\(--fs, 1\\) \\* var\\(--kid, 1\\)\\)').test(css),
+        t[1] + ' 基准字号是 ' + t[2] + 'rpx × var(--fs) × var(--kid)')
     })
 
     // B. 声纹协议页根节点必须挂 themeClass（本页写了 14 处 .theme-dark，不挂就全失效）
@@ -3583,8 +3583,9 @@ async function runTailTests() {
     eq(/\.theme-sm \{ --fs: 0\.9; \}/.test(appW), true, 'X1 小字号 --fs 0.9')
     eq(/\.theme-lg \{ --fs: 1\.18; \}/.test(appW), true, 'X1 大字号 --fs 1.18')
     eq(/\.theme-xl \{ --fs: 1\.35; \}/.test(appW), true, 'X1 超大 --fs 1.35')
-    eq(/\.theme-kid \{ --fs: 1\.14; \}/.test(appW), true, 'X1 儿童 --fs 1.14（非统一倍率的兜底）')
-    eq(/\bpage \{ --fs: 1; \}/.test(appW), true, 'X1 正常档 1 定义在 page 上')
+    eq(/\.theme-kid \{ --kid: 1\.14; \}/.test(appW), true, 'X1 儿童 --kid 1.14（第十九轮拆成独立倍率，不再抢 --fs）')
+    eq(/page \{[^}]*--kid: 1;/.test(appW), true, 'X1 --kid 在 page 上兜底为 1')
+    eq(/page \{[^}]*--fs: 1;/.test(appW), true, 'X1 正常档 1 定义在 page 上')
 
     // X2 覆盖率：全项目字号声明里走 var(--fs) 的必须占绝大多数
     const files = ['app.wxss']
@@ -3602,7 +3603,7 @@ async function runTailTests() {
       while ((m = re.exec(clean))) {
         const sels = m[1].split(',').map(function (x) { return x.trim() })
         if (!/font-size/.test(m[2])) continue
-        if (/font-size:\s*calc\([\d.]+rpx \* var\(--fs, 1\)\)/.test(m[2])) { varCount++; continue }
+        if (/font-size:\s*calc\([\d.]+rpx \* var\(--fs, 1\)(?: \* var\(--kid, 1\))?\)/.test(m[2])) { varCount++; continue }
         if (sels.every(function (x) { return x.indexOf('.theme-') === 0 })) continue
         plainCount++
         plainSels.push(f + ' ' + sels.join(','))
@@ -3612,9 +3613,9 @@ async function runTailTests() {
     eq(plainCount, 6, 'X2 只剩 6 条写死字号，且都是图标方块（实际 ' + plainCount + '：' + plainSels.join(' | ') + '）')
 
     // X3 四个历史例外必须保留（它们是逐档手工定过的值，换成倍率会变样）
-    ok(/\.theme-xl \.word\.long \{ font-size: 74rpx; \}/.test(appW), 'X3 超大档长单词 74rpx 保留')
-    ok(/\.theme-xl \.stage-word\.long \{ font-size: 68rpx; \}/.test(appW), 'X3 超大档舞台长单词 68rpx 保留')
-    ok(/\.theme-sm \.stage-word\.long \{ font-size: 50rpx; \}/.test(appW), 'X3 小字号舞台长单词 50rpx 保留')
+    ok(/\.theme-xl \.word\.long \{ font-size: calc\(74rpx \* var\(--kid, 1\)\); \}/.test(appW), 'X3 超大档长单词 74rpx 保留（第十九轮起再乘 --kid）')
+    ok(/\.theme-xl \.stage-word\.long \{ font-size: calc\(68rpx \* var\(--kid, 1\)\); \}/.test(appW), 'X3 超大档舞台长单词 68rpx 保留')
+    ok(/\.theme-sm \.stage-word\.long \{ font-size: calc\(50rpx \* var\(--kid, 1\)\); \}/.test(appW), 'X3 小字号舞台长单词 50rpx 保留')
 
     // X4 卡片高度跟着字号走（不改就会被放大后的背面文字挤爆）
     const learnCss = read('pages/learn/learn.wxss')
@@ -3627,13 +3628,15 @@ async function runTailTests() {
     ok(/class="review-word \{\{longWord \? 'long' : ''\}\}"/.test(wrongWxml), 'X5 错词本挂了 long 变体')
     ok(/longWord: textFit\.wrongNeedsSmall\(item\.word\)/.test(read('pages/wrong/wrong.js')),
       'X5 用 wrongNeedsSmall 判定')
-    ok(/\.review-word\.long \{ font-size: calc\(56rpx \* var\(--fs, 1\)\); \}/.test(read('pages/wrong/wrong.wxss')),
+    ok(/\.review-word\.long \{ font-size: calc\(56rpx \* var\(--fs, 1\) \* var\(--kid, 1\)\); \}/.test(read('pages/wrong/wrong.wxss')),
       'X5 .review-word.long 存在且仍跟倍率走')
 
     // X6 检查器能解析 calc × --fs（不认的话宽度全算错，等于没检查）
     const checker = require('../tools/check-text-fit')
     eq(checker.resolveSize(72, 1.35), 72, 'X6 写死的字号不乘倍率')
-    eq(Math.round(checker.resolveSize({ calc: 72 }, 1.35) * 10) / 10, 97.2, 'X6 calc 字号乘倍率')
+    eq(Math.round(checker.resolveSize({ calc: 72, fs: true }, 1.35) * 10) / 10, 97.2, 'X6 calc 字号乘倍率')
+    eq(Math.round(checker.resolveSize({ calc: 85, kid: true }, 1.35, 1.14) * 10) / 10, 96.9, 'X6 只带 --kid 的档位值不重复乘 --fs')
+    eq(Math.round(checker.resolveSize({ calc: 40, fs: true, kid: true }, 1.35, 1.14) * 10) / 10, 61.6, 'X6 两个倍率相乘')
     eq(checker.resolveSize(undefined, 1.35), 0, 'X6 未声明返回 0')
     eq(checker.THEMES.filter(function (t) { return t.key === 'xl' })[0].fs, 1.35, 'X6 检查器的倍率与 wxss 一致')
     eq(checker.THEME_CARD_H.xl, 780, 'X6 检查器的卡片高度与 wxss 一致')
@@ -3645,6 +3648,87 @@ async function runTailTests() {
     ok(/\.theme-dark \.entry-icon\.learn \{ background: #2A3350; \}/.test(read('pages/index/index.wxss')), 'X7 首页入口图标深色')
     eq(typeof checker.guardScaleAndDark, 'function', 'X7 守门函数已导出')
   }
+
+  // ---------------------------------------------------------------- Y. 第十九轮
+  // 起因：第十八轮补深色时只补了底、没补字，口语页 .theme-dark .tab.on 变成
+  // 蓝底蓝字（对比度 1.00，字完全消失）。这批断言 + tools/check-contrast.js 一起守住。
+  ;(function () {
+    const appY = read('app.wxss')
+    // Y1 颜色变量：浅深两套都要有，缺一个就会退化成写死色
+    ;['--brand-ink', '--ink-2', '--ink-3', '--ok', '--warn', '--bad'].forEach(function (v) {
+      const re = new RegExp('\\' + v + ':\\s*#[0-9A-Fa-f]{6}')
+      const n = (appY.match(new RegExp('\\' + v + ':', 'g')) || []).length
+      ok(n >= 2, 'Y1 ' + v + ' 浅色与深色各定义一次（实际 ' + n + ' 次）')
+    })
+    ok(/\.theme-dark \{[^}]*--brand-ink: #8FA8FF/.test(appY), 'Y1 深色把品牌色文字提亮到 #8FA8FF')
+
+    // Y2 文字颜色不许再写死成品牌蓝 / 旧灰（写死就没法跟主题变）
+    const files = ['app.wxss'].concat(
+      require('fs').readdirSync(require('path').join(__dirname, '..', 'pages'))
+        .map(function (d) { return 'pages/' + d + '/' + d + '.wxss' })
+    )
+    let hardBrand = 0, hardGrey = 0
+    files.forEach(function (f) {
+      const css = read(f)
+      hardBrand += (css.match(/(?<![-\w])color:\s*#4A6CF7\b/gi) || []).length
+      hardGrey += (css.match(/(?<![-\w])color:\s*#8A94A6\b/gi) || []).length
+    })
+    eq(hardBrand, 0, 'Y2 没有把 #4A6CF7 直接当文字颜色（改用 var(--brand-ink)）')
+    eq(hardGrey, 0, 'Y2 没有把 #8A94A6 直接当文字颜色（改用 var(--ink-2)）')
+
+    // Y3 对比度守门：真实样式必须 0 失败，且它本身算得对
+    const contrast = require('../tools/check-contrast')
+    const cr = contrast.check()
+    ok(cr.checks > 100, 'Y3 对比度检查覆盖足够多的组合（实际 ' + cr.checks + '）')
+    eq(cr.fail, 0, 'Y3 没有低于 3.0 的组合（前 3 条：' + cr.problems.filter(function (p) { return p.level === 'fail' }).slice(0, 3).map(function (p) { return p.sel }).join(', ') + '）')
+    eq(Math.round(contrast.contrast([0x4a, 0x6c, 0xf7], [0x4a, 0x6c, 0xf7]) * 100) / 100, 1, 'Y3 同一个颜色对比度算成 1.00')
+    ok(contrast.contrast([0xff, 0xff, 0xff], [0x00, 0x00, 0x00]) > 20, 'Y3 黑白对比度大于 20')
+    ok(contrast.contrast([0x8f, 0xa8, 0xff], [0x26, 0x2d, 0x3d]) > 6, 'Y3 提亮色压深卡片大于 6')
+
+    // Y4 那个 1.00 的具体回归点
+    const speakY = read('pages/speak/speak.wxss')
+    ok(/\.theme-dark \.tab\.on \{[^}]*background: #3B5BE0[^}]*color: #fff/.test(speakY),
+      'Y4 深色 tab 选中：底色加深 + 白字（不再是蓝底蓝字）')
+
+    // Y5 导航条跟深色（原生层，wxss 管不到）
+    const chromeY = read('utils/chrome.js')
+    ok(/wx\.setNavigationBarColor/.test(chromeY), 'Y5 chrome 里调了 setNavigationBarColor')
+    ok(/DARK_NAV = '#262D3D'/.test(chromeY), 'Y5 深色导航条 #262D3D')
+    const navLog = []
+    const savedWx = global.wx
+    global.wx = {
+      setTabBarStyle: function () {},
+      setBackgroundColor: function () {},
+      setNavigationBarColor: function (o) { navLog.push(o) }
+    }
+    try {
+      delete require.cache[require.resolve('../utils/chrome')]
+      const ch = require('../utils/chrome')
+      ch.apply(true)
+      ch.apply(true)   // 去重：同值不重发
+      ch.apply(false)
+    } finally {
+      global.wx = savedWx
+      delete require.cache[require.resolve('../utils/chrome')]
+    }
+    eq(navLog.length, 2, 'Y5 导航条只在值变化时下发（去重生效）')
+    eq(navLog[0].backgroundColor, '#262D3D', 'Y5 深色下发 #262D3D')
+    eq(navLog[0].frontColor, '#ffffff', 'Y5 frontColor 只用 #ffffff')
+    eq(navLog[1].backgroundColor, '#4A6CF7', 'Y5 浅色恢复品牌蓝')
+
+    // Y6 儿童模式与字号各管一档（第十九轮核心）
+    const themeY = read('utils/theme.js')
+    ok(/theme-kid/.test(themeY) && /theme-xl/.test(themeY), 'Y6 theme.js 仍同时支持儿童与字号两个类')
+    const checkerY = require('../tools/check-text-fit')
+    eq(checkerY.THEMES.filter(function (t) { return t.key === 'kid-xl' }).length, 1, 'Y6 检查器有「儿童+超大」组合档')
+    eq(checkerY.THEMES.filter(function (t) { return t.key === 'kid-xl' })[0].kid, 1.14, 'Y6 组合档的 --kid 是 1.14')
+    ok(/\.theme-xl\.theme-kid \.word \{ font-size: 100rpx; \}/.test(appY), 'Y6 儿童+超大给 .word 单独封顶')
+    ok(/\.theme-xl\.theme-kid \.stage-word \{ font-size: 90rpx; \}/.test(appY), 'Y6 儿童+超大给 .stage-word 单独封顶')
+    ok(/\.theme-xl\.theme-kid \.review-word \{ font-size: 90rpx; \}/.test(appY), 'Y6 儿童+超大给错词本封顶')
+    const learnY = read('pages/learn/learn.wxss')
+    ok(/\.theme-xl\.theme-kid \.flashcard \{ height: 900rpx; \}/.test(learnY), 'Y6 儿童+超大卡片放高到 900rpx')
+    eq(checkerY.THEME_CARD_H['kid-xl'], 900, 'Y6 检查器的组合档卡片高度与 wxss 一致')
+  })()
 
   // K. 对练（我说中文，给我目标语言的说法）
   // 关键约束：只放在情景对话里，不做独立翻译页（个人主体 + 教育类目，
