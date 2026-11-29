@@ -10,6 +10,7 @@ const practiceTimer = require('../../utils/practice-timer')
 const feedback = require('../../utils/feedback')
 const pageTimers = require('../../utils/page-timers')
 const badges = require('../../utils/badges')
+const textFit = require('../../utils/text-fit')
 
 // 首帧语言名（第十轮）：初始 data 原来写死 langName: '英语'，onShow 才覆盖，
 // 学日语的用户每次进页面都会先闪一下「英语」。这里在模块加载时就按当前语种算好。
@@ -18,7 +19,7 @@ const _firstLangMeta = getLangMeta(storage.getCurrentLang())
 Page({
   behaviors: [theme],
   data: {
-    mode: 'due', dueCount: 0, current: null, flipped: false,
+    mode: 'due', dueCount: 0, current: null, longWord: false, flipped: false,
     queueLen: 0, index: 0, langName: _firstLangMeta.name, tts: _firstLangMeta.tts, totalWords: 0,
     catNames: ['全部分类'], catIndex: 0, catValue: '', catEmpty: false,
     knownCount: 0, nextDue: 0
@@ -113,6 +114,8 @@ Page({
       queueLen: list.length,
       index: 0,
       current: list[0] || null,
+      // 长词降一档字号：不能只看字符数（日文 7 个字就有 7em），见 utils/text-fit.js
+      longWord: textFit.learnNeedsSmall((list[0] || {}).word),
       flipped: false,
       catEmpty: this.data.mode === 'new' && !list.length
     })
@@ -200,7 +203,12 @@ Page({
     const queue = this._queue || []
     const nextIndex = this.data.index + 1
     if (nextIndex < queue.length) {
-      this.setData({ index: nextIndex, current: queue[nextIndex], flipped: false })
+      this.setData({
+        index: nextIndex,
+        current: queue[nextIndex],
+        longWord: textFit.learnNeedsSmall((queue[nextIndex] || {}).word),
+        flipped: false
+      })
       if (queue[nextIndex + 1]) audio.prefetch(queue[nextIndex + 1].id)
     } else {
       // 第十五轮：原来这里只有一句「本轮完成！」的 toast。答错的词按 FSRS 要 10 分钟后
@@ -236,6 +244,7 @@ Page({
       queueLen: this._queue.length,
       index: 0,
       current: this._queue[0],
+      longWord: textFit.learnNeedsSmall((this._queue[0] || {}).word),
       flipped: false,
       catEmpty: false
     })

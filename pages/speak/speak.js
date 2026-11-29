@@ -24,6 +24,7 @@ const screen = require('../../utils/screen')
 const logger = require('../../utils/logger')
 const shareCopy = require('../../utils/share-copy')
 const badges = require('../../utils/badges')
+const textFit = require('../../utils/text-fit')
 
 // 评分转圈的最长等待（第十五轮）。插件回调在弱网下可能永远不来，
 // 而 scoring 一旦停在 true，那句「🔍 正在识别发音…」会一直挂着，
@@ -38,7 +39,7 @@ Page({
     track: 'sentence',        // word | sentence | dialogue | custom
     sceneIndex: 0, scenes: [], sceneNames: [],
     levelIndex: 0, levelNames: ['全部', 'A1', 'A2', 'B1', 'B2'],
-    queueLen: 0, dots: [], index: 0, current: null,
+    queueLen: 0, dots: [], index: 0, current: null, longWord: false,
     showDots: true, progressText: '0 / 0', progressPercent: 0,
     recording: false, hasRecording: false, playingMine: false,
     comparing: false, shadowTip: '',
@@ -268,6 +269,8 @@ Page({
     // 同一个动作要渲染两轮，进度条会先显示上一张的数字再跳。
     this.setData(Object.assign({
       current: w, hasRecording: false, justRated: false,
+      // 长词降一档字号（日文 7 个字就有 7em，只看字符数会漏），见 utils/text-fit.js
+      longWord: textFit.speakNeedsSmall(w && w.word),
       // 第十五轮：scoring 必须一起复位。原来的坑是某次评分没收到回调，
       // 切到下一句时「正在识别发音…」还挂在上面，用户以为新这句已经在识别了。
       score: null, scoring: false, recognized: '', playingMine: false, scoreDetail: null, wrongWords: [],

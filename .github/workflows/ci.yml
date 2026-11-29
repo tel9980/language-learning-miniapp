@@ -22,6 +22,11 @@ jobs:
       - name: 全量校验（JSON / 语法 / 页面四件套 / 主包与分包体积）
         run: node tools/validate.js
 
+      # 文字排版：最大字号 + 最长词这个组合，开发工具里看不出来，
+      # 只能靠真实字体度量算。日文「おやすみなさい」就是这样被找出来的。
+      - name: 文字排版防溢出（四语种 × 五档字号，含卡片背面高度）
+        run: node tools/check-text-fit.js
+
       - name: 检查导出物与仓库一致（改词库后忘了重新导出会在这里失败）
         run: |
           node deploy/export-data.js

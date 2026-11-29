@@ -2705,16 +2705,23 @@ async function runTailTests() {
     //    97rpx 时 accommodation 要 770rpx，会左右对称顶出卡片。
     const learnWxmlR = read('pages/learn/learn.wxml')
     const learnWxssR = read('pages/learn/learn.wxss')
+    const learnJsR = read('pages/learn/learn.js')
     const speakWxmlR = read('pages/speak/speak.wxml')
     const speakWxssR = read('pages/speak/speak.wxss')
+    const speakJsR = read('pages/speak/speak.js')
     const appWxssR = read('app.wxss')
-    ok(/current\.word\.length > 10 \? 'long'/.test(learnWxmlR), '学习页长单词要降一档字号')
+    // 第十二轮用 `word.length > 10` 当阈值，是照英文字母算的；日文「おやすみなさい」
+    // 只有 7 个字符却有 7em，在大字号下顶出卡片。现在判定统一走 utils/text-fit.js，
+    // 检查器（tools/check-text-fit.js）用的是同一个函数，两边不会再各算一套。
+    ok(/\{\{longWord \? 'long' : ''\}\}/.test(learnWxmlR), '学习页长单词要降一档字号（按宽度判定）')
+    ok(/textFit\.learnNeedsSmall\(/.test(learnJsR), '学习页要用 text-fit 判长词')
     ok(/\.word\.long \{[^}]*font-size/.test(learnWxssR), '学习页要有 .word.long')
     ok(/\.word \{[^}]*overflow-wrap: break-word/.test(learnWxssR), '学习页 .word 要有 overflow-wrap 兜底')
     // 口语页必须带 track==='word' 守卫：句子 track 的 current.word 永远是一整句，
     // 不加守卫会把所有句子都当成「长单词」降档。
-    ok(/track==='word' && current\.word\.length > 10 \? 'long'/.test(speakWxmlR),
+    ok(/track==='word' && longWord \? 'long'/.test(speakWxmlR),
       '口语页长单词降档必须带 track 守卫')
+    ok(/textFit\.speakNeedsSmall\(/.test(speakJsR), '口语页要用 text-fit 判长词')
     ok(/\.stage-word\.long \{[^}]*font-size/.test(speakWxssR), '口语页要有 .stage-word.long')
     ok(/\.stage-word \{[^}]*overflow-wrap: break-word/.test(speakWxssR), '口语页 .stage-word 要有 overflow-wrap')
     ;['sm', 'lg', 'xl', 'kid'].forEach(function (t) {
@@ -3487,6 +3494,71 @@ async function runTailTests() {
     ok(ariaLabel >= 5, 'V6 图标按钮与图表补了 aria-label（实得 ' + ariaLabel + ' 处）')
     ok(/aria-label="近 7 天复习量柱状图"/.test(statsWxml), 'V6 柱状图有文字替代')
     ok(/aria-label="近 14 天口语流利度折线图"/.test(statsWxml), 'V6 折线图有文字替代')
+  })()
+
+  // W. 第十七轮：文字排版防溢出检查器（把「靠手算」变成「每次跑」）
+  // 起因：第十二轮发现 accommodation 顶出卡片，是临时手算才发现的；而
+  // `word.length > 10` 这个阈值只对英文字母成立——日文「おやすみなさい」7 个字符
+  // 却有 7em，大字号下 607rpx > 卡片 606rpx，一直没人发现。
+  ;(function () {
+    const tf = require('../utils/text-fit')
+    const checker = require('../tools/check-text-fit')
+
+    // W1 宽度表与共享逻辑
+    eq(Math.round(tf.emWidth('accommodation') * 1000) / 1000, 7.668,
+      'W1 accommodation 的估算宽度要和第十二轮手算的 7.67em 对得上')
+    eq(tf.emWidth('おやすみなさい'), 7, 'W1 七个假名就是 7em')
+    ok(tf.learnNeedsSmall('おやすみなさい'), 'W1 日文长词要降档')
+    ok(!tf.learnNeedsSmall('book'), 'W1 book 这种短词不用降档')
+    ok(!tf.speakNeedsSmall('reimbursement'), 'W1 口语页可用宽更大，这个长度的词不用降档')
+    ok(tf.textWidth('ab', 100, 2) > tf.textWidth('ab', 100, 0), 'W1 字间距要算进宽度')
+
+    // W2 检查器与页面共用同一张表（不是各算一套）
+    const checkerSrc = read('tools/check-text-fit.js')
+    ok(/utils', 'text-fit\.js'|utils\/text-fit/.test(checkerSrc), 'W2 检查器要 require utils/text-fit.js')
+    ok(!/const ADV = \{/.test(checkerSrc), 'W2 检查器不许再自带一份宽度表')
+
+    // W3 全量不变量：判定为「不用降档」的词，必须在最大字号下真的放得下。
+    //    这是整套逻辑的意义所在——静态断言只能证明「有这行代码」，
+    //    这里证明「这行代码的判断对每个词都成立」。
+    const words = require('../utils/words')
+    let learnBad = []
+    let speakBad = []
+    for (const lang of ['en', 'ja', 'vi', 'ko']) {
+      for (const w of words.getWords(lang)) {
+        for (const piece of String(w.word).split(/[\s\-–—/]+/)) {
+          if (!piece) continue
+          if (!tf.learnNeedsSmall(piece)) {
+            const wid = tf.textWidth(piece, 97, 2) // 超大档 97rpx + letter-spacing 2rpx
+            if (wid > 606) learnBad.push(piece + '@' + Math.round(wid))
+          }
+          if (!tf.speakNeedsSmall(piece)) {
+            const wid = tf.textWidth(piece, 86, 0) // 超大档 86rpx，无字间距
+            if (wid > 686) speakBad.push(piece + '@' + Math.round(wid))
+          }
+        }
+      }
+    }
+    ok(learnBad.length === 0,
+      'W3 学习页所有「不降档」的词在超大字号下都要放得进 606rpx' +
+      (learnBad.length ? '（' + learnBad.slice(0, 5).join(', ') + '）' : ''))
+    ok(speakBad.length === 0,
+      'W3 口语页所有「不降档」的词在超大字号下都要放得进 686rpx' +
+      (speakBad.length ? '（' + speakBad.slice(0, 5).join(', ') + '）' : ''))
+
+    // W4 检查器本身零问题（接口、wxml 挂载、背面高度、四档覆盖都验一遍）
+    const res = checker.check()
+    ok(res.problems.length === 0,
+      'W4 文字排版检查要零问题' + (res.problems.length ? '（' + res.problems.join('；') + '）' : ''))
+    eq(res.rows.length, checker.SLOTS.length * checker.THEMES.length, 'W4 每个节点 × 每档都要算到')
+    ok(res.heightRows.every(function (r) { return r.total <= 560 }),
+      'W4 学习页卡片背面内容高不能超过 560rpx（卡片 640 − padding 80）')
+
+    // W5 没有长文本变体的两个节点要有 overflow-wrap 兜底
+    ok(/\.review-word \{[^}]*overflow-wrap: break-word/.test(read('pages/wrong/wrong.wxss')),
+      'W5 错词本的单词要有 overflow-wrap 兜底')
+    ok(/\.word-small \{[^}]*overflow-wrap: break-word/.test(read('pages/learn/learn.wxss')),
+      'W5 卡片翻面后的小单词要有 overflow-wrap 兜底')
   })()
 
   // K. 对练（我说中文，给我目标语言的说法）
