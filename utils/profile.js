@@ -60,6 +60,15 @@ function currentProfile() { return get(current()) }
 
 function switchTo(id) {
   if (!get(id)) return false
+  if (id === current()) return true
+  // 切档案前必须先把当前档案的延迟写入落盘、并清空所有进程内业务缓存。
+  // 否则新档案会命中旧档案的 _progress/_cache/_cache（storage.js 的模块级单实例），
+  // 读到别人的进度不说，一次 review() 还会把旧整表切片写进新档案的分片命名空间。
+  // 顺序要命：invalidate() 里的 flush() 用 profile.nsKey() 取命名空间，
+  // 所以必须在改 _currentCache 之前调；改完再 flush 就会把旧数据写错地方。
+  try { require('./storage').invalidate() } catch (e) { logger.warn('[profile] 切档案落盘失败', e) }
+  try { require('./speaking').invalidate() } catch (e) {}
+  try { require('./practice-timer').reset() } catch (e) {}
   try { wx.setStorageSync(KEY_CURRENT, id) } catch (e) { logger.warn('[profile] 写当前档案失败', e) }
   _currentCache = id
   applyMode(id)

@@ -17,6 +17,14 @@ const MAX_PER_REQUEST = 2  // 一次测验最多混 2 道 AI 题，其余是本�
 
 function enabled() { return /^https:/.test(ENDPOINT) }
 
+// 在途请求（第二十二轮 S22-3）：离开测验页 / 重新组题时掐掉旧请求，
+// 否则第 5 题才回填的旧题会覆盖新一组题。与 ai-eval/ai-lookup 同一套模式。
+const _live = new Set()
+function abortAll() {
+  _live.forEach(function (t) { try { t && t.abort && t.abort() } catch (e) {} })
+  _live.clear()
+}
+
 function fail(code, message) { return { ok: false, error: code, message: message || '' } }
 
 function explain(code) {
@@ -85,7 +93,8 @@ function generate(opts) {
   if (!enabled()) return Promise.resolve({ ok: false, error: 'not-configured' })
   if (!net.isOnline()) return Promise.resolve(fail('offline', explain('offline')))
   return new Promise(function (resolve) {
-    wx.request({
+    let task = null
+    task = wx.request({
       url: ENDPOINT,
       method: 'POST',
       timeout: TIMEOUT,
@@ -97,6 +106,7 @@ function generate(opts) {
         })
       },
       success(res) {
+        _live.delete(task)
         const d = res && res.data
         if (res.statusCode !== 200 || !d || !d.ok) {
           resolve(fail((d && d.error) || ('http-' + res.statusCode), explain((d && d.error) || '')))
@@ -107,9 +117,10 @@ function generate(opts) {
           .slice(0, MAX_PER_REQUEST)
         resolve(items.length ? { ok: true, items: items } : fail('bad-items', explain('bad-items')))
       },
-      fail() { resolve(fail('network', explain('network'))) }
+      fail() { _live.delete(task); resolve(fail('network', explain('network'))) }
     })
+    if (task && typeof task.abort === 'function') _live.add(task)
   })
 }
 
-module.exports = { ENDPOINT, enabled, explain, normalize, generate, MAX_WORDS, MAX_PER_REQUEST }
+module.exports = { ENDPOINT, enabled, explain, normalize, generate, abortAll, MAX_WORDS, MAX_PER_REQUEST }

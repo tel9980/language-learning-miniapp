@@ -30,6 +30,7 @@ Page({
     wrongSentCount: 0
   },
   onShow() {
+    this._dead = false
     // 让右上角菜单里出现「分享到朋友圈」（第十轮）
     if (typeof wx.showShareMenu === 'function') {
       wx.showShareMenu({ withShareTicket: false, menus: ['shareAppMessage', 'shareTimeline'] })
@@ -48,14 +49,18 @@ Page({
         this._quizKid === !!this.data.isKid && this._quizLang === lang) return
     this.buildQuiz()
   },
-  onHide() { practiceTimer.stop(); storage.flushAll() },
-  onUnload() { practiceTimer.stop(); storage.flushAll() },
+  onHide() { this._dead = true; aiQuiz.abortAll(); practiceTimer.stop(); storage.flushAll() },
+  onUnload() { this._dead = true; aiQuiz.abortAll(); practiceTimer.stop(); storage.flushAll() },
+  _alive() { return !this._dead },
   buildQuiz() {
     const lang = storage.getCurrentLang()
     // 记下这套题是按哪种模式 + 哪个语种出的（见 onShow 的「接着做」判断）
     this._quizKid = !!this.data.isKid
     this._quizLang = lang
     const self = this
+    // 每次组题（含 toggleAiQuiz / restart）作废旧请求：旧题回填到新一局会串题。
+    const seq = (this._buildSeq || 0) + 1
+    this._buildSeq = seq
     this._buildLocalQuiz()
     // AI 动态题：只替换「今天到期的词」出的题，不动句子题和本地兜底。
     // 用户主动点才联网（尊重隐私）；没网/限流时本地题原样继续，不打断练习。
@@ -63,6 +68,8 @@ Page({
       this.setData({ aiBusy: true })
       const dueWords = (this._dueWords || []).slice(0, aiQuiz.MAX_WORDS)
       aiQuiz.generate({ lang: lang, words: dueWords }).then(function (res) {
+        // S22-3：卸载/切后台、或中途重新组题后，旧请求结果一律丢弃
+        if (seq !== self._buildSeq || !self._alive()) return
         if (!res.ok || !res.items || !res.items.length) {
           self.setData({ aiBusy: false, aiTip: aiQuiz.explain(res.error || '') })
           return
@@ -79,8 +86,9 @@ Page({
           local[e.idx] = aiq
           replaced++
         })
+        const idx = Math.min(self.data.index, Math.max(0, local.length - 1))
         self.setData({
-          queue: local, current: local[0] || null, aiBusy: false, aiTip: '',
+          queue: local, current: local[idx] || null, index: idx, aiBusy: false, aiTip: '',
           learnedCount: local.filter(function (q) { return q && q.learned }).length
         })
       })

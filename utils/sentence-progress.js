@@ -10,6 +10,7 @@
 // 连续点「再练一次」时会连着写好几次，攒 1.2 秒一起落盘更划算。
 const profile = require('./profile')
 const fsrs = require('./fsrs')
+const storage = require('./storage')   // S22-4：写失败时共用 storage 的用户提示
 
 const KEY = 'lp_sent_progress_v1'
 const FLUSH_DELAY = 1200
@@ -40,14 +41,17 @@ function load() {
 function persist() {
   if (_timer) { clearTimeout(_timer); _timer = null }
   if (!_dirty) return 0
-  _dirty = false
   try {
     wx.setStorageSync(nsKey(), JSON.stringify(load()))
+    _dirty = false   // S22-4：脏标记移到写入成功之后再清
+    return 1
   } catch (e) {
-    // 写不进去只影响下次到期时间，不影响当次练习结果，所以不打断用户
+    // S22-4：失败时保留脏标记，下一次 flush 会再试；并给出一次用户提示。
+    // 以前这里先清 _dirty 再写、catch 只 console.error，评分就永久丢了。
     console.error('[sentence-progress] 写入失败', e)
+    try { storage.enqueueHint() } catch (e2) {}
+    return 0
   }
-  return 1
 }
 
 function schedule() {

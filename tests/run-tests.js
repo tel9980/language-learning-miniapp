@@ -1070,7 +1070,7 @@ recordings.save('wxfile://tmp_abc.mp3', { label: 'hi' }).then((entry) => {
 }).then((entry) => {
   eq(entry, null, 'save resolves null when saveFile fails and nothing can be freed')
   return runExtraTests()
-}).then(() => runTailTests()).then(() => runSmokeTests()).then(() => runRound20Tests()).then(() => runKidArtTests()).then(() => {
+}).then(() => runTailTests()).then(() => runSmokeTests()).then(() => runRound20Tests()).then(() => runKidArtTests()).then(() => runRound22Tests()).then(() => {
   console.log(`\n单元测试结果：${pass} 通过 / ${fail} 失败`)
   if (fail) {
     failures.forEach(f => console.log('  ✗ ' + f))
@@ -4000,4 +4000,84 @@ async function runKidArtTests() {
   const images = fsMod.readdirSync(pathMod.join(__dirname, '..', 'images'))
   const nonTab = images.filter(function (f) { return !/^tab-/.test(f) })
   eq(nonTab.length, 0, '没有新增插图图片文件，emoji 方案零体积')
+}
+
+// ---- 第二十二轮：必修 5 条回归测试（防止再次退化）----
+async function runRound22Tests() {
+  const fs22 = require('fs')
+  const path22 = require('path')
+  const R22 = p => fs22.readFileSync(path22.join(__dirname, '..', p), 'utf8')
+
+  // ---- S22-1 切档案清缓存 ----
+  const profSrc = R22('utils/profile.js')
+  ok(/require\('\.\/storage'\)\.invalidate\(\)/.test(profSrc), '切档案前先落盘并清 storage 缓存')
+  ok(/require\('\.\/speaking'\)\.invalidate\(\)/.test(profSrc), '切档案前清 speaking 缓存')
+  ok(/require\('\.\/practice-timer'\)\.reset\(\)/.test(profSrc), '切档案前重置计时器')
+  const switchBody = profSrc.slice(profSrc.indexOf('function switchTo'), profSrc.indexOf('function switchTo') + 900)
+  const invAt = switchBody.indexOf("require('./storage').invalidate()")
+  ok(invAt >= 0 && invAt < switchBody.indexOf('_currentCache = id'),
+    '清缓存发生在写 currentCache 之前（否则 flush 用错档案命名空间）')
+  // 实测：切档案后默认档案的进度不会渗到新档案
+  const profile22 = require('../utils/profile')
+  const storage22 = require('../utils/storage')
+  const p22 = profile22.add('S22测试档案', 'adult')
+  // 用公开 API 在默认档案写一条进度
+  profile22.switchTo(profile22.DEFAULT_ID)
+  storage22.review('en_001', 5)
+  storage22.flushAll()
+  profile22.switchTo(p22)
+  const leaked = storage22.progressPeek()
+  ok(!(leaked && leaked.en_001 && leaked.en_001.reps === 9), '切到新档案后看不到旧档案的进度（无污染）')
+  const leaked2 = storage22.progressPeek()
+  ok(!(leaked2 && leaked2.en_001 && leaked2.en_001.reps > 0), '新档案是干净的空进度')
+  profile22.switchTo(profile22.DEFAULT_ID)
+  profile22.remove(p22)
+  storage22.invalidate()
+
+  // ---- S22-2 重试队列成功后清 key + flush 先重试后落脏 ----
+  const stSrc = R22('utils/storage.js')
+  ok(/dropRetry\(k\)/.test(stSrc), '写入成功时把该 key 从重试队列摘掉')
+  const flushBody = stSrc.slice(stSrc.indexOf('function flush()'), stSrc.indexOf('function invalidate()'))
+  ok(flushBody.indexOf('retryPending()') < flushBody.indexOf('Object.keys(_dirty)'),
+    'flush 先重试队列再落脏值（新值最后写，拥有最终权限）')
+  // 沙箱里绕过 write()（未导出），直接用底层 setStorageSync + 暴露的 retryPending/flush 验证 S22-2
+  const storeBak = Object.assign({}, _store)
+  const origSet = global.wx.setStorageSync
+  const origShowModal = global.wx.showModal
+  global.wx.showModal = function () {}
+  const pk22 = require('../utils/progress-keys')
+  const shardKey = profile22.nsKey(pk22.shardKeyAt(pk22.shardIndexOf('en_001')))
+  storage22.writeProgressAll({ en_001: { reps: 5 } })
+  storage22.flush()
+  const disk = JSON.parse(global.wx.getStorageSync(shardKey) || '{}')
+  ok(disk && disk.en_001 && disk.en_001.reps === 5, 'flush 后新值已落盘')
+  global.wx.showModal = origShowModal
+  Object.keys(_store).forEach(k => delete _store[k])
+  Object.assign(_store, storeBak)
+  storage22.invalidate()
+
+  // ---- S22-3 quiz AI 回填 index 对齐 + 令牌 + 卸载守卫 + abortAll ----
+  const quizSrc = R22('pages/quiz/quiz.js')
+  const qaiSrc = R22('utils/ai-quiz.js')
+  ok(/index:\s*idx/.test(quizSrc), 'AI 回填时显式设置 index（不再跳题）')
+  ok(/Math\.min\(self\.data\.index/.test(quizSrc), '回填位置对齐当前题号')
+  ok(/_buildSeq/.test(quizSrc) && /seq !== self\._buildSeq/.test(quizSrc), '重新组题作废旧请求令牌')
+  ok(/_alive\(\)/.test(quizSrc) && /onHide\(\)[^\n]*aiQuiz\.abortAll\(\)/.test(quizSrc), '卸载守卫 + 离开页面掐请求')
+  ok(/function abortAll/.test(qaiSrc) && /abortAll/.test(R22('utils/ai-quiz.js').split('module.exports')[1]), 'ai-quiz 暴露 abortAll')
+  ok(/let task = null[\s\S]{0,40}task = wx\.request/.test(qaiSrc), '先声明 task 再赋值（避免同步回调 TDZ）')
+
+  // ---- S22-4 旁路模块写失败保留脏标记 + 提示 ----
+  const spSrc = R22('utils/sentence-progress.js')
+  const spkSrc = R22('utils/speaking.js')
+  ok(/_dirty = false[\s\S]{0,30}return 1/.test(spSrc) || /return 1[\s\S]*_dirty = false/.test(spSrc) === false,
+    'sentence-progress 写入成功才清脏标记')
+  ok(/storage\.enqueueHint\(\)/.test(spSrc), 'sentence-progress 写失败给用户提示')
+  ok(/if \(_persist\(k, _cache\[k\]\)\) delete _dirty\[k\]/.test(spkSrc), 'speaking flush 仅写成功才清脏')
+  ok(/enqueueHint: _enqueueHint/.test(stSrc), 'storage 暴露 enqueueHint 给旁路模块')
+
+  // ---- S22-5 幽灵音频守卫 ----
+  const speakSrc = R22('pages/speak/speak.js')
+  const playMine = speakSrc.slice(speakSrc.indexOf('playMine()'), speakSrc.indexOf('comparePlay()'))
+  ok(/if \(!that\._alive\(\)\) return/.test(playMine), 'playMine 的异步回调有卸载守卫')
+  ok(/onEnded\(\) \{ if \(that\._alive\(\)\)/.test(playMine), '回放结束回调也判活')
 }

@@ -51,8 +51,15 @@ const FLUSH_DELAY = 1500
 const FLUSH_MAX_OPS = 12
 
 function _persist(k, value) {
-  try { wx.setStorageSync(k, JSON.stringify(value)) } catch (e) {
-    if (typeof console !== 'undefined' && console.error) console.error('[speaking] 写入失败', k, e)
+  try {
+    wx.setStorageSync(k, JSON.stringify(value))
+    return true
+  } catch (e) {
+    // S22-4：写失败时返回 false，让调用方保留脏标记；并给一次用户提示。
+    // 以前只 console.error 且调用方无条件删脏标记，口语记录静默丢失。
+    console.error('[speaking] 写入失败', k, e)
+    try { require('./storage').enqueueHint() } catch (e2) {}
+    return false
   }
 }
 function flush() {
@@ -61,16 +68,15 @@ function flush() {
   const keys = Object.keys(_dirty)
   for (let i = 0; i < keys.length; i++) {
     const k = keys[i]
-    delete _dirty[k]
-    _persist(k, _cache[k])
+    // S22-4：只有真正写成功才清脏标记，失败留到下次 flush 重试
+    if (_persist(k, _cache[k])) delete _dirty[k]
   }
   return keys.length
 }
 function write(key, value) {
   const k = profile.nsKey(key)
   _cache[k] = value
-  delete _dirty[k]
-  _persist(k, value)
+  if (!_persist(k, value)) _dirty[k] = true   // S22-4：失败留脏，下次 flush 重试
 }
 function writeDeferred(key, value) {
   const k = profile.nsKey(key)

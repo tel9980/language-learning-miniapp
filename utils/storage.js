@@ -166,9 +166,19 @@ const _retryQueue = []
 const RETRY_MAX = 50
 let _retryDropped = 0
 
+// 同 key 在重试队列里只留最新一次，成功后必须把该 key 从队列里摘掉。
+// 第二十二轮 S22-2：以前 write() 成功只删 _dirty[k]，队列里的旧快照还留着；
+// 下一次 flush() 先落新值、再 retryPending() 把旧值写回去，等于静默回退。
+function dropRetry(k) {
+  for (let i = _retryQueue.length - 1; i >= 0; i--) {
+    if (_retryQueue[i].k === k) _retryQueue.splice(i, 1)
+  }
+}
+
 function _persist(k, value) {
   try {
     wx.setStorageSync(k, JSON.stringify(value))
+    dropRetry(k)   // 新值已落盘，队列里同 key 的旧快照一律作废
     return true
   } catch (e) {
     if (typeof console !== 'undefined' && console.error) console.error('[storage] 写入失败', k, e)
@@ -222,14 +232,15 @@ function flush() {
   if (_flushTimer) { clearTimeout(_flushTimer); _flushTimer = null }
   _flushDueAt = 0
   _pendingOps = 0
+  // S22-2：先重试队列、再落脏值，让内存里的最新值拥有最终写权限。
+  // 反过来做的话，队列中同 key 的旧快照会在最后一步覆盖刚落的新值。
+  retryPending()
   const keys = Object.keys(_dirty)
   for (let i = 0; i < keys.length; i++) {
     const k = keys[i]
     delete _dirty[k]
     _persist(k, _cache[k])
   }
-  // 上一轮失败的那批也跟着这次机会重试
-  retryPending()
   return keys.length
 }
 
@@ -851,5 +862,5 @@ module.exports = {
   review, quizAnswer, getMasteredCount, INTERVALS, clearLapse,
   markKnown, getKnownIds, restoreKnown, KNOWN_AHEAD_DAYS,
   exportData, importData, migrateProgress, invalidate, flush,
-  peek, progressPeek, retryPending, FLUSH_DELAY, flushAll, PROGRESS_SHARDS, writeProgressAll
+  peek, progressPeek, retryPending, enqueueHint: _enqueueHint, FLUSH_DELAY, flushAll, PROGRESS_SHARDS, writeProgressAll
 }

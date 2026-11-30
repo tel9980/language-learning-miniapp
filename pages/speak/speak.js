@@ -527,6 +527,8 @@ Page({
     if (!this._recFilePath && !this._savePromise) return
     const that = this
     const start = () => {
+      // S22-5：落盘 then 是异步的，卸载后再回调会播「幽灵音频」
+      if (!that._alive()) return
       // wx.saveFile 会把临时文件「移走」，临时路径随即失效。
       // 必须等落盘完成、改用返回的 permanent 路径再播，否则一直是「回放失败」。
       if (!that._recFilePath) {
@@ -535,8 +537,9 @@ Page({
       }
       that.stopAudio()
       that._audioPlayer = audio.createPlayer({
-        onEnded() { that.setData({ playingMine: false }) },
+        onEnded() { if (that._alive()) that.setData({ playingMine: false }) },
         onError() {
+          if (!that._alive()) return
           that.setData({ playingMine: false, hasRecording: false })
           wx.showToast({ title: '回放失败，请重录一次', icon: 'none' })
         }
