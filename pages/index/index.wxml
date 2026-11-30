@@ -88,6 +88,19 @@
     </view>
   </view>
 
+  <!-- 断签召回卡（S22-10）：streak 被静默重置前把「曾连签」摆回首页，
+       同一断签只提示一次、7 天内不重复（见 index.js refresh / storage.setComebackSeen）。 -->
+  <view class="first-tip comeback-tip" wx:if="{{showComeback}}">
+    <view class="first-tip-body">
+      <view class="first-tip-title">🔥 上次连签 {{comeback.days}} 天，别断在这儿</view>
+      <view class="first-tip-text">上次练到 {{comeback.last}}，隔了 {{comeback.gap}} 天。今天练 1 个词，就能重新开始。</view>
+      <view class="first-tip-actions">
+        <view class="first-tip-go" catchtap="goComeback" aria-role="button">今天继续</view>
+        <view class="first-tip-close" catchtap="closeComeback" aria-role="button">以后再说</view>
+      </view>
+    </view>
+  </view>
+
   <view class="today-cta card" hover-class="tap-hover" bindtap="goToday" aria-role="button">
     <view class="cta-icon">📋</view>
     <view class="cta-body">

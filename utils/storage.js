@@ -387,6 +387,16 @@ function setBackupTipAt(ts) {
   s.backupTipAt = Number(ts) || Date.now()
   write(KEY_SETTINGS, s)
 }
+// 断签召回卡（S22-10）：记「上次是哪次断签」+「上次提示时间」。
+// 同一断签只提示一次（comebackFor === lastActive 就不再弹），且 7 天内不重复骚扰。
+function getComebackFor() { return getSettings().comebackFor || '' }
+function getComebackTipAt() { return Number(getSettings().comebackTipAt) || 0 }
+function setComebackSeen(last) {
+  const s = getSettings()
+  s.comebackFor = String(last || '')
+  s.comebackTipAt = Date.now()
+  write(KEY_SETTINGS, s)
+}
 // AI 听音评测需要把录音上传，必须用户亲口同意一次才记下来（问过一次就不再问）
 function setAiEvalAgreed(v) { const s = getSettings(); s.aiEvalAgreed = !!v; write(KEY_SETTINGS, s) }
 // 声纹授权：微信审核要求「独立的《声纹授权协议》+ 取得用户授权同意后才能采集」。
@@ -862,6 +872,7 @@ module.exports = {
   setFeedbackEnabled, setGuideSeen, setLearnCat, setAiEvalAgreed, getVoiceprintAgreed, setVoiceprintAgreed, getTheme, setFontScale, setDarkMode,
   addPracticeSeconds, getPracticeSeconds, getGuardianAgreed, setGuardianAgreed, getKidAiUnlocked, setKidAiUnlocked, kidRestSeen, markKidRestSeen, getFirstTipClosed, setFirstTipClosed, getKidPrivacySeen, setKidPrivacySeen, getPracticeDayCount,
   getLastBackupAt, setLastBackupAt, getBackupTipAt, setBackupTipAt,
+  getComebackFor, getComebackTipAt, setComebackSeen,
   getCustomItems, addCustomItems, removeCustomItem, clearCustomItems, CUSTOM_MAX,
   getProgress, getStats, getDaily, getDueWords, getNewWords, getToday,
   review, quizAnswer, getMasteredCount, INTERVALS, clearLapse,

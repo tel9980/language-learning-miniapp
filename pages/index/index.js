@@ -93,16 +93,36 @@ Page({
     const focusCount = speaking.getFocusWords(lang).length
     app.globalData.lang = lang
     const showFirstTip = !storage.getFirstTipClosed() && storage.getPracticeDayCount() <= 3
+    // 断签召回卡（S22-10）：streak 被静默重置（storage.js review()）之前，用户完全无感。
+    // 在「上次连签断掉、今天还没重新练」的窗口里，把曾连签多少天摆回首页，给一个回来的理由。
+    // 用 lastActive + streak 判定；同一次断签只提示一次（comebackFor），7 天内不重复骚扰。
+    const DAY = 86400000
+    let showComeback = false
+    let comeback = null
+    const lastActive = (stats && stats.lastActive) || ''
+    const streakBefore = (stats && stats.streak) || 0
+    if (lastActive && streakBefore >= 2 && !showFirstTip) {
+      const t0 = new Date(); t0.setHours(0, 0, 0, 0)
+      const l0 = new Date(lastActive + 'T00:00:00')
+      const gapDays = Math.round((t0 - l0) / DAY)
+      const sameBreak = storage.getComebackFor() === lastActive
+      const cooled = (Date.now() - storage.getComebackTipAt()) > 7 * DAY
+      if (gapDays >= 2 && !sameBreak && cooled) {
+        showComeback = true
+        comeback = { days: streakBefore, last: lastActive, gap: gapDays }
+        // 展示即记为已提示：同一断签再次进首页不再弹（防骚扰）
+        storage.setComebackSeen(lastActive)
+      }
+    }
     // 备份提醒：学过 50 个词才值得提醒（刚上手没什么可丢的），
     // 上次备份超过 30 天或从没备份过，且距上次提醒也已满 30 天
-    const DAY = 86400000
-    const now = Date.now()
     const learnedTotal = (stats && stats.totalLearned) || 0
     const lastBk = storage.getLastBackupAt()
-    const bkDays = lastBk ? Math.floor((now - lastBk) / DAY) : -1
+    const bkDays = lastBk ? Math.floor((Date.now() - lastBk) / DAY) : -1
     const stale = bkDays < 0 || bkDays >= 30
-    const tipGapOk = now - storage.getBackupTipAt() > 30 * DAY
-    const showBackupTip = !showFirstTip && learnedTotal >= 50 && stale && tipGapOk
+    const tipGapOk = Date.now() - storage.getBackupTipAt() > 30 * DAY
+    // 召回卡和备份卡不同时出现，避免首屏堆两张提示
+    const showBackupTip = !showFirstTip && learnedTotal >= 50 && !showComeback && stale && tipGapOk
     // 下一步（第二十轮）：上面这些东西都算出来了，但页面只是把它们平铺成 11 个入口，
     // 新用户首屏看不到「我现在该干什么」。这里按优先级归纳成**一句话 + 一个按钮**，
     // 不折叠既有入口（那会改动导航结构、动到老用户的肌肉记忆）。
@@ -127,7 +147,7 @@ Page({
         kidHero = { id: first.id, word: first.word, emoji: art.emoji, hint: art.hint }
       }
     }
-    this.setData({ stats, today, dueCount, todoCount, mastered, lang, langName: meta.name, langFlag: meta.flag, dailyGoal, goalPercent, goalTip, speakCount, focusCount, nextStep, unreadComments: family.unreadComments(), myName: p.name, myAvatar: p.avatar, modeName: modeNames[p.mode] || '标准', showFirstTip, showBackupTip, kidHero })
+    this.setData({ stats, today, dueCount, todoCount, mastered, lang, langName: meta.name, langFlag: meta.flag, dailyGoal, goalPercent, goalTip, speakCount, focusCount, nextStep, unreadComments: family.unreadComments(), myName: p.name, myAvatar: p.avatar, modeName: modeNames[p.mode] || '标准', showFirstTip, showBackupTip, kidHero, showComeback, comeback })
   },
   // 「下一步」卡片的按钮：四个去向都走现有的页面，不新开路由
   goNext(e) {
@@ -154,15 +174,26 @@ Page({
     this.closeFirstTip()
     wx.switchTab({ url: '/pages/learn/learn' })
   },
-  // 备份提示：点「去备份」直接进统计页，不常驻、不挡操作
+  // 备份提示：点「去备份」直接进统计页，不常驻、不挡操作。
+  // S22-16：原来只 switchTab 到统计页，备份卡在页面中部，用户还得自己找。
+  // 改成带一次性 intent（scroll=backup），统计页 onShow 取走后滚到备份卡。
   goBackup() {
     storage.setBackupTipAt(Date.now())
     this.setData({ showBackupTip: false })
-    wx.switchTab({ url: '/pages/stats/stats' })
+    nav.go('/pages/stats/stats', { scroll: 'backup' })
   },
   closeBackupTip() {
     storage.setBackupTipAt(Date.now())
     this.setData({ showBackupTip: false })
+  },
+  // 断签召回卡：点「今天继续」直接进学习页（学一个词就会重新点亮 streak）；
+  // 「以后再说」记一下不再弹（setComebackSeen 在 refresh 里展示时已调用）。
+  goComeback() {
+    this.setData({ showComeback: false })
+    wx.switchTab({ url: '/pages/learn/learn' })
+  },
+  closeComeback() {
+    this.setData({ showComeback: false })
   },
   // 语言切换（第二十轮）：原来点一下循环到下一种语言 —— 不知道自己会切到哪，
   // 从韩语想回英语得连点三次，中间还会闪三次首页。改成四选一，当前项打勾。

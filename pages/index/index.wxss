@@ -82,6 +82,15 @@
 .theme-dark .backup-tip .first-tip-title { color: #E4A94A; }
 .theme-dark .backup-tip .first-tip-text { color: #C9A96E; }
 
+/* 断签召回卡（S22-10）：和备份卡同款暖色，用 🔥 区别于「该备份了」 */
+.comeback-tip { background: #FFF2E8; border-color: #F0CBB0; }
+.comeback-tip .first-tip-title { color: #A34A12; }
+.comeback-tip .first-tip-text { color: #7A5B45; }
+.comeback-tip .first-tip-go { background: #C25A1C; color: #fff; }
+.theme-dark .comeback-tip { background: #3E2E24; border-color: #5A4130; }
+.theme-dark .comeback-tip .first-tip-title { color: #F0A868; }
+.theme-dark .comeback-tip .first-tip-text { color: #C9A98C; }
+
 /* 深色模式：10 个入口图标原来是浅色胶囊底，深色下会变成一排亮色补丁（第十八轮）。
    保留各自的色相，只把明度压下去，这样还能一眼区分入口，又不刺眼。 */
 .theme-dark .entry-icon.learn { background: #2A3350; }

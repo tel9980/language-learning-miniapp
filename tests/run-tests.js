@@ -4124,4 +4124,32 @@ async function runRound22Tests() {
   const t1 = karaMod.tokenize('hello world test')
   const t2 = karaMod.tokenize('hello world test')
   ok(t1 === t2, '同一文本 tokenize 命中缓存返回缓存数组')
+
+  // ---- 第三批：S22-10 断签召回 + S22-16 备份直达 ----
+  const idxSrc22 = R22('pages/index/index.js')
+  const idxWxml22 = R22('pages/index/index.wxml')
+  const idxWxss22 = R22('pages/index/index.wxss')
+  // storage 暴露断签防骚扰读写
+  ok(/function getComebackFor/.test(stSrc) && /getComebackFor,/.test(stSrc.split('module.exports')[1] || stSrc),
+    'storage 暴露 getComebackFor（防骚扰 key）')
+  ok(/function setComebackSeen/.test(stSrc) && /setComebackSeen,/.test(stSrc.split('module.exports')[1] || stSrc),
+    'storage 暴露 setComebackSeen')
+  // 首页判定：gapDays>=2 + 同断签只提示一次 + 7 天冷却
+  const cbBody = idxSrc22.slice(idxSrc22.indexOf('let showComeback'), idxSrc22.indexOf('// 备份提醒：学过'))
+  ok(/getComebackFor\(\) === lastActive/.test(cbBody), '同一次断签只提示一次（comebackFor === lastActive）')
+  ok(/gapDays >= 2/.test(cbBody) && /7 \* DAY/.test(cbBody), '断签≥2天且7天冷却才提示')
+  ok(/streakBefore >= 2/.test(cbBody), '只召回曾连签≥2天的用户（1天没意义）')
+  ok(/setComebackSeen\(lastActive\)/.test(cbBody), '展示即记已提示（防重复骚扰）')
+  ok(/showComeback, comeback/.test(idxSrc22), '首页 setData 带上召回卡状态')
+  ok(/goComeback\(\)/.test(idxSrc22) && /class="first-tip comeback-tip"/.test(idxWxml22),
+    '召回卡渲染 + 去学习按钮接线')
+  ok(/\.comeback-tip/.test(idxWxss22) && /calc\(28rpx \* var\(--fs, 1\) \* var\(--kid, 1\)\)/.test(idxWxss22),
+    '召回卡样式字号走 fs/kid 缩放（过 check-text-fit）')
+  // S22-16：首页备份带意图 + 统计页取意图滚到备份卡
+  ok(/nav\.go\('\/pages\/stats\/stats', \{ scroll: 'backup' \}\)/.test(idxSrc22), '首页备份经 nav.go 带 scroll 意图')
+  const statsSrc22 = R22('pages/stats/stats.js')
+  ok(/require\('\.\.\/\.\.\/utils\/nav'\)/.test(statsSrc22), '统计页引入 nav')
+  ok(/nav\.takeIntent\('pages\/stats\/stats'\)/.test(statsSrc22), '统计页 onShow 取走意图')
+  ok(/intent\.scroll === 'backup'/.test(statsSrc22) && /wx\.pageScrollTo\(\{ selector: '\.data-card'/.test(statsSrc22),
+    '带 backup 意图时滚到 .data-card 备份卡')
 }

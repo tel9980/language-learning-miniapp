@@ -20,6 +20,7 @@ const chartPalette = require('../../utils/chart-palette')
 const { langOfId, getLangMeta } = require('../../utils/lang')
 const sentenceProgress = require('../../utils/sentence-progress')
 const badgeStories = require('../../utils/badges')
+const nav = require('../../utils/nav')
 
 const app = getApp()
 
@@ -47,6 +48,14 @@ Page({
     // backup/录音占用），一次进页就是 7 次 setData。改成先算好辅助数据交给
     // refresh()，由它合并成一次大 setData。
     this.refresh(this._auxData())
+    // S22-16：首页「去备份」带来的一次性意图，滚到备份卡。
+    // nav.takeIntent 取走即删，普通进入统计页不会触发。
+    const intent = nav.takeIntent('pages/stats/stats')
+    if (intent && intent.scroll === 'backup') {
+      this.later(function () {
+        wx.pageScrollTo({ selector: '.data-card', offset: -20, duration: 300 })
+      }, 120)
+    }
   },
   // 与页面主数据无关的「本地占用」类只读信息（S22-9 从 onShow 抽出）
   _auxData() {
