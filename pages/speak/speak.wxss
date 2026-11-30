@@ -274,3 +274,213 @@
 .theme-dark .rate-btn.ok { background: #3A3327; }
 .theme-dark .rate-btn.great { background: #22362E; }
 .theme-dark .star-bar { background: #3A3327; }
+
+/* ---------- 第二十轮：7 项整合留下的半成品样式 ----------
+   WXML 早就引用了这批类，但一个都没写样式。最要紧的是 .mask-cover：
+   遮罩复习要是盖不住原文，「盲听盲说」就完全是句空话。
+   注意 .stage-word / .stage-phonetic / .stage-meaning / .scene-tag 已经带了
+   wx:if="!(maskOn && masked)"，所以这里只要占住位置、给出提示就够了，不需要绝对定位去压它。 */
+
+.smart-row { display: flex; gap: 14rpx; margin-top: 16rpx; }
+.smart-btn {
+  flex: 1; text-align: center; padding: 16rpx 8rpx; border-radius: 14rpx;
+  background: #F2F5FF; color: var(--ink-2);
+  font-size: calc(23rpx * var(--fs, 1) * var(--kid, 1));
+}
+.smart-btn.on { background: #3B5BE0; color: #fff; }
+.smart-hint {
+  margin-top: 12rpx; color: var(--ink-3); line-height: 1.6;
+  font-size: calc(22rpx * var(--fs, 1) * var(--kid, 1));
+}
+
+/* 情景对话任务制：每组对话一个小目标 */
+.mission-card {
+  margin: 20rpx 0; padding: 20rpx 22rpx; text-align: left;
+  background: #FFF9EC; border-left: 6rpx solid #F5A623; border-radius: 14rpx;
+}
+.mission-head { font-weight: 700; color: var(--warn); font-size: calc(25rpx * var(--fs, 1) * var(--kid, 1)); }
+.mission-done { margin-left: 10rpx; color: var(--ok); }
+.mission-goal { margin-top: 8rpx; line-height: 1.6; font-size: calc(26rpx * var(--fs, 1) * var(--kid, 1)); }
+.mission-success { margin-top: 6rpx; color: var(--ink-2); font-size: calc(22rpx * var(--fs, 1) * var(--kid, 1)); }
+
+/* 遮罩复习 */
+.mask-cover {
+  margin: 20rpx 0; padding: 56rpx 28rpx; text-align: center;
+  background: #F7F9FF; border: 3rpx dashed #C7D2FE; border-radius: 20rpx;
+}
+.mask-eye { font-size: calc(64rpx * var(--fs, 1) * var(--kid, 1)); line-height: 1; }
+.mask-text { margin-top: 18rpx; color: var(--ink-2); font-size: calc(25rpx * var(--fs, 1) * var(--kid, 1)); }
+.mask-tap { margin-top: 10rpx; color: var(--brand-ink); font-size: calc(23rpx * var(--fs, 1) * var(--kid, 1)); }
+.mask-reveal {
+  display: inline-block; margin: 14rpx 0; padding: 12rpx 28rpx;
+  background: #EEF2FF; color: var(--brand-ink); border-radius: 999rpx;
+  font-size: calc(22rpx * var(--fs, 1) * var(--kid, 1));
+}
+
+/* 对练人设 + 多轮历史 */
+.train-persona {
+  margin: 12rpx 0; padding: 12rpx 18rpx; border-radius: 12rpx;
+  background: #F0F4FF; color: var(--brand-ink); text-align: left;
+  font-size: calc(23rpx * var(--fs, 1) * var(--kid, 1));
+}
+.train-history { margin: 10rpx 0; text-align: left; }
+.hist-row { padding: 10rpx 0; border-bottom: 1rpx dashed #DDE3EE; }
+.hist-row:last-child { border-bottom: none; }
+.hist-me { color: var(--ink-2); line-height: 1.6; font-size: calc(23rpx * var(--fs, 1) * var(--kid, 1)); }
+.hist-ai { margin-top: 4rpx; line-height: 1.6; font-size: calc(25rpx * var(--fs, 1) * var(--kid, 1)); }
+
+/* 统一流利度反馈：等级 + 一句可执行建议 */
+.fluency-card {
+  margin-top: 20rpx; padding: 22rpx; text-align: left;
+  background: #F4F7FF; border-radius: 18rpx;
+}
+.fluency-head { display: flex; align-items: baseline; gap: 12rpx; flex-wrap: wrap; }
+.fluency-level {
+  font-weight: 800; color: var(--brand-ink);
+  font-size: calc(28rpx * var(--fs, 1) * var(--kid, 1));
+}
+.fluency-desc { color: var(--ink-2); font-size: calc(22rpx * var(--fs, 1) * var(--kid, 1)); }
+.fluency-score { margin-left: auto; color: var(--ink-3); font-size: calc(22rpx * var(--fs, 1) * var(--kid, 1)); }
+.fluency-tip { margin-top: 12rpx; line-height: 1.7; font-size: calc(25rpx * var(--fs, 1) * var(--kid, 1)); }
+
+/* 深色：只给「有底色的元素」补，纯文字靠 --ink-* 变量自己跟 */
+.theme-dark .smart-btn { background: #2A3350; color: #9AA3B5; }
+.theme-dark .smart-btn.on { background: #3B5BE0; color: #fff; }
+.theme-dark .smart-hint { color: var(--ink-3); }
+.theme-dark .mission-card { background: #3A3327; border-left-color: #E9B45C; }
+.theme-dark .mission-goal { color: #E3EEF7; }
+.theme-dark .mission-success { color: #9AA3B5; }
+.theme-dark .mask-cover { background: #2A3350; border-color: #3B455C; }
+.theme-dark .mask-text { color: #9AA3B5; }
+.theme-dark .mask-tap { color: #8FA8FF; }
+.theme-dark .mask-reveal { background: #2A3350; color: #8FA8FF; }
+.theme-dark .train-persona { background: #2A3350; color: #8FA8FF; }
+.theme-dark .hist-row { border-bottom-color: #2A3D33; }
+.theme-dark .hist-ai { color: #E3EEF7; }
+.theme-dark .fluency-card { background: #22302A; }
+.theme-dark .fluency-level { color: #8FA8FF; }
+.theme-dark .fluency-tip { color: #C8D8D0; }
+.theme-dark .fluency-desc, .theme-dark .fluency-score { color: #9AA3B5; }
+
+/* ---- 评分后的出口按钮（第二十轮 F1）----
+   原来 700ms 自动跳下一句，还没看清机评分就走了。改成停留 + 两个按钮，
+   「下一句」是主色并放在右侧拇指区（连练时右手拇指不用挪）。 */
+.rated-actions {
+  margin-top: calc(20rpx * var(--fs, 1));
+  padding: calc(22rpx * var(--fs, 1)) calc(24rpx * var(--fs, 1));
+  border-radius: calc(20rpx * var(--fs, 1));
+  background: var(--card-2, rgba(74, 108, 247, 0.06));
+  border: 1rpx solid var(--line, rgba(74, 108, 247, 0.14));
+}
+.rated-title {
+  font-size: calc(24rpx * var(--fs, 1) * var(--kid, 1));
+  color: var(--ok);
+  margin-bottom: calc(16rpx * var(--fs, 1));
+}
+.rated-btns { display: flex; gap: calc(16rpx * var(--fs, 1)); }
+.rated-btn {
+  flex: 1;
+  text-align: center;
+  padding: calc(20rpx * var(--fs, 1)) 0;
+  border-radius: calc(16rpx * var(--fs, 1));
+  font-size: calc(28rpx * var(--fs, 1) * var(--kid, 1));
+}
+.rated-btn.ghost {
+  border: 1rpx solid var(--line, rgba(74, 108, 247, 0.24));
+  color: var(--ink-2);
+  background: transparent;
+}
+.rated-btn.primary {
+  /* 实色底：#3B5BE0 压白字 6.2，深色下同样够；
+     不用 var(--brand-ink) —— 对比度守门只认第一段 page{} 里的变量，var() 当底色会被算成白底白字。 */
+  background: #3B5BE0;
+  color: #FFFFFF;
+  flex: 1.2;
+}
+
+/* ---- 「接着上次练」提示（第二十轮 C6）----
+   从别的页回来时静默跳回原位会让人以为点错了，给一条 2.6 秒的轻提示。 */
+.resume-hint {
+  margin: calc(12rpx * var(--fs, 1)) calc(24rpx * var(--fs, 1)) 0;
+  padding: calc(12rpx * var(--fs, 1)) calc(20rpx * var(--fs, 1));
+  border-radius: 999rpx;
+  background: var(--card-2, rgba(74, 108, 247, 0.06));
+  color: var(--ink-2);
+  font-size: calc(24rpx * var(--fs, 1) * var(--kid, 1));
+  text-align: center;
+}
+
+/* ---- 儿童模式「零上传」确认卡（第二十轮 F2）---- */
+.kid-privacy {
+  margin: auto calc(40rpx * var(--fs, 1));
+  padding: calc(40rpx * var(--fs, 1)) calc(32rpx * var(--fs, 1));
+  border-radius: calc(24rpx * var(--fs, 1));
+  background: var(--card-bg, #FFFFFF);
+}
+.kp-title {
+  font-size: calc(34rpx * var(--fs, 1) * var(--kid, 1));
+  color: var(--ink-1);
+  margin-bottom: calc(24rpx * var(--fs, 1));
+}
+.kp-row {
+  font-size: calc(27rpx * var(--fs, 1) * var(--kid, 1));
+  color: var(--ink-2);
+  line-height: 1.6;
+  margin-bottom: calc(8rpx * var(--fs, 1));
+}
+.kp-note {
+  font-size: calc(24rpx * var(--fs, 1) * var(--kid, 1));
+  color: var(--ink-3);
+  line-height: 1.5;
+  margin: calc(20rpx * var(--fs, 1)) 0 calc(24rpx * var(--fs, 1));
+}
+.kp-btn {
+  text-align: center;
+  padding: calc(22rpx * var(--fs, 1)) 0;
+  border-radius: calc(16rpx * var(--fs, 1));
+  background: #3B5BE0;
+  color: #FFFFFF;
+  font-size: calc(29rpx * var(--fs, 1) * var(--kid, 1));
+}
+.theme-dark .kid-privacy { background: #1B2130; }
+
+/* ---- 今日一句（第二十轮 F4）---- */
+.today-one {
+  display: flex;
+  align-items: center;
+  gap: calc(16rpx * var(--fs, 1));
+  padding: calc(22rpx * var(--fs, 1)) calc(26rpx * var(--fs, 1));
+  margin-bottom: calc(18rpx * var(--fs, 1));
+}
+.to-main { flex: 1; min-width: 0; }
+.to-label {
+  font-size: calc(21rpx * var(--fs, 1) * var(--kid, 1));
+  color: var(--ink-3);
+  margin-bottom: calc(6rpx * var(--fs, 1));
+}
+.to-text {
+  font-size: calc(30rpx * var(--fs, 1) * var(--kid, 1));
+  color: var(--ink-1);
+  line-height: 1.35;
+}
+.to-cn {
+  font-size: calc(24rpx * var(--fs, 1) * var(--kid, 1));
+  color: var(--ink-3);
+  margin-top: calc(4rpx * var(--fs, 1));
+}
+.to-btn {
+  flex: none;
+  padding: calc(14rpx * var(--fs, 1)) calc(24rpx * var(--fs, 1));
+  border-radius: 999rpx;
+  background: #3B5BE0;
+  color: #FFFFFF;
+  font-size: calc(26rpx * var(--fs, 1) * var(--kid, 1));
+  white-space: nowrap;
+}
+
+/* 儿童版大插画（第二十一轮） */
+.kid-art { display: flex; align-items: center; justify-content: center; padding: 12rpx 0 20rpx; }
+.kid-art-emoji { width: 148rpx; height: 148rpx; border-radius: 36rpx; background: #EEF2FF; display: flex; align-items: center; justify-content: center; font-size: calc(80rpx * var(--fs, 1) * var(--kid, 1)); }
+.kid-art-hint { font-size: calc(24rpx * var(--fs, 1) * var(--kid, 1)); color: var(--ink-2); margin-left: 20rpx; }
+.to-art { font-size: calc(52rpx * var(--fs, 1) * var(--kid, 1)); line-height: 1; }
+.theme-dark .kid-art-emoji { background: #2A3350; }

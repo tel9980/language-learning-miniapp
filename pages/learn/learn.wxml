@@ -16,6 +16,11 @@
   <view class="card-wrap" wx:if="{{current}}">
     <view hover-class="tap-hover" class="flashcard {{flipped?'flipped':''}}" bindtap="flip" bindtouchstart="onTouchStart" bindtouchend="onTouchEnd" aria-role="button">
       <view class="face front">
+        <!-- 儿童版大插画（第二十一轮）：零体积 emoji 插画位，成人模式 art=null 不渲染 -->
+        <view class="kid-art" wx:if="{{art}}">
+          <view class="kid-art-emoji">{{art.emoji}}</view>
+          <view class="kid-art-hint">{{art.hint}}</view>
+        </view>
         <view class="category">{{current.category}}</view>
         <view class="word {{longWord ? 'long' : ''}}">{{current.word}}</view>
         <view class="phonetic" wx:if="{{current.phonetic}}">{{current.phonetic}}</view>
@@ -35,14 +40,18 @@
       </view>
     </view>
 
-    <!-- 发音按钮 -->
-    <view hover-class="tap-hover" class="speak-btn" catchtap="speak" wx:if="{{flipped || mode==='new'}}" aria-role="button">🔊 听发音</view>
+    <!-- 发音按钮（第二十轮）：以前复习模式（due）未翻面时不显示，想「听音回想词义」
+         必须先看答案。发音读的是目标语单词，不泄露释义，所以直接放开。 -->
+    <view hover-class="tap-hover" class="speak-btn" catchtap="speak" aria-role="button">🔊 听发音</view>
 
     <!-- 学新词时才需要「这词我不用学」的出口：待复习模式里这些词已经学过，
          再让你标记等于改历史，所以只在学新词时出现 -->
     <view hover-class="tap-hover" class="known-skip" catchtap="markKnown" wx:if="{{mode==='new'}}" aria-role="button">
       ✓ 早就认识，别当新词推给我
     </view>
+
+    <!-- Combo（第二十轮 F6）：连续「记得」的即时反馈，答错归零 -->
+    <view class="combo-bar" wx:if="{{combo >= 2 && !flipped}}">🔥 {{combo}} 连对</view>
 
     <!-- 评分按钮 -->
     <view class="rate-area" wx:if="{{flipped}}">

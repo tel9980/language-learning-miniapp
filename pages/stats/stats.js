@@ -9,6 +9,7 @@ const prompt = require('../../utils/prompt')
 const theme = require('../../utils/theme')
 const familyBackup = require('../../utils/family-backup')
 const ttsCache = require('../../utils/tts-cache')
+const audio = require('../../utils/audio')
 const onlineData = require('../../utils/online-data')
 const aiLookup = require('../../utils/ai-lookup')
 const logger = require('../../utils/logger')
@@ -18,6 +19,7 @@ const pageTimers = require('../../utils/page-timers')
 const chartPalette = require('../../utils/chart-palette')
 const { langOfId, getLangMeta } = require('../../utils/lang')
 const sentenceProgress = require('../../utils/sentence-progress')
+const badgeStories = require('../../utils/badges')
 
 const app = getApp()
 
@@ -168,10 +170,13 @@ Page({
       badges: unlockedCount
     })
 
+    const shareSen = this._pickShareSentence(storage.getCurrentLang())
     const practiceMin = Math.round(storage.getPracticeSeconds() / 60)
     this.setData({
       stats, accuracy, levels, days, speak, fluency,
       calendar: cal, badges, unlockedCount, shareTitle: shareTitle,
+      shareSentenceText: shareSen ? shareSen.text : '',
+      shareSentenceCn: shareSen ? (shareSen.cn || '') : '',
       mastered: mastered,
       dailyGoal: settings.dailyGoal || 20,
       feedbackEnabled: settings.feedbackEnabled !== false,
@@ -324,9 +329,43 @@ Page({
   },
   // ---------- 分享 ----------
   // 分享卡片带真实数据（连续打卡 / 掌握词数 / 徽章数），别人点进来直接到首页。
+  // 第二十轮 F5：优先分享「我今天真正练过的那一句」，
+  // 没练过就按当天日期固定挑一句（同一天刷几次页面不会换来换去，否则分享出去
+  // 的三条消息各是不同句子，像随机广告）。
+  _pickShareSentence(lang) {
+    try {
+      const sp = sentenceProgress.all()
+      const ids = Object.keys(sp)
+      let best = null
+      for (let i = 0; i < ids.length; i++) {
+        const rec = sp[ids[i]]
+        if (!rec || !rec.at) continue
+        if (!best || rec.at > best.at) best = { id: ids[i], at: rec.at }
+      }
+      const dayStart = new Date().setHours(0, 0, 0, 0)
+      if (best && best.at >= dayStart) {
+        const hit = sentences.getSentences(lang).filter(function (x) { return x.id === best.id })[0]
+        if (hit) return hit
+      }
+      const pool = sentences.getSentences(lang)
+      if (!pool.length) return null
+      const t = new Date()
+      const seed = t.getFullYear() * 1000 + (t.getMonth() + 1) * 40 + t.getDate()
+      return pool[seed % pool.length]
+    } catch (e) { return null }
+  },
+
   onShareAppMessage() {
+    const lang = storage.getCurrentLang()
+    const sen = this._pickShareSentence(lang)
+    if (sen && sen.text) {
+      return {
+        title: shareCopy.inviteSentence({ lang: lang, text: sen.text, cn: sen.cn }),
+        path: '/pages/index/index'
+      }
+    }
     return {
-      title: this.data.shareTitle || shareCopy.title({ lang: storage.getCurrentLang() }),
+      title: this.data.shareTitle || shareCopy.title({ lang: lang }),
       path: '/pages/index/index'
     }
   },
@@ -504,10 +543,41 @@ Page({
       success(res) {
         if (!res.confirm) return
         ttsCache.clear()
+        // 第二十轮：清完缓存顺手把「本地文件播不了」的标记复位 ——
+        // 用户清缓存本来就是在自救，别再让他额外点一次
+        audio.resetLocal()
         wx.showToast({ title: '已清理', icon: 'none' })
         that.setData({ ttsCacheKb: 0 })
       }
     })
+  },
+
+  // 第二十轮 F3：点徽章看故事。未解锁的给「还差多少」而不是空弹窗。
+  badgeStory(e) {
+    const ds = e.currentTarget.dataset
+    const id = ds.id
+    if (!id) return
+    const list = this.data.badges || []
+    let b = null
+    for (let i = 0; i < list.length; i++) { if (list[i].id === id) { b = list[i]; break } }
+    if (!b) return
+    const title = b.icon ? b.icon + ' ' + b.name : b.name
+    let content = ''
+    if (b.unlocked) {
+      content = badgeStories.storyOf(id) || '这枚徽章已经解锁了。'
+      if (b.desc) content += '\n' + b.desc
+    } else {
+      content = (b.desc || '继续练习就能解锁') + (b.progress ? '\n当前：' + b.progress : '')
+    }
+    wx.showModal({ title: title, content: content, showCancel: false, confirmText: '知道了' })
+  },
+
+  // 第二十轮：某些环境（开发者工具、个别机型）一开始读不了本地缓存文件，
+  // 于是整场都走「从 CDN 流播」。这个标记以前本次运行内永久有效、没有出口，
+  // 用户只能杀掉小程序重进。给一个手动「再试一次」的入口，别让人只能重启。
+  retryLocal() {
+    audio.resetLocal()
+    wx.showToast({ title: '已重新尝试本地发音', icon: 'none' })
   },
 
   // ---- 备份：复制 or 存成文件（第十三轮） ----

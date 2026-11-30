@@ -109,3 +109,16 @@
 .theme-dark .data-btn.import { background: #2A3350; }
 .theme-dark .legend-dot.none { background: #3B455C; }
 .theme-dark .badge-item.unlocked { background: #3A3327; }
+
+/* F5：分享一句（open-type="share" 的按钮要自己压掉微信默认灰边） */
+.share-sentence {
+  margin-top: 16rpx;
+  background: #EEF2FF;
+  color: #3B5BE0;
+  border-radius: 999rpx;
+  font-size: calc(26rpx * var(--fs, 1) * var(--kid, 1));
+  padding: 12rpx 0;
+  line-height: 1.6;
+}
+.share-sentence::after { border: none; }
+.theme-dark .share-sentence { background: #222B45; color: #8FA8FF; }

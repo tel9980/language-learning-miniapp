@@ -36,6 +36,9 @@
 .result-sub { font-size: calc(24rpx * var(--fs, 1) * var(--kid, 1)); color: var(--ink-2); }
 .result-detail { font-size: calc(26rpx * var(--fs, 1) * var(--kid, 1)); margin-top: 24rpx; }
 .quiz-hint { margin-top: 8rpx; }
+.ai-quiz-row { display: flex; align-items: center; gap: 16rpx; margin-top: 16rpx; flex-wrap: wrap; }
+.ai-quiz-btn { font-size: calc(22rpx * var(--fs, 1) * var(--kid, 1)); padding: 6rpx 20rpx; }
+.ai-quiz-status { font-size: calc(20rpx * var(--fs, 1) * var(--kid, 1)); }
 .result-btn { width: 100%; margin-top: 32rpx; }
 
 /* ===== 深色模式（第九轮补：本页原来 0 处 .theme-dark，选项/反馈块在深色下都是亮块） ===== */

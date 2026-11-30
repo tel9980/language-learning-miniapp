@@ -65,7 +65,8 @@
   <view class="card badges-card">
     <view class="section-title">成就徽章 <text class="muted">（已解锁 {{unlockedCount}}/{{badges.length}}）</text></view>
     <view class="badge-grid">
-      <view wx:for="{{badges}}" wx:key="id" class="badge-item {{item.unlocked?'unlocked':'locked'}}">
+      <!-- 第二十轮 F3：已解锁的徽章可以点，回看「哪天、因为什么」解锁的 -->
+      <view wx:for="{{badges}}" wx:key="id" class="badge-item {{item.unlocked?'unlocked':'locked'}}" data-id="{{item.id}}" data-unlocked="{{item.unlocked}}" bindtap="badgeStory" aria-role="button">
         <view class="badge-icon">{{item.icon}}</view>
         <view class="badge-name">{{item.name}}</view>
         <view class="badge-progress">{{item.unlocked?'已解锁':item.progress}}</view>
@@ -76,6 +77,9 @@
       <view class="share-copy" bindtap="copyShare" aria-role="button">复制文案</view>
     </view>
     <view class="muted share-tip">{{shareTitle || '还没有记录，先练几句再来分享'}}</view>
+    <!-- 第二十轮 F5：分享一句「我正在练的」比只报打卡天数更容易被点开 -->
+    <button class="share-sentence" open-type="share" aria-role="button">📤 分享我练的这句</button>
+    <view class="muted share-tip" wx:if="{{shareSentenceText}}">「{{shareSentenceText}}」{{shareSentenceCn ? '（' + shareSentenceCn + '）' : ''}}</view>
   </view>
 
   <view class="card levels-card">
@@ -152,6 +156,11 @@
     <view class="setting-row" bindtap="clearAiCache" aria-role="button">
       <view class="setting-label">🤖 AI 查词缓存</view>
       <view class="setting-value">{{aiCacheCount>0?(aiCacheCount+' 条 · 清理'):'空'}} ›</view>
+    </view>
+    <!-- 第二十轮：本地文件播不了的环境里，整场都会退回 CDN 流播；给一个手动重试的出口 -->
+    <view class="setting-row" bindtap="retryLocal" aria-role="button">
+      <view class="setting-label">🔁 重新尝试本地发音</view>
+      <view class="setting-value">再试一次 ›</view>
     </view>
     <view class="setting-row" bindtap="checkOnline" aria-role="button">
       <view class="setting-label">🔄 在线词库</view>

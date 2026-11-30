@@ -76,8 +76,13 @@ const _dirty = {}
 // init() 是否已经为本档案跑过（见 init 注释）
 let _initedFor = ''
 let _flushTimer = null
+let _flushDueAt = 0
 let _pendingOps = 0
 const FLUSH_DELAY = 1500
+// 关键 key 用更短的等待：1.5 秒是一个「够久到能攒批、又短到不难受」的折中，
+// 但对「统计/当日/进度分片」来说，进程在这 1.5 秒里被系统杀掉就等于这一卡白练。
+// 这三类每次评分只多写几十字节，500ms 攒批仍然能把连点合并掉。
+const FLUSH_DELAY_URGENT = 500
 const FLUSH_MAX_OPS = 12
 
 // ---- 进度表分片 ----
@@ -149,30 +154,73 @@ function loadProgress() {
 
 // 真正落盘。写失败（空间满 / 序列化异常）不能静默吞掉：否则用户以为进度存上了，
 // 下次打开却回退。这里只提示一次，避免每写一次弹一次。
+//
+// 第二十轮补两件事：
+// ① 失败的值进重试队列，下一次 flush（评分后/切页/onHide）先重试它们，成功就把「已提示」复位。
+//    以前只弹一次 modal 就永久吞掉 —— 存储真满时，之后**所有**写入都静默失败，
+//    用户完全不知道，下次打开全部回退。这是数据完整性级别的洞。
+// ② 同 key 在队列里只留最新一次（值会被后写覆盖，留旧的没意义），队列上限 50 条，
+//    超出丢最旧的并记数，避免无限增长。
 let _writeWarned = false
+const _retryQueue = []
+const RETRY_MAX = 50
+let _retryDropped = 0
+
 function _persist(k, value) {
   try {
     wx.setStorageSync(k, JSON.stringify(value))
+    return true
   } catch (e) {
     if (typeof console !== 'undefined' && console.error) console.error('[storage] 写入失败', k, e)
-    if (!_writeWarned) {
-      _writeWarned = true
-      try {
-        if (typeof wx.showModal === 'function') {
-          wx.showModal({
-            title: '保存失败',
-            content: '本地存储写入失败（可能是空间已满）。这次的学习记录可能没保存上，建议先到「统计 → 导出进度」备份，再清理一些旧录音。',
-            showCancel: false
-          })
-        }
-      } catch (e2) {}
+    for (let i = 0; i < _retryQueue.length; i++) {
+      if (_retryQueue[i].k === k) { _retryQueue[i].value = value; _enqueueHint(); return false }
+    }
+    if (_retryQueue.length >= RETRY_MAX) { _retryQueue.shift(); _retryDropped++ }
+    _retryQueue.push({ k: k, value: value })
+    _enqueueHint()
+    return false
+  }
+}
+
+// 失败提示只在「第一次」弹，但只要有成功重试就复位，下次再满还能提醒到人
+function _enqueueHint() {
+  if (_writeWarned) return
+  _writeWarned = true
+  try {
+    if (typeof wx.showModal === 'function') {
+      wx.showModal({
+        title: '保存失败',
+        content: '本地存储写入失败（可能是空间已满）。这次的学习记录可能没保存上，建议先到「统计 → 导出进度」备份，再清理一些旧录音。',
+        showCancel: false
+      })
+    }
+  } catch (e) {}
+}
+
+// 重试上次没写进去的 key，返回成功条数
+function retryPending() {
+  if (!_retryQueue.length) return 0
+  const total = _retryQueue.length
+  const still = []
+  for (let i = 0; i < total; i++) {
+    const it = _retryQueue[i]
+    try {
+      wx.setStorageSync(it.k, JSON.stringify(it.value))
+    } catch (e) {
+      still.push(it)
     }
   }
+  _retryQueue.length = 0
+  for (let i = 0; i < still.length; i++) _retryQueue.push(still[i])
+  const ok = total - still.length
+  if (ok > 0) _writeWarned = false
+  return ok
 }
 
 // 把攒着的脏 key 一次性落盘
 function flush() {
   if (_flushTimer) { clearTimeout(_flushTimer); _flushTimer = null }
+  _flushDueAt = 0
   _pendingOps = 0
   const keys = Object.keys(_dirty)
   for (let i = 0; i < keys.length; i++) {
@@ -180,6 +228,8 @@ function flush() {
     delete _dirty[k]
     _persist(k, _cache[k])
   }
+  // 上一轮失败的那批也跟着这次机会重试
+  retryPending()
   return keys.length
 }
 
@@ -205,6 +255,16 @@ function read(key, fallback) {
   }
 }
 
+// 只读视图（第二十轮）：缓存命中时 read() 每次都要深拷贝整表 ——
+// 440 词的 progress 一张卡翻页就拷一遍，学习页计时器里还会再拷。
+// 只在**确定不会改返回值**的地方用 peek()，省掉这次拷贝；写路径仍旧走 read()，
+// 保持「改到的永远是副本」这条不可变语义（否则改了忘了写，缓存和磁盘就悄悄分叉了）。
+function peek(key, fallback) {
+  const k = profile.nsKey(key)
+  if (Object.prototype.hasOwnProperty.call(_cache, k)) return _cache[k]
+  return read(key, fallback)
+}
+
 // 立即落盘：设置、主题、自建素材、导入导出这类低频但必须马上生效的写走这里
 function write(key, value) {
   const k = profile.nsKey(key)
@@ -214,15 +274,26 @@ function write(key, value) {
 }
 
 // 延迟落盘：只给「每点一下卡片就写一次」的热路径用
+// 关键 key（统计 / 当日 / 进度分片）用 500ms，其余仍 1.5s。
+// 已经挂了一个更早的定时器就不动它，避免每次写都把倒计时往后推（那会永远不落盘）。
+function _isUrgentKey(key) {
+  return key === KEY_STATS || key === KEY_DAILY ||
+    String(key).indexOf('lp_progress_v1_s') === 0
+}
+
 function writeDeferred(key, value) {
   const k = profile.nsKey(key)
   _cache[k] = value
   _dirty[k] = true
   _pendingOps += 1
   if (_pendingOps >= FLUSH_MAX_OPS) { flush(); return }
-  if (!_flushTimer && typeof setTimeout === 'function') {
-    _flushTimer = setTimeout(flush, FLUSH_DELAY)
-  }
+  if (typeof setTimeout !== 'function') return
+  const delay = _isUrgentKey(key) ? FLUSH_DELAY_URGENT : FLUSH_DELAY
+  const due = Date.now() + delay
+  if (_flushTimer && _flushDueAt && _flushDueAt <= due) return
+  if (_flushTimer) clearTimeout(_flushTimer)
+  _flushDueAt = due
+  _flushTimer = setTimeout(flush, delay)
 }
 
 function rawHas(key) {
@@ -282,6 +353,11 @@ function setFeedbackEnabled(v) { const s = getSettings(); s.feedbackEnabled = !!
 function setGuideSeen(v) { const s = getSettings(); s.guideSeen = !!v; write(KEY_SETTINGS, s) }
 // 首页新手提示条（第十三轮）：只在「刚开始用」的那几天出现，点一次永久关掉
 function getFirstTipClosed() { return !!getSettings().firstTipClosed }
+// 儿童模式「零上传」确认卡（第二十轮）：以前这条承诺散在三个地方（对练区脚注、
+// AI 听音的弹窗、kid-mode 里关掉的入口），家长拼不起来。改成进页弹一次卡片，
+// 点过就记住；换档案各自独立（存在本档案的 settings 里，不跨档案串）。
+function getKidPrivacySeen() { return !!getSettings().kidPrivacySeen }
+function setKidPrivacySeen(v) { const s = getSettings(); s.kidPrivacySeen = !!v; write(KEY_SETTINGS, s) }
 function setFirstTipClosed(v) { const s = getSettings(); s.firstTipClosed = !!v; write(KEY_SETTINGS, s) }
 // 练过的天数 = daily 里有记录的天数（不等于连续打卡，断签也算练过）
 function getPracticeDayCount() { return Object.keys(getDaily()).length }
@@ -378,6 +454,10 @@ function clearCustomItems(lang) {
 }
 
 function getProgress() { return clone(loadProgress()) }
+// 只读引用：getProgress() 每次都要深拷贝 440 条进度（一张卡翻一次就拷一次，
+// 学习页计时器里还会再来一遍）。判定「有没有练过 / 什么质量」这类只读场景用这个，
+// 千万别拿返回值去改 —— 改了也不会落盘，缓存和磁盘会悄悄分叉。
+function progressPeek() { return loadProgress() }
 function getStats() { return read(KEY_STATS, defaults().stats) }
 function getDaily() { return read(KEY_DAILY, {}) }
 
@@ -764,12 +844,12 @@ function importData(data) {
 module.exports = {
   init, todayKey, getSettings, setLang, getCurrentLang, setDailyGoal,
   setFeedbackEnabled, setGuideSeen, setLearnCat, setAiEvalAgreed, getVoiceprintAgreed, setVoiceprintAgreed, getTheme, setFontScale, setDarkMode,
-  addPracticeSeconds, getPracticeSeconds, getGuardianAgreed, setGuardianAgreed, getKidAiUnlocked, setKidAiUnlocked, kidRestSeen, markKidRestSeen, getFirstTipClosed, setFirstTipClosed, getPracticeDayCount,
+  addPracticeSeconds, getPracticeSeconds, getGuardianAgreed, setGuardianAgreed, getKidAiUnlocked, setKidAiUnlocked, kidRestSeen, markKidRestSeen, getFirstTipClosed, setFirstTipClosed, getKidPrivacySeen, setKidPrivacySeen, getPracticeDayCount,
   getLastBackupAt, setLastBackupAt, getBackupTipAt, setBackupTipAt,
   getCustomItems, addCustomItems, removeCustomItem, clearCustomItems, CUSTOM_MAX,
   getProgress, getStats, getDaily, getDueWords, getNewWords, getToday,
   review, quizAnswer, getMasteredCount, INTERVALS, clearLapse,
   markKnown, getKnownIds, restoreKnown, KNOWN_AHEAD_DAYS,
   exportData, importData, migrateProgress, invalidate, flush,
-  FLUSH_DELAY, flushAll, PROGRESS_SHARDS, writeProgressAll
+  peek, progressPeek, retryPending, FLUSH_DELAY, flushAll, PROGRESS_SHARDS, writeProgressAll
 }

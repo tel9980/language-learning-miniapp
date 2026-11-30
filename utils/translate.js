@@ -62,8 +62,18 @@ function explain(code, fallback) {
   return '这次没听明白，再说一次。'
 }
 
-// opts: { filePath, to, scene, hint } → resolve({ ok, text, translation, note })
+// opts: { filePath, to, scene, hint, persona, history } → resolve({ ok, text, translation, note })
+// persona: 人设（如「咖啡店店员」）；history: [{user, ai}] 最近几轮，让人设接得上前文
 // 也支持只用文本：{ text, to }（没录音时的兜底，测试里也用它）
+const _inflight = new Map()
+
+// 在途请求（第二十轮 S4）：切后台/离开页面就掐掉，别让已经没人等的录音继续上传吃额度
+const _live = new Set()
+function abortAll() {
+  _live.forEach(function (t) { try { t && t.abort && t.abort() } catch (e) {} })
+  _live.clear()
+}
+
 function sayWhat(opts) {
   opts = opts || {}
   const to = String(opts.to || 'en')
@@ -74,18 +84,26 @@ function sayWhat(opts) {
   const payloadBase = {
     to: to,
     scene: String(opts.scene || '').slice(0, 20),
-    hint: String(opts.hint || '').slice(0, 60)
+    hint: String(opts.hint || '').slice(0, 60),
+    // 多轮对练：人设 + 最近 6 轮历史（Worker 侧也会再截一次）
+    persona: String(opts.persona || '').slice(0, 40),
+    history: (Array.isArray(opts.history) ? opts.history : []).slice(-6).map(function (h) {
+      return { user: String((h && h.user) || '').slice(0, 60), ai: String((h && h.ai) || '').slice(0, 60) }
+    })
   }
 
   function send(payload) {
     return new Promise(function (resolve) {
-      wx.request({
+      // 先声明再赋值：测试桩里的 wx.request 是同步回调的，回调跑到时 const 还没完成初始化
+      let task
+      task = wx.request({
         url: ENDPOINT,
         method: 'POST',
         timeout: TIMEOUT,
         header: { 'content-type': 'application/json', 'x-device-id': device.scopedId() },
         data: payload,
         success(res) {
+          _live.delete(task)
           const data = res && res.data
           if (data && data.ok && data.translation) {
             resolve({ ok: true, text: data.text || '', translation: data.translation, note: data.note || '' })
@@ -95,23 +113,43 @@ function sayWhat(opts) {
           resolve(fail(code, explain(code, data && data.message)))
         },
         fail(err) {
+          _live.delete(task)
           const msg = String((err && err.errMsg) || '')
           const code = /timeout/i.test(msg) ? 'timeout' : 'network'
           resolve(fail(code, explain(code)))
         }
       })
+      if (task && task.abort) _live.add(task)
     })
   }
 
+  // 在途去重（第二十轮）：录音路径连点会并发多条 12s 上传，白吃 Worker 的设备额度
+  // （translate 60 次/日）。录音每次都是新文件，key 用「路径 + 文本 + 轮次」足够精确；
+  // 历史故意不进 key —— 两次连点的历史一样，正是要合并的那一对。
+  const ikey = [opts.filePath || '', plain, to, payloadBase.persona, payloadBase.scene].join('|')
+  const pending = _inflight.get(ikey)
+  if (pending) return pending
+
+  let p
   if (!opts.filePath) {
     if (!plain) return Promise.resolve(fail('no-recording', '先录一句再点这里'))
-    return send(Object.assign({ text: plain }, payloadBase))
+    p = send(Object.assign({ text: plain }, payloadBase))
+  } else {
+    p = readBase64(opts.filePath).then(function (b64) {
+      if (!b64) return fail('no-recording', '录音文件读不出来，重录一次')
+      if (b64.length > MAX_B64) return fail('audio-too-long', explain('audio-too-long'))
+      return send(Object.assign({ audio: b64, mime: mimeOf(opts.filePath) }, payloadBase))
+    })
   }
-  return readBase64(opts.filePath).then(function (b64) {
-    if (!b64) return fail('no-recording', '录音文件读不出来，重录一次')
-    if (b64.length > MAX_B64) return fail('audio-too-long', explain('audio-too-long'))
-    return send(Object.assign({ audio: b64, mime: mimeOf(opts.filePath) }, payloadBase))
-  })
+  // 结束后留 500ms 再删，把双击吃掉；失败也清，否则重试永远拿到同一条旧结果
+  // 第二十轮修正：原来延 500ms 才删，是想覆盖「手抖点两下」——
+  // 但连点两下时第二次进来第一个请求往往还没回来，本来就在合并窗口里。
+  // 延时删反而让「重试」拿到上一次的结果（测试里三连失败就是这个）。
+  // 所以 settle 就删，并发合并由 pending 本身保证。
+  const clear = function () { _inflight.delete(ikey) }
+  _inflight.set(ikey, p)
+  p.then(clear, clear)
+  return p
 }
 
-module.exports = { sayWhat, explain, mimeOf, ENDPOINT }
+module.exports = { sayWhat, explain, mimeOf, abortAll, ENDPOINT }

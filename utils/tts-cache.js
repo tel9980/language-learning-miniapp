@@ -37,6 +37,7 @@ function loadIndex() {
   return _index
 }
 function saveIndex() {
+  _indexDirty = false          // 已经落过盘，不用再因为「命中」补写一次
   try { wx.setStorageSync(KEY, JSON.stringify(_index || {})) } catch (e) {}
 }
 function ensureDir() {
@@ -64,8 +65,37 @@ function fileOf(url) {
     saveIndex()
     return ''
   }
-  hit.at = Date.now()            // 记录使用时间，供 LRU 淘汰
+  // 记录使用时间，供 LRU 淘汰。
+  // 第二十轮：以前只改内存不落盘 —— 反复听已缓存的句子（最常见场景）重启后
+  // 全部回到旧时间，高频老条目反而先被淘汰，命中率慢慢塌下来。
+  // 又不能每次命中都同步写一次索引（听一句就写一次 40 条 JSON），所以标脏 + 节流。
+  hit.at = Date.now()
+  _indexDirty = true
+  _touchHit()
   return hit.path
+}
+
+// 节流落盘：攒够 20 次命中或过 10 秒写一次；app.onHide 会调 flushIndex() 兜底
+let _indexDirty = false
+let _hitCount = 0
+let _flushTimer = null
+const HIT_FLUSH_COUNT = 20
+const HIT_FLUSH_MS = 10000
+
+function _touchHit() {
+  _hitCount += 1
+  if (_hitCount >= HIT_FLUSH_COUNT) { flushIndex(); return }
+  if (_flushTimer || typeof setTimeout !== 'function') return
+  _flushTimer = setTimeout(function () { _flushTimer = null; flushIndex() }, HIT_FLUSH_MS)
+}
+
+function flushIndex() {
+  if (_flushTimer) { clearTimeout(_flushTimer); _flushTimer = null }
+  _hitCount = 0
+  if (!_indexDirty) return false
+  _indexDirty = false
+  saveIndex()
+  return true
 }
 
 function totalBytes() {
@@ -145,4 +175,4 @@ function clear() {
   saveIndex()
 }
 
-module.exports = { fileOf, store, forget, trim, clear, totalBytes, hashOf, MAX_BYTES }
+module.exports = { fileOf, store, forget, trim, clear, totalBytes, hashOf, flushIndex, MAX_BYTES }

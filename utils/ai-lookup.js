@@ -41,9 +41,30 @@ function saveCache(word, lang, payload) {
     word: payload.word, phonetic: payload.phonetic, meaning: payload.meaning,
     examples: payload.examples || [], tip: payload.tip, at: Date.now()
   }
-  const keys = Object.keys(all).sort(function (a, b) { return (all[b].at || 0) - (all[a].at || 0) })
-  keys.slice(MAX_CACHE).forEach(function (k) { delete all[k] })
+  // 只裁超出部分：以前每次查词都对 40 条全量 sort，纯浪费
+  const keys = Object.keys(all)
+  if (keys.length > MAX_CACHE) {
+    keys.sort(function (a, b) { return (all[a].at || 0) - (all[b].at || 0) })
+    keys.slice(0, keys.length - MAX_CACHE).forEach(function (k) { delete all[k] })
+  }
   try { wx.setStorageSync(CACHE_KEY, all) } catch (e) {}
+}
+
+// 在途去重（第二十轮）：同一个词连点两次「AI 查一下」会并发两条 12s 请求，
+// 既慢又白吃设备额度（Worker 按设备限流）。同 key 的请求只发一条，后来者挂同一条 Promise。
+// 结束后留 500ms 再删，把「手抖双击」也吃掉。
+const _inflight = new Map()
+
+// 在途请求（第二十轮 S4）：查词页离开就把没回来的请求掐掉
+const _live = new Set()
+function abortAll() {
+  _live.forEach(function (t) { try { t && t.abort && t.abort() } catch (e) {} })
+  _live.clear()
+}
+
+function _dropSoon(key) {
+  // 同上：settle 即删。连点两下的第二次请求，第一个还没回来，天然在合并窗口内。
+  _inflight.delete(key)
 }
 
 // cb({ ok, found, word, phonetic, meaning, examples: [{text, cn}], tip, cached, reason })
@@ -61,23 +82,46 @@ function lookup(word, lang, cb) {
     return
   }
 
-  wx.request({
-    url: AI_URLS[0] + '?q=' + encodeURIComponent(q) + '&lang=' + (lang || 'en'),
-    method: 'GET',
-    timeout: TIMEOUT,
-    // 设备标识：服务端用它分摊额度（同一 WiFi 下几台手机不至于互相挤占）
-    header: { 'x-device-id': device.scopedId() },
-    success(res) {
-      const d = res && res.data
-      if (res.statusCode !== 200 || !d || !d.ok) {
-        cb({ ok: false, reason: (d && d.error) || 'bad-response', status: res.statusCode })
-        return
+  const ikey = keyOf(q, lang)
+  const pending = _inflight.get(ikey)
+  if (pending) { pending.push(cb); return }
+
+  const waiters = [cb]
+  _inflight.set(ikey, waiters)
+  const finish = function (r) {
+    _inflight.delete(ikey)
+    _dropSoon(ikey)
+    waiters.forEach(function (f) { try { f(r) } catch (e) {} })
+  }
+
+  try {
+    // 先声明再赋值：测试桩里的 wx.request 是同步回调的，回调跑到时 const 还没完成初始化
+      let task
+      task = wx.request({
+      url: AI_URLS[0] + '?q=' + encodeURIComponent(q) + '&lang=' + (lang || 'en'),
+      method: 'GET',
+      timeout: TIMEOUT,
+      // 设备标识：服务端用它分摊额度（同一 WiFi 下几台手机不至于互相挤占）
+      header: { 'x-device-id': device.scopedId() },
+      success(res) {
+        _live.delete(task)
+        const d = res && res.data
+        if (res.statusCode !== 200 || !d || !d.ok) {
+          finish({ ok: false, reason: (d && d.error) || 'bad-response', status: res.statusCode })
+          return
+        }
+        if (d.found) saveCache(q, lang, d)
+        finish(d)
+      },
+      fail() {
+        _live.delete(task)
+        finish({ ok: false, reason: 'network' })
       }
-      if (d.found) saveCache(q, lang, d)
-      cb(d)
-    },
-    fail() { cb({ ok: false, reason: 'network' }) }
-  })
+    })
+    if (task && task.abort) _live.add(task)
+  } catch (e) {
+    finish({ ok: false, reason: 'network' })
+  }
 }
 
 // 本地缓存现状（第十六轮）：统计页要显示「N 条 · 清理」，只给 clearCache 没有读数不直观
@@ -94,4 +138,4 @@ function clearCache() {
   return true
 }
 
-module.exports = { lookup: lookup, configured: configured, clearCache: clearCache, cacheInfo: cacheInfo, AI_URLS: AI_URLS, MAX_CACHE: MAX_CACHE }
+module.exports = { lookup: lookup, configured: configured, clearCache: clearCache, cacheInfo: cacheInfo, abortAll: abortAll, AI_URLS: AI_URLS, MAX_CACHE: MAX_CACHE }

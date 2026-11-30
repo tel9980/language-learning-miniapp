@@ -65,11 +65,16 @@ function progress(index, total) {
 }
 
 // 队列签名：切换分类/场景/语种/模式时队列会重建，靠它判断「能不能沿用上次位置」
-// 儿童模式也算一个维度：切模式后单词池范围变了，不能沿用上一轮的位置
+// 儿童模式也算一个维度：切模式后单词池范围变了，不能沿用上一轮的位置。
+// 第二十轮补 i+1 / 遮罩：这两个开关都会改变 finalQueue 的构成，跟位置绑定在一起才对。
+//
+// 这里必须是**唯一**的指纹来源。以前 speak.js 的 buildQueueAndLoad 手写过一份
+// {track, levelIndex, sceneIndex, mode:'train', adaptive, mask}，第 4 位是 mode，
+// 而本函数的第 4 位是 lang —— 两串永远不相等，于是「接着上次位置练」对普通跟读全部失效。
 function signature(state) {
   const s = state || {}
   return [s.track, s.levelIndex, s.sceneIndex, storage.getCurrentLang(), s.mode,
-    s.isKid ? 'kid' : 'std'].join('|')
+    s.isKid ? 'kid' : 'std', s.adaptiveOn ? 'a1' : 'a0', s.maskOn ? 'm1' : 'm0'].join('|')
 }
 
 module.exports = { allItems, buildQueue, progress, signature }

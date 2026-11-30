@@ -11,6 +11,7 @@ const feedback = require('../../utils/feedback')
 const pageTimers = require('../../utils/page-timers')
 const badges = require('../../utils/badges')
 const textFit = require('../../utils/text-fit')
+const kidArt = require('../../utils/kid-illustration')
 
 // 首帧语言名（第十轮）：初始 data 原来写死 langName: '英语'，onShow 才覆盖，
 // 学日语的用户每次进页面都会先闪一下「英语」。这里在模块加载时就按当前语种算好。
@@ -20,9 +21,9 @@ Page({
   behaviors: [theme],
   data: {
     mode: 'due', dueCount: 0, current: null, longWord: false, flipped: false,
-    queueLen: 0, index: 0, langName: _firstLangMeta.name, tts: _firstLangMeta.tts, totalWords: 0,
+    queueLen: 0, index: 0, langName: _firstLangMeta.name, tts: _firstLangMeta.tts, totalWords: 0, art: null,
     catNames: ['全部分类'], catIndex: 0, catValue: '', catEmpty: false,
-    knownCount: 0, nextDue: 0
+    knownCount: 0, nextDue: 0, combo: 0
   },
   onShow() {
     // 让右上角菜单里出现「分享到朋友圈」（第十轮）
@@ -87,7 +88,7 @@ Page({
       catNames: catNames, catIndex: catIndex, catValue: this._catValues[catIndex],
       knownCount: storage.getKnownIds().length,
       nextDue: dueWords.length,
-      queueLen: 0, index: 0, current: null, flipped: false
+      queueLen: 0, index: 0, current: null, flipped: false, art: null
     })
     this.buildQueue()
   },
@@ -114,6 +115,7 @@ Page({
       queueLen: list.length,
       index: 0,
       current: list[0] || null,
+      art: kidArt.artOf(list[0], !!this.data.isKid),
       // 长词降一档字号：不能只看字符数（日文 7 个字就有 7em），见 utils/text-fit.js
       longWord: textFit.learnNeedsSmall((list[0] || {}).word),
       flipped: false,
@@ -178,6 +180,15 @@ Page({
     }
     // 第十五轮：答对/答错给一下触觉反馈（以前只有口语页有，安静地评完一张卡像没点上）
     if (q === 0) feedback.warn(); else feedback.success()
+    // Combo（第二十轮 F6）：连对只是静默翻卡，手感全无。这里累计连续「记得」，
+    // 答错归零；5 / 10 / 20 连对弹一次轻提示。纯本机计数，不落盘、不上传。
+    const combo = q === 0 ? 0 : (this._combo || 0) + 1
+    this._combo = combo
+    if (combo > 0 && (combo % 5 === 0)) {
+      feedback.success()
+      wx.showToast({ title: combo + ' 连对！手感正好 🔥', icon: 'none' })
+    }
+    this.setData({ combo: combo >= 2 ? combo : 0 })
     // 徽章解锁提示（第十二轮）：以前只有统计页会算徽章，解锁了当时看不到
     badges.check()
     this._advance()
@@ -206,6 +217,7 @@ Page({
       this.setData({
         index: nextIndex,
         current: queue[nextIndex],
+        art: kidArt.artOf(queue[nextIndex], !!this.data.isKid),
         longWord: textFit.learnNeedsSmall((queue[nextIndex] || {}).word),
         flipped: false
       })
@@ -244,6 +256,7 @@ Page({
       queueLen: this._queue.length,
       index: 0,
       current: this._queue[0],
+      art: kidArt.artOf(this._queue[0], !!this.data.isKid),
       longWord: textFit.learnNeedsSmall((this._queue[0] || {}).word),
       flipped: false,
       catEmpty: false

@@ -9,8 +9,22 @@
     </view>
   </view>
 
+  <!-- 儿童模式「零上传」确认卡（第二十轮 F2）：一次把话说全，点过就不再弹 -->
+  <view class="guide-mask" wx:if="{{showKidPrivacy}}" bindtap="closeKidPrivacy" aria-role="button">
+    <view class="kid-privacy" catchtap="" aria-role="button">
+      <view class="kp-title">儿童模式：录音不出这台手机</view>
+      <view class="kp-row">✅ 录音只存在这台手机里，不上传、不训练</view>
+      <view class="kp-row">✅ AI 对练、AI 听音已经关掉</view>
+      <view class="kp-row">✅ 打分只靠「读得准不准」，在本机算</view>
+      <view class="kp-note">想开 AI 功能，需要家长在「家人档案」里单独确认并解锁。</view>
+      <view hover-class="tap-hover" class="kp-btn" bindtap="closeKidPrivacy" aria-role="button">知道了</view>
+    </view>
+  </view>
+
   <!-- 儿童模式星星奖励动画 -->
   <view class="star-pop" wx:if="{{showStar}}">⭐ +1</view>
+
+  <view class="resume-hint" wx:if="{{resumeHint}}">↩ {{resumeHint}}</view>
 
   <view class="header card">
     <view class="row between">
@@ -30,10 +44,16 @@
       <view hover-class="tap-hover" class="tab {{track==='custom'?'on':''}}" data-track="custom" bindtap="switchTrack" aria-role="button">✏️ 自建</view>
     </view>
 
-    <!-- 等级筛选 -->
-    <picker mode="selector" range="{{levelNames}}" value="{{levelIndex}}" bindchange="switchLevel">
+    <!-- 等级筛选（i+1 智能难度开启时隐藏：等级由系统按「高一级」自动选） -->
+    <picker mode="selector" range="{{levelNames}}" value="{{levelIndex}}" bindchange="switchLevel" wx:if="{{!adaptiveOn}}">
       <view class="scene-picker">难度：{{levelNames[levelIndex]}} ▾</view>
     </picker>
+    <view class="smart-row">
+      <view hover-class="tap-hover" class="smart-btn {{adaptiveOn?'on':''}}" bindtap="toggleAdaptive" aria-role="button">{{adaptiveOn ? '✓ 智能难度 · '+adaptiveLevel : '✨ 智能难度（只练高一级）'}}</view>
+      <view hover-class="tap-hover" class="smart-btn {{maskOn?'on':''}}" bindtap="toggleMask" aria-role="button">{{maskOn ? '✓ 遮罩复习' : '🙈 遮罩复习'}}</view>
+    </view>
+    <view class="smart-hint" wx:if="{{adaptiveOn}}">按你练过的最高等级，只推高一档的素材，学得动又不无聊</view>
+    <view class="smart-hint" wx:if="{{maskOn}}">先盲听盲说，点一下原文才显现</view>
 
     <!-- 对话场景选择 -->
     <picker wx:if="{{track==='dialogue' && scenes.length}}" mode="selector" range="{{sceneNames}}" bindchange="switchScene">
@@ -61,6 +81,18 @@
     </view>
   </view>
 
+  <!-- 今日一句（第二十轮 F4）：新手进来看 4 个 tab + 十几个控件不知道点哪。
+       给一条固定的短路径：就练这一句，练完再决定要不要多练。 -->
+  <view class="today-one card" wx:if="{{todayOne && mode==='train'}}">
+    <view class="to-main">
+      <view class="to-label">📌 今日一句</view>
+      <view class="to-art" wx:if="{{todayOne.art}}">{{todayOne.art.emoji}}</view>
+      <view class="to-text">{{todayOne.word}}</view>
+      <view class="to-cn" wx:if="{{todayOne.meaning}}">{{todayOne.meaning}}</view>
+    </view>
+    <view hover-class="tap-hover" class="to-btn" data-id="{{todayOne.id}}" bindtap="startTodayOne" aria-role="button">就练这句 ›</view>
+  </view>
+
   <view class="card stage" wx:if="{{current}}">
     <view class="progress-dots" wx:if="{{showDots}}">
       <view wx:for="{{dots}}" wx:key="*this" wx:for-index="idx" class="dot {{index===idx?'on':(idx<index?'done':'')}}"></view>
@@ -68,6 +100,19 @@
     <view class="progress-bar-row" wx:else>
       <view class="progress-bar"><view class="progress-bar-fill" style="width:{{progressPercent}}%"></view></view>
       <view class="progress-text">{{progressText}}</view>
+    </view>
+
+    <!-- 儿童版大插画（第二十一轮）：只认 emoji，零体积离线可用；成人模式 art=null 不渲染 -->
+    <view class="kid-art" wx:if="{{art}}">
+      <view class="kid-art-emoji">{{art.emoji}}</view>
+      <view class="kid-art-hint">{{art.hint}}</view>
+    </view>
+
+    <!-- 情景对话任务制：每组对话配一个小目标 -->
+    <view class="mission-card" wx:if="{{track==='dialogue' && mission}}">
+      <view class="mission-head">🎯 本组任务 <text class="mission-done" wx:if="{{missionDone}}">✓ 已达成</text></view>
+      <view class="mission-goal">{{mission.goal}}</view>
+      <view class="mission-success">过关：{{mission.success}}</view>
     </view>
 
     <!-- 角色扮演：显示对方台词 -->
@@ -83,8 +128,16 @@
 
     <view wx:if="{{track==='dialogue' && current.role && !rolePlay}}" class="role-tag">{{current.role}}</view>
 
+    <!-- 遮罩复习：盖住原文，先盲听盲说，点一下才显现 -->
+    <view class="mask-cover" wx:if="{{maskOn && masked && !rolePlay && !karaokeOn}}" bindtap="maskTap" aria-role="button">
+      <view class="mask-eye">🙈</view>
+      <view class="mask-text">先听、先说，再点开看原文</view>
+      <view class="mask-tap">点一下揭开</view>
+    </view>
+    <view hover-class="tap-hover" class="mask-reveal" wx:if="{{maskOn && !masked && !rolePlay}}" bindtap="maskTap" aria-role="button">👁 盖回去（再练一遍）</view>
+
     <!-- 逐词高亮（K歌字幕） -->
-    <view class="stage-word {{track==='sentence'||track==='dialogue'||track==='custom'?'sentence':''}} {{track==='word' && longWord ? 'long' : ''}} {{karaokeOn?'karaoke':''}}">
+    <view class="stage-word {{track==='sentence'||track==='dialogue'||track==='custom'?'sentence':''}} {{track==='word' && longWord ? 'long' : ''}} {{karaokeOn?'karaoke':''}}" wx:if="{{!(maskOn && masked)}}">
       <block wx:if="{{karaokeOn && karaokeTokens.length}}">
         <text wx:for="{{karaokeTokens}}" wx:key="index" wx:for-index="idx" class="k-token {{idx===karaokeIdx?'active':''}}">{{item.text}}</text>
       </block>
@@ -93,9 +146,9 @@
         <text wx:else>{{current.word}}</text>
       </block>
     </view>
-    <view class="stage-phonetic" wx:if="{{current.phonetic && !rolePlay}}">{{current.phonetic}}</view>
-    <view class="stage-meaning" wx:if="{{!rolePlay}}">{{current.meaning}}</view>
-    <view class="scene-tag" wx:if="{{current.scene}}">#{{current.scene}} <text wx:if="{{current.level}}"> · {{current.level}}</text></view>
+    <view class="stage-phonetic" wx:if="{{current.phonetic && !rolePlay && !(maskOn && masked)}}">{{current.phonetic}}</view>
+    <view class="stage-meaning" wx:if="{{!rolePlay && !(maskOn && masked)}}">{{current.meaning}}</view>
+    <view class="scene-tag" wx:if="{{current.scene && !(maskOn && masked)}}">#{{current.scene}} <text wx:if="{{current.level}}"> · {{current.level}}</text></view>
 
     <view class="play-btns-row">
       <button class="play-btn" bindtap="playSlow">🐢 慢速</button>
@@ -117,6 +170,14 @@
       <view class="train-head">
         <text class="train-title">说一句中文，给你怎么说</text>
         <text class="train-scene" wx:if="{{sceneNames.length}}">{{sceneNames[sceneIndex]}}</text>
+      </view>
+      <view class="train-persona" wx:if="{{persona}}">🎭 你在跟「{{persona}}」聊，它会接你的话</view>
+      <!-- 多轮历史：一段接一段，看得到「聊下去了」 -->
+      <view class="train-history" wx:if="{{trainHistory.length}}">
+        <view class="hist-row" wx:for="{{trainHistory}}" wx:key="index">
+          <view class="hist-me" wx:if="{{item.user}}">我：{{item.user}}</view>
+          <view class="hist-ai" wx:if="{{item.ai}}">对方：{{item.ai}}</view>
+        </view>
       </view>
       <view class="train-hint" wx:if="{{current.meaning}}">比如：{{current.meaning}}</view>
       <view hover-class="tap-hover" class="train-btn {{trainRecording?'rec':''}} {{trainBusy?'busy':''}}" bindtap="trainTap" aria-role="button">
@@ -164,6 +225,17 @@
         <block wx:else><view class="muted">录音后将给出客观发音参考分</view></block>
       </view>
 
+      <!-- 统一流利度：机评 / AI 听音 / 自评三个来源都汇到这一张卡上，
+           只说「等级 + 下一步做什么」，不再各说各的分数 -->
+      <view class="fluency-card" wx:if="{{fluency}}">
+        <view class="fluency-head">
+          <text class="fluency-level">{{fluency.label}}</text>
+          <text class="fluency-desc">{{fluency.desc}}</text>
+          <text class="fluency-score" wx:if="{{fluency.score}}">{{fluency.score}} 分</text>
+        </view>
+        <view class="fluency-tip">👉 {{fluency.tip}}</view>
+      </view>
+
       <view class="playback" wx:if="{{hasRecording}}">
         <view hover-class="tap-hover" class="play-mine {{playingMine?'playing':''}}" bindtap="playMine" aria-role="button">▶️ 听我的回放</view>
         <view hover-class="tap-hover" class="play-dup {{comparing?'playing':''}}" bindtap="comparePlay" aria-role="button">🔁 标准音 ←→ 我的录音</view>
@@ -182,7 +254,17 @@
       </view>
     </view>
 
-    <view class="rate-area" wx:if="{{hasRecording}}">
+    <!-- 评分后的出口（第二十轮）：以前 700ms 自动跳下一句，用户来不及看机评分/错词/
+         流利度卡。改成停留结果态，明确给「再来一次 / 下一句」两个按钮。 -->
+    <view class="rated-actions" wx:if="{{justRated}}">
+      <view class="rated-title">这次练完了</view>
+      <view class="rated-btns">
+        <view hover-class="tap-hover" class="rated-btn ghost" bindtap="rateAgain" aria-role="button">🔁 再来一次</view>
+        <view hover-class="tap-hover" class="rated-btn primary" bindtap="next" aria-role="button">下一句 ›</view>
+      </view>
+    </view>
+
+    <view class="rate-area" wx:if="{{hasRecording && !justRated}}">
       <view class="rate-title">说得怎么样？</view>
       <view class="rate-btns">
         <!-- 「流利」是成人抽象词，二年级以下没有这个概念，儿童模式换成即时可感的评价 -->
@@ -194,7 +276,7 @@
 
     <view class="stage-actions">
       <button class="btn-ghost" bindtap="prev" wx:if="{{index>0}}">上一个</button>
-      <button class="btn-ghost" bindtap="next">跳过 ›</button>
+      <button class="btn-ghost" bindtap="next" wx:if="{{!justRated}}">跳过 ›</button>
     </view>
   </view>
 

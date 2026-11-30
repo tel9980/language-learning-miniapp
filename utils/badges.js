@@ -81,6 +81,9 @@ function check(quiet) {
   })
   if (!fresh.length) return []
   writeSeen(seen.concat(fresh.map(function (b) { return b.id })))
+  // 解锁快照（第二十轮 F3）：toast 只活 2.2 秒，用户事后完全不知道这枚徽章是怎么来的。
+  // 记下「什么时候、当时的数字是多少」，统计页可以点开看回放。
+  try { writeStories(fresh) } catch (e) {}
   if (!quiet) {
     const title = fresh.length === 1
       ? '🏅 解锁徽章：' + fresh[0].name
@@ -90,4 +93,40 @@ function check(quiet) {
   return fresh
 }
 
-module.exports = { check, snapshot, KEY }
+// 解锁故事：{ [id]: { at, name, when } }，上限 40 条（超出丢最老的）
+const STORY_KEY = 'lp_badges_seen_v1'
+const STORY_MAX = 40
+
+function readStories() {
+  try {
+    const v = wx.getStorageSync(STORY_KEY)
+    return v && typeof v === 'object' ? v : {}
+  } catch (e) { return {} }
+}
+
+function writeStories(fresh) {
+  const all = readStories()
+  const now = Date.now()
+  fresh.forEach(function (b) {
+    all[b.id] = { at: now, name: b.name || b.id, desc: b.desc || '', when: dayText(now) }
+  })
+  const keys = Object.keys(all).sort(function (a, b) { return (all[a].at || 0) - (all[b].at || 0) })
+  if (keys.length > STORY_MAX) {
+    keys.slice(0, keys.length - STORY_MAX).forEach(function (k) { delete all[k] })
+  }
+  try { wx.setStorageSync(STORY_KEY, all) } catch (e) {}
+}
+
+function dayText(ts) {
+  const d = new Date(ts)
+  return (d.getMonth() + 1) + ' 月 ' + d.getDate() + ' 日'
+}
+
+// 统计页点徽章时用：拿到「哪一天、因为什么」这句话
+function storyOf(id) {
+  const s = readStories()[id]
+  if (!s) return ''
+  return '你在 ' + (s.when || '') + ' 解锁了「' + (s.name || id) + '」'
+}
+
+module.exports = { check, snapshot, storyOf, KEY, STORY_KEY }

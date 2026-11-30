@@ -108,3 +108,19 @@
 .theme-dark .mode-tabs { background: #333C50; }
 .theme-dark .forgot { background: #3D2A2E; }
 .theme-dark .fuzzy { background: #3A3327; }
+
+/* ---- Combo 连对提示（第二十轮 F6）---- */
+.combo-bar {
+  margin: calc(16rpx * var(--fs, 1)) auto 0;
+  padding: calc(10rpx * var(--fs, 1)) calc(24rpx * var(--fs, 1));
+  border-radius: 999rpx;
+  width: fit-content;
+  background: var(--card-2, rgba(74, 108, 247, 0.08));
+  color: var(--brand-ink);
+  font-size: calc(25rpx * var(--fs, 1) * var(--kid, 1));
+}
+
+/* 儿童版大插画（第二十一轮）：卡片正面顶部的大 emoji，白字在蓝渐变底上 */
+.kid-art { display: flex; flex-direction: column; align-items: center; margin-top: 40rpx; }
+.kid-art-emoji { width: 200rpx; height: 200rpx; border-radius: 48rpx; background: rgba(255,255,255,0.18); display: flex; align-items: center; justify-content: center; font-size: calc(108rpx * var(--fs, 1) * var(--kid, 1)); }
+.kid-art-hint { font-size: calc(24rpx * var(--fs, 1) * var(--kid, 1)); color: #FFFFFF; opacity: 0.92; margin-top: 14rpx; }

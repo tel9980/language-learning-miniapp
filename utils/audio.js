@@ -35,7 +35,30 @@ const KANJI_RE = /[\u4e00-\u9fff]/
 //   2) 每个词都要先失败一次再兜底，用户听到的是「点了没反应 / 这句读不出来」。
 // 所以一旦撞上就把「本地不可播」记在模块级，本次运行内直接流播 CDN，不再无谓地试本地。
 // 不持久化：换个环境（换手机、微信修复）该自动恢复，下次启动重新探测即可。
+//
+// 第二十轮：原来这个标记一旦置上就是「本次运行内永久」，没有任何恢复路径 ——
+// 开发者工具里误撞一次，之后整场都变成流播 CDN，预取也全关掉（多花流量、切卡变慢），
+// 用户没有任何办法让它好起来。改成两条恢复路径：
+//   ① 时间自愈：60 秒后放行一次本地探测，真失败会立刻重新置位（不会反复踩坑）；
+//   ② 显式复位：resetLocal()，设置页「重新尝试本地音频」和「清缓存」都会调。
 let _localUnplayable = false
+let _unplayableAt = 0
+const UNPLAYABLE_RETRY_MS = 60 * 1000
+
+function localBlocked() {
+  if (!_localUnplayable) return false
+  if (Date.now() - _unplayableAt < UNPLAYABLE_RETRY_MS) return true
+  _localUnplayable = false      // 到点了，给本地缓存一次机会
+  return false
+}
+
+function resetLocal() {
+  _localUnplayable = false
+  _unplayableAt = 0
+}
+
+// 文档 / 调用方用的名字
+const resetLocalPlayable = resetLocal
 const UNPLAYABLE_RE = /access denied|not allowed|permission denied|no permission/i
 function needJapaneseVoice(text) {
   return isJapaneseText(text) || KANJI_RE.test(text || '')
@@ -168,6 +191,7 @@ function playRemote(url, slow, handlers, onFail) {
           if (UNPLAYABLE_RE.test(msg)) {
             // 环境读不了本地文件：文件本身没问题，千万别删；并且以后别再试本地
             _localUnplayable = true
+            _unplayableAt = Date.now()
           } else if (ttsCache.fileOf(url) === src) {
             // 真播不了（文件损坏 / 被系统清掉）：丢掉这条缓存，下次重新下
             ttsCache.forget(url)
@@ -194,15 +218,15 @@ function playRemote(url, slow, handlers, onFail) {
   }
 
   function tryCache() {
-    // 已知这个环境播不了本地文件，就别再走一遍注定失败的路
-    if (_localUnplayable) return false
+    // 已知这个环境播不了本地文件，就别再走一遍注定失败的路（60 秒后会自己放行）
+    if (localBlocked()) return false
     const loc = ttsCache.fileOf(url)
     if (loc) { start(loc, 'cache'); return true }
     return false
   }
 
   function download() {
-    if (_localUnplayable || typeof wx.downloadFile !== 'function') { start(url, 'url'); return }
+    if (localBlocked() || typeof wx.downloadFile !== 'function') { start(url, 'url'); return }
     let done = false
     dlTimer = setTimeout(function () {
       if (done) return
@@ -218,7 +242,7 @@ function playRemote(url, slow, handlers, onFail) {
         if (destroyed) return
         if (res.statusCode === 200 && res.tempFilePath) {
           // 本地播不了的环境里，复制一份进缓存只是白占 2.5MB 配额，直接播临时文件
-          const loc = _localUnplayable ? '' : ttsCache.store(url, res.tempFilePath)
+          const loc = localBlocked() ? '' : ttsCache.store(url, res.tempFilePath)
           start(loc || res.tempFilePath, loc ? 'cache' : 'temp')
         } else {
           stream()
@@ -255,27 +279,66 @@ function playRemote(url, slow, handlers, onFail) {
 
 // 预取：把下一条的预生成音频先下到缓存里（不播）。
 // 用户点「下一句」时文件已经在本地，切换是瞬时的；失败什么都不做。
+// 在途的预取：同一个 url 只允许一条下载在路上。
+// 之前只用 ttsCache.fileOf(url) 判「已缓存」，在途的那条不算已缓存 ——
+// 连点「下一条」会为同一句发 N 个并发下载，迟到的几个还会把临时文件 store 进缓存，
+// 白占 2.5MB 预算，触发 LRU 把真正要用的挤掉。
+const _prefetching = {}
+const PREFETCH_TIMEOUT = 8000
+
+function cancelPrefetch() {
+  Object.keys(_prefetching).forEach(function (url) {
+    const rec = _prefetching[url]
+    if (!rec) return
+    rec.done = true
+    if (rec.timer) { clearTimeout(rec.timer); rec.timer = null }
+    if (rec.task && typeof rec.task.abort === 'function') {
+      try { rec.task.abort() } catch (e) {}
+    }
+    delete _prefetching[url]
+  })
+}
+
 function prefetch(id, lang) {
   const url = id ? localAudio.remoteFor(id) : ''
   if (!url) return
-  if (_localUnplayable) return          // 本地播不了，预取下来也没用
+  if (localBlocked()) return            // 本地播不了，预取下来也没用（60 秒后自愈）
   if (ttsCache.fileOf(url)) return
   if (typeof wx.downloadFile !== 'function') return
+  if (_prefetching[url]) return          // 已经有一条在路上，别再加一条
+  // 先占位再去问网络类型：问网络类型是异步的，两个连点会同时通过上面的判重
+  const rec = { done: false, task: null, timer: null }
+  _prefetching[url] = rec
+  const drop = function () {
+    if (rec.done) return false
+    rec.done = true
+    if (rec.timer) { clearTimeout(rec.timer); rec.timer = null }
+    delete _prefetching[url]
+    return true
+  }
   const downloadNow = function () {
-    wx.downloadFile({
-      url: url,
-      success(res) {
-        if (res.statusCode === 200 && res.tempFilePath) ttsCache.store(url, res.tempFilePath)
-      },
-      fail() {}
-    })
+    // 8s 还没下完就别要了：预取本来就是「提前一点」，卡住反而长期占着在途名额
+    rec.timer = setTimeout(drop, PREFETCH_TIMEOUT)
+    try {
+      rec.task = wx.downloadFile({
+        url: url,
+        success(res) {
+          if (!drop()) return
+          if (res.statusCode === 200 && res.tempFilePath) ttsCache.store(url, res.tempFilePath)
+        },
+        fail() { drop() }
+      })
+    } catch (e) { drop() }
   }
   // 只在 WiFi 下预取：平均每条 6.4KB，一场 100 张就是 640KB 用户流量，
   // 而预取只是「提前一点」——点播本来就是按需下载，不值得替用户花这笔钱。
   if (typeof wx.getNetworkType !== 'function') { downloadNow(); return }
   wx.getNetworkType({
-    success(res) { if (res && res.networkType === 'wifi') downloadNow() },
-    fail() {}
+    success(res) {
+      if (res && res.networkType === 'wifi') downloadNow()
+      else drop()
+    },
+    fail() { drop() }
   })
 }
 
@@ -405,6 +468,7 @@ function speak(text, slow, handlers) {
         const msg = (err && (err.errMsg || err.message)) || ''
         if (UNPLAYABLE_RE.test(msg)) {
           _localUnplayable = true
+          _unplayableAt = Date.now()
           console.warn('[audio] 这个环境不能播本地文件，改为直接流播', msg)
           if (curSource) {
             curCached = ''
@@ -476,7 +540,7 @@ function speak(text, slow, handlers) {
       curSource = s
       triedDirect = false
       // 已知这个环境播不了本地文件：缓存和临时文件都不用试，直接流播这个源
-      if (_localUnplayable) { curCached = ''; player.play(s.url); return }
+      if (localBlocked()) { curCached = ''; player.play(s.url); return }
       const cached = ttsCache.fileOf(s.url)
       if (cached) {
         curCached = s.url
@@ -506,7 +570,7 @@ function speak(text, slow, handlers) {
         if (res && res.statusCode === 200 && res.tempFilePath) {
           player.play(res.tempFilePath)
           // 本地播不了的环境里，复制一份进缓存只是白占 2.5MB 配额
-          if (!_localUnplayable) ttsCache.store(s.url, res.tempFilePath)
+          if (!localBlocked()) ttsCache.store(s.url, res.tempFilePath)
         } else { directThenNext(s) }
       }
       try {
@@ -554,4 +618,4 @@ function speak(text, slow, handlers) {
   }
 }
 
-module.exports = { ttsUrl, baiduUrl, isJapaneseText, needJapaneseVoice, isVietnameseText, isKoreanText, createPlayer, speak, prefetch, DOWNLOAD_TIMEOUT }
+module.exports = { ttsUrl, baiduUrl, isJapaneseText, needJapaneseVoice, isVietnameseText, isKoreanText, createPlayer, speak, prefetch, cancelPrefetch, resetLocal, resetLocalPlayable, localBlocked, DOWNLOAD_TIMEOUT }

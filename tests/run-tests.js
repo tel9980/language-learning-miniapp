@@ -1070,7 +1070,7 @@ recordings.save('wxfile://tmp_abc.mp3', { label: 'hi' }).then((entry) => {
 }).then((entry) => {
   eq(entry, null, 'save resolves null when saveFile fails and nothing can be freed')
   return runExtraTests()
-}).then(() => runTailTests()).then(() => runSmokeTests()).then(() => {
+}).then(() => runTailTests()).then(() => runSmokeTests()).then(() => runRound20Tests()).then(() => runKidArtTests()).then(() => {
   console.log(`\n单元测试结果：${pass} 通过 / ${fail} 失败`)
   if (fail) {
     failures.forEach(f => console.log('  ✗ ' + f))
@@ -1079,6 +1079,143 @@ recordings.save('wxfile://tmp_abc.mp3', { label: 'hi' }).then((entry) => {
     console.log('✅ ALL TESTS PASSED')
   }
 })
+
+
+// ---- 第二十轮：稳定 / 高效 / 便捷 / 趣味（21 项里最容易被改回去的几条，各钉一颗钉子） ----
+async function runRound20Tests() {
+  const fsMod = require('fs')
+  const pathMod = require('path')
+  const R = p => fsMod.readFileSync(pathMod.join(__dirname, '..', p), 'utf8')
+  
+    // ---- S1 队列指纹：只有一个来源 ----
+    const sess = require('../utils/speak-session')
+    ok(typeof sess.signature === 'function', 'S1 speak-session 导出 signature')
+    const sigA = sess.signature({ track: 'sentence', levelIndex: 0, sceneIndex: 0, mode: 'read', isKid: false, adaptiveOn: false, maskOn: false })
+    const sigB = sess.signature({ track: 'sentence', levelIndex: 0, sceneIndex: 0, mode: 'read', isKid: false, adaptiveOn: true, maskOn: false })
+    ok(sigA !== sigB, 'S1 开关智能难度后指纹变化（否则换了队列还按旧位置续练）')
+    const spkSrc = R('pages/speak/speak.js')
+    ok(!/_queueSig\s*=\s*\{[^}]*mode:/.test(spkSrc), 'S1 页面不再手写第二套指纹')
+
+    // ---- S2 存储重试：写失败要留痕，且能补写 ----
+    const st = require('../utils/storage')
+    ok(typeof st.retryPending === 'function', 'S2 storage 导出 retryPending')
+    ok(/FLUSH_DELAY_URGENT/.test(R('utils/storage.js')), 'S2 关键 key 走更短的落盘窗口')
+
+    // ---- S3 单例归属 ----
+    const sc = require('../utils/speech-score')
+    ok(typeof sc.releaseAll === 'function', 'S3 speech-score 导出 releaseAll')
+
+    // ---- S5 本地音频不再一置位就死 ----
+    const au = require('../utils/audio')
+    ok(typeof au.resetLocal === 'function' && typeof au.localBlocked === 'function', 'S5 本地播放可复位')
+    ok(/UNPLAYABLE_RETRY_MS/.test(R('utils/audio.js')), 'S5 有冷却时长常量')
+
+    // ---- E1 prefetch 去重 ----
+    ok(typeof au.cancelPrefetch === 'function', 'E1 可取消在途预取')
+
+    // ---- E2 在途去重 + 可中止 ----
+    ;['utils/ai-eval.js', 'utils/translate.js', 'utils/ai-lookup.js'].forEach(function (f) {
+      const src = R(f)
+      ok(/_inflight/.test(src), 'E2 ' + f + ' 有在途去重')
+      ok(/function abortAll/.test(src), 'E2 ' + f + ' 可中止在途请求（省额度）')
+    })
+
+    // ---- E4 tts 索引节流落盘 ----
+    const tts = require('../utils/tts-cache')
+    ok(typeof tts.flushIndex === 'function', 'E4 tts-cache 导出 flushIndex')
+    ok(/flushIndex/.test(R('app.js')), 'E4 app 进后台会落一次索引')
+
+    // ---- E5 进度只读视图 ----
+    ok(typeof st.progressPeek === 'function', 'E5 storage 导出 progressPeek')
+    ok(typeof require('../utils/sentence-progress').peek === 'function', 'E5 sentence-progress 导出只读 peek')
+    ok(/sentenceProgress\.peek/.test(R('pages/speak/speak.js')), 'E5 口语页只读判定不再整表深拷贝')
+
+    // ---- C6 意图 TTL 按类型分 ----
+    const navMod = require('../utils/nav')
+    ok(typeof navMod.ttlOf === 'function', 'C6 nav 导出 ttlOf')
+    const longTtl = navMod.ttlOf({ focus: 1 })
+    const shortTtl = navMod.ttlOf({ item: 'en_001' })
+    ok(longTtl > shortTtl, 'C6 续练类意图比转发单条留得更久')
+    ok(shortTtl <= 60 * 1000, 'C6 转发单条仍是短 TTL（不然十分钟后突然跳页）')
+
+    // ---- C1 首页下一步 ----
+    ok(/nextStep/.test(R('pages/index/index.js')) && /bindtap="goNext"/.test(R('pages/index/index.wxml')),
+      'C1 首页有「下一步」卡')
+
+    // ---- C2 测验结果接口语 ----
+    ok(/goSpeakWrong/.test(R('pages/quiz/quiz.js')) && /goSpeakWrong/.test(R('pages/quiz/quiz.wxml')),
+      'C2 测验结果能带着错句去跟读')
+
+    // ---- F1 评分后不再自动跳 ----
+    ok(!/^\s*this\.later\(\(\) => this\.next\(\), 700\)/m.test(spkSrc), 'F1 评分后不再 700ms 自动翻页')
+    ok(/rateAgain/.test(spkSrc), 'F1 有「再来一次」')
+
+    // ---- F3 徽章可回看 ----
+    const bd = require('../utils/badges')
+    ok(typeof bd.storyOf === 'function', 'F3 badges 导出 storyOf')
+
+    // ---- F5 分享一句 ----
+    const sc2 = require('../utils/share-copy')
+    const inv = sc2.inviteSentence({ lang: 'ja', text: 'すみません、駅はどこですか。', cn: '不好意思，请问车站在哪？' })
+    ok(/日语/.test(inv) && /駅はどこ/.test(inv), 'F5 分享文案带上正在练的那句')
+    ok(sc2.clip('一二三四五六七八九十', 4) === '一二三四…', 'F5 长句截断带省略号')
+    ok(/inviteSentence/.test(R('pages/stats/stats.js')), 'F5 统计页分享走新文案')
+
+    // ---- 新增的 4 个纯逻辑模块必须有单测覆盖 ----
+    const adaptive = require('../utils/adaptive')
+    const aItems = [{ id: 'x', level: 'A1' }, { id: 'y', level: 'B2' }]
+    eq(adaptive.targetLevel(aItems, {}), 'A2', 'A1 新手推到 A2')
+    eq(adaptive.targetLevel(aItems, { x: {}, y: {} }), 'B2', 'A1 已到最高级就停在最高级')
+    const missions = require('../utils/missions')
+    ok(/goal/.test(JSON.stringify(missions.missionFor('咖啡店点餐'))), 'A4 点到咖啡场景给得出任务')
+    const fluent = require('../utils/fluency')
+    eq(fluent.levelOf(90).label, '说得地道', 'A5 高分对应最高档')
+    eq(fluent.levelOf(40).label, '打个基础', 'A5 低分对应打基础')
+    const aq = require('../utils/ai-quiz')
+    ok(typeof aq.normalize === 'function' && typeof aq.generate === 'function', 'B6 出题模块结构完整')
+    const pool = [{ word: 'coffee', meaning: '咖啡' }, { word: 'tea', meaning: '茶' }, { word: 'milk', meaning: '牛奶' }]
+    const normed = aq.normalize({ question: '点单', answer: 'coffee', example: 'A coffee, please.' }, pool, function () { return 0.5 })
+    ok(normed && normed.answer === 'coffee' && normed.options.indexOf('coffee') >= 0, 'B6 词表内的答案能出成选择题')
+    eq(aq.normalize({ question: 'x', answer: 'zzz' }, pool, function () { return 0 }), null,
+      'B6 词表外的答案一律丢掉（避免 AI 编词）')
+
+    // ---- 第二十一轮补漏：三处「看着对、实际永远不触发」的回归钉子 ----
+    // 1) A4 任务制：台词 lastQ 用 fsrs 的 0/1/2 口径，「顺利」=2 就该过关。
+    //    旧版阈值写 3（按单词表 0/1/3/5 想当然）+ 读错表（单词 FSRS），「已达成」永远不亮。
+    const mlines = [{ id: 'dl_a' }, { id: 'dl_b' }, { id: 'dl_c' }, { id: 'dl_d' }]
+    const mprog = { dl_a: {}, dl_b: {}, dl_c: {}, dl_d: {} }
+    ok(missions.check(mlines, mprog, { dl_a: 2 }).passed,
+      'A4 回归：一句 lastQ=2（顺利）+ 练过一半，任务判定过关')
+    ok(!missions.check(mlines, mprog, { dl_a: 1 }).passed,
+      'A4 回归：lastQ=1（勉强）不算流利，不过关')
+    ok(!missions.check(mlines, {}, { dl_a: 2 }).passed,
+      'A4 回归：只练过一句、不到一半，不过关')
+    ok(fsrs.normalize(5) >= 2, 'A4 回归：流利阈值与 fsrs.normalize 满分档对齐')
+    ok(/sentenceProgress\.peek/.test(R('pages/speak/speak.js')),
+      'A4 回归：任务进度读句子表，不读单词 FSRS 表')
+
+    // 2) B6 AI 题：normalize 必须把本地真 id 带出来（sourceId），
+    //    否则 quiz 页拿词形文本当 key 写复习，错词本多一条假词、真词却没更新。
+    const idPool = [
+      { id: 'en_001', word: 'coffee', meaning: '咖啡' },
+      { id: 'en_002', word: 'tea', meaning: '茶' },
+      { id: 'en_003', word: 'milk', meaning: '牛奶' }
+    ]
+    const withId = aq.normalize(
+      { question: '点单时说「来杯咖啡」', answer: 'coffee' }, idPool, function () { return 0.5 })
+    eq(withId && withId.sourceId, 'en_001', 'B6 回归：AI 题带上本地真 id')
+    ok(/cur\.sourceId\s*\|\|\s*cur\.id/.test(R('pages/quiz/quiz.js')),
+      'B6 回归：答题页优先用 sourceId 写复习')
+    ok(/id:\s*p\.id/.test(R('pages/quiz/quiz.js')),
+      'B6 回归：到期词清单带上 id')
+
+    // 3) A1 智能难度：只有带 CEFR level 的句子/对话轨才开真开关。
+    //    单词/自建轨没 level，筛空退回全量却还显示「智能难度 · A2」，是假开关。
+    ok(/const adaptiveTrack = this\.data\.track === 'sentence' \|\| this\.data\.track === 'dialogue'/
+      .test(R('pages/speak/speak.js')),
+      'A1 回归：智能难度只覆盖 sentence/dialogue 两轨')
+
+}
 
 // ---- 追加用例：文件配额账本 / 录音与缓存互相让位 / 弱网看门狗 / wxml 绑定 ----
 async function runExtraTests() {
@@ -2620,9 +2757,14 @@ async function runTailTests() {
     const audioLocal = read('utils/audio.js')
     ok(/_localUnplayable/.test(audioLocal), '有「本地不可播」标记')
     ok(/UNPLAYABLE_RE\s*=\s*\/access denied/.test(audioLocal), '判定 access denied 这类错误')
-    ok(/if \(_localUnplayable\) return false/.test(audioLocal), '已知不可播时跳过读缓存')
-    ok(/if \(_localUnplayable \|\| typeof wx\.downloadFile/.test(audioLocal), '已知不可播时跳过下载')
-    ok(/_localUnplayable = true[\s\S]{0,200}_localUnplayable = true|_localUnplayable = true/.test(audioLocal), '撞到就置标记')
+    // 第二十轮：标记从「本次运行内永久」改成带 5 分钟自愈的 localBlocked()，
+    // 并给了 resetLocal() 手动出口。断言跟着改成守新契约。
+    ok(/function localBlocked\(\)/.test(audioLocal), '有 localBlocked() 统一判定')
+    ok(/UNPLAYABLE_RETRY_MS/.test(audioLocal), '不可播标记会随时间自愈，不是永久')
+    ok(/function resetLocal\(\)/.test(audioLocal), '有 resetLocal() 手动出口')
+    ok(/if \(localBlocked\(\)\) return false/.test(audioLocal), '已知不可播时跳过读缓存')
+    ok(/if \(localBlocked\(\) \|\| typeof wx\.downloadFile/.test(audioLocal), '已知不可播时跳过下载')
+    ok(/_localUnplayable = true[\s\S]{0,200}_unplayableAt = Date\.now\(\)/.test(audioLocal), '撞到就置标记并记时间')
     // 播放器泄漏：换源前必须销毁旧的
     ok(/if \(lp && lp\.destroy\)/.test(audioLocal), '换源前销毁旧播放器')
     // 网络源这条路也要区分「环境不可播」与「缓存真坏」
@@ -3802,4 +3944,60 @@ async function runTailTests() {
     })
   })
 
+
+
+}
+
+
+// ---- 第二十一轮：儿童版大插画 ----
+async function runKidArtTests() {
+  const art = require('../utils/kid-illustration')
+  const fsMod = require('fs')
+  const pathMod = require('path')
+  const R = p => fsMod.readFileSync(pathMod.join(__dirname, '..', p), 'utf8')
+
+  // 纯逻辑：成人模式一个字都不渲染
+  eq(art.forWord('apple', '饮食', false), null, '成人模式不出插画')
+  eq(art.forSentence('I see an apple', false), null, '成人模式句子也不出')
+  eq(art.artOf({ word: 'apple', category: '饮食' }, false), null, 'artOf 也走 isKid 守卫')
+
+  // 词级专属插画优先于分类兜底
+  const a1 = art.forWord('Apple', '饮食', true)
+  eq(a1.emoji, '🍎', '专属词插画命中，大小写不敏感')
+  eq(a1.from, 'word', '来源标记为 word')
+
+  // 分类兜底
+  const a2 = art.forWord('accommodate', '日常', true)
+  eq(a2.emoji, '🏠', '没专属图时按分类兜底')
+  eq(a2.from, 'category', '来源标记为 category')
+
+  // 终极兜底
+  const a3 = art.forWord('zzzzunknown', '不存在的分类', true)
+  eq(a3.emoji, '📖', '没分类也没词时给通用图')
+  eq(a3.from, 'fallback', '来源标记为 fallback')
+
+  // 句子：按关键词命中，长词优先
+  const s1 = art.forSentence('The birthday gift is for mom', true)
+  ok(s1.emoji === '🎂' || s1.emoji === '🎁' || s1.emoji === '👩', '句子按关键词出插画')
+  const s2 = art.forSentence('How are you today', true)
+  eq(s2.emoji, '💬', '没关键词时给说话兜底')
+
+  // 儿童可见分类全有图
+  const kidCats = ['日常','情绪','旅行','健康','饮食','社交','形容词','家庭','学校','动词','交通','天气','购物']
+  kidCats.forEach(function (c) { ok(!!art.CATEGORY_ART[c], '儿童分类「'+c+'」有插画') })
+
+  // 页面接线：三个页面都渲染，且都带 isKid 守卫
+  ok(/kidArt\.artOf/.test(R('pages/learn/learn.js')), '学习页算了插画')
+  ok(/kidArt\.artOf/.test(R('pages/speak/speak.js')), '口语页算了插画')
+  ok(/kidArt\.artOf/.test(R('pages/index/index.js')), '首页算了插画')
+  ok(/class="kid-art"/.test(R('pages/learn/learn.wxml')), '学习页渲染大插画位')
+  ok(/class="kid-art"/.test(R('pages/speak/speak.wxml')), '口语页渲染大插画位')
+  ok(/class="kid-hero card"/.test(R('pages/index/index.wxml')), '首页渲染大插画卡')
+  ok(/wx:if="\{\{art\}\}"/.test(R('pages/learn/learn.wxml')), '学习页插画有 art 守卫（成人不渲染）')
+  ok(/wx:if="\{\{kidHero\}\}"/.test(R('pages/index/index.wxml')), '首页插画有 kidHero 守卫（成人不渲染）')
+
+  // 零体积承诺：只加了一个纯 js 模块，没有引入任何图片资源
+  const images = fsMod.readdirSync(pathMod.join(__dirname, '..', 'images'))
+  const nonTab = images.filter(function (f) { return !/^tab-/.test(f) })
+  eq(nonTab.length, 0, '没有新增插图图片文件，emoji 方案零体积')
 }

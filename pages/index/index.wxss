@@ -94,3 +94,50 @@
 .theme-dark .entry-icon.famrec { background: #302C45; }
 .theme-dark .entry-icon.share { background: #223444; }
 .theme-dark .entry-icon.remind { background: #22362E; }
+
+/* ---- 下一步卡片（第二十轮）----
+   一句话 + 一个按钮。用 --fs / --kid 倍率，字号守门（tools/check-text-fit.js）要求
+   所有 font-size 都带 calc(xrpx * var(--fs,1) * var(--kid,1))，写死 rpx 会被判失败。 */
+.next-card {
+  display: flex;
+  align-items: center;
+  gap: calc(16rpx * var(--fs, 1) * var(--kid, 1));
+  padding: calc(24rpx * var(--fs, 1)) calc(28rpx * var(--fs, 1));
+  margin-bottom: calc(20rpx * var(--fs, 1));
+}
+.next-icon { font-size: calc(48rpx * var(--fs, 1) * var(--kid, 1)); line-height: 1; }
+.next-body { flex: 1; min-width: 0; }
+.next-label {
+  font-size: calc(20rpx * var(--fs, 1) * var(--kid, 1));
+  color: var(--ink-3);
+  letter-spacing: calc(1rpx * var(--fs, 1));
+  margin-bottom: calc(6rpx * var(--fs, 1));
+}
+.next-text {
+  font-size: calc(28rpx * var(--fs, 1) * var(--kid, 1));
+  color: var(--ink-2);
+  line-height: 1.45;
+}
+.next-btn {
+  flex: none;
+  padding: calc(14rpx * var(--fs, 1)) calc(24rpx * var(--fs, 1));
+  border-radius: 999rpx;
+  background: var(--brand-ink);
+  color: #FFFFFF;
+  font-size: calc(26rpx * var(--fs, 1) * var(--kid, 1));
+  white-space: nowrap;
+}
+.theme-dark .next-btn { color: #10141C; }
+
+/* 儿童版大插画（第二十一轮）：零体积 emoji 插画位，成人模式不渲染 */
+.kid-hero { display: flex; align-items: center; margin-top: 24rpx; padding: 24rpx 28rpx; background: linear-gradient(135deg, #FFF6E9 0%, #EEF2FF 100%); border: 2rpx solid #FFE0B2; }
+.kid-hero-emoji { width: 128rpx; height: 128rpx; border-radius: 28rpx; background: #FFFFFF; display: flex; align-items: center; justify-content: center; font-size: calc(72rpx * var(--fs, 1) * var(--kid, 1)); margin-right: 24rpx; flex: none; }
+.kid-hero-body { flex: 1; min-width: 0; }
+.kid-hero-label { font-size: calc(22rpx * var(--fs, 1) * var(--kid, 1)); color: #96570A; }
+.kid-hero-word { font-size: calc(38rpx * var(--fs, 1) * var(--kid, 1)); font-weight: 800; color: #1F2733; margin-top: 6rpx; overflow-wrap: break-word; }
+.kid-hero-hint { font-size: calc(22rpx * var(--fs, 1) * var(--kid, 1)); color: #475467; margin-top: 4rpx; }
+.theme-dark .kid-hero { background: #222B45; border-color: #3A3327; }
+.theme-dark .kid-hero-emoji { background: #2A3350; }
+.theme-dark .kid-hero-label { color: #F0C98A; }
+.theme-dark .kid-hero-word { color: #E3EEF7; }
+.theme-dark .kid-hero-hint { color: #9AA3B5; }

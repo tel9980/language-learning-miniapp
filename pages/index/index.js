@@ -12,6 +12,7 @@ const kidMode = require('../../utils/kid-mode')
 const todo = require('../../utils/todo')
 const shareCopy = require('../../utils/share-copy')
 const prompt = require('../../utils/prompt')
+const kidArt = require('../../utils/kid-illustration')
 
 const app = getApp()
 
@@ -32,7 +33,9 @@ Page({
     showFirstTip: false,
     // 备份提醒条（第十六轮）：学了 50 个词以上、又 30 天没备份（或从没备份）才出现，
     // 关一次 30 天后再提。数据丢了才想起备份是最常见的后悔。
-    showBackupTip: false
+    showBackupTip: false,
+    // 儿童版大插画（第二十一轮）：一进首页就看到「下一个要学的词」的大图
+    kidHero: null
   },
   // 第九轮：首页的「今日复习目标」卡片原来点不动，改目标要进「统计 → 使用设置」，
   // 而这张卡是每天都要看一眼的地方。现在点一下就能改。
@@ -97,8 +100,48 @@ Page({
     const stale = bkDays < 0 || bkDays >= 30
     const tipGapOk = now - storage.getBackupTipAt() > 30 * DAY
     const showBackupTip = !showFirstTip && learnedTotal >= 50 && stale && tipGapOk
-    this.setData({ stats, today, dueCount, todoCount, mastered, lang, langName: meta.name, langFlag: meta.flag, dailyGoal, goalPercent, goalTip, speakCount, focusCount, unreadComments: family.unreadComments(), myName: p.name, myAvatar: p.avatar, modeName: modeNames[p.mode] || '标准', showFirstTip, showBackupTip })
+    // 下一步（第二十轮）：上面这些东西都算出来了，但页面只是把它们平铺成 11 个入口，
+    // 新用户首屏看不到「我现在该干什么」。这里按优先级归纳成**一句话 + 一个按钮**，
+    // 不折叠既有入口（那会改动导航结构、动到老用户的肌肉记忆）。
+    let nextStep = null
+    if (dueCount > 0) {
+      nextStep = { icon: '📚', text: '有 ' + dueCount + ' 个词到期了，先复习一轮最划算', btn: '去复习', action: 'learn' }
+    } else if (focusCount > 0) {
+      nextStep = { icon: '🗣', text: '今天的 ' + focusCount + ' 个口语重点还没过', btn: '去跟读', action: 'speak' }
+    } else if (todoCount > 0) {
+      nextStep = { icon: '✅', text: '今日待练还剩 ' + todoCount + ' 项', btn: '去待办', action: 'today' }
+    } else {
+      nextStep = { icon: '✨', text: '今天的都练完了，学几个新词？', btn: '学新词', action: 'learnNew' }
+    }
+    // 儿童版大插画（第二十一轮）：只给儿童模式看，取第一条待复习词（没有就取新词），
+    // 走同一套 kid-illustration 映射；成人模式 kidHero 永远是 null，整块不渲染。
+    let kidHero = null
+    if (this.data.isKid) {
+      const dueWords = kidMode.allowedWords(storage.getDueWords(lang), true)
+      const first = dueWords[0] || (storage.getNewWords(lang, 1) || [])[0] || null
+      if (first) {
+        const art = kidArt.artOf(first, true)
+        kidHero = { id: first.id, word: first.word, emoji: art.emoji, hint: art.hint }
+      }
+    }
+    this.setData({ stats, today, dueCount, todoCount, mastered, lang, langName: meta.name, langFlag: meta.flag, dailyGoal, goalPercent, goalTip, speakCount, focusCount, nextStep, unreadComments: family.unreadComments(), myName: p.name, myAvatar: p.avatar, modeName: modeNames[p.mode] || '标准', showFirstTip, showBackupTip, kidHero })
   },
+  // 「下一步」卡片的按钮：四个去向都走现有的页面，不新开路由
+  goNext(e) {
+    const action = (e && e.currentTarget && e.currentTarget.dataset && e.currentTarget.dataset.action) || 'learn'
+    if (action === 'speak') { wx.switchTab({ url: '/pages/speak/speak' }); return }
+    if (action === 'today') { wx.navigateTo({ url: '/pages/today/today' }); return }
+    if (action === 'learnNew') {
+      // 直接进「学新词」：learn 页认 mode 参数，省掉用户进去再点一次模式
+      wx.switchTab({
+        url: '/pages/learn/learn',
+        success() { nav.go('/pages/learn/learn', { mode: 'new' }) }
+      })
+      return
+    }
+    wx.switchTab({ url: '/pages/learn/learn' })
+  },
+
   // 新手提示条：关掉就永久记住（不是「今天不再显示」——这条只对头几天有用）
   closeFirstTip() {
     storage.setFirstTipClosed(true)
@@ -118,13 +161,27 @@ Page({
     storage.setBackupTipAt(Date.now())
     this.setData({ showBackupTip: false })
   },
+  // 语言切换（第二十轮）：原来点一下循环到下一种语言 —— 不知道自己会切到哪，
+  // 从韩语想回英语得连点三次，中间还会闪三次首页。改成四选一，当前项打勾。
   switchLang() {
     const langs = LANG_KEYS
     const cur = this.data.lang
-    const next = langs[(langs.indexOf(cur) + 1) % langs.length]
-    storage.setLang(next)
-    wx.showToast({ title: '已切换到 ' + getLangMeta(next).name, icon: 'none' })
-    this.refresh()
+    const items = langs.map(function (k) {
+      const m = getLangMeta(k)
+      return (k === cur ? '✓ ' : '') + m.flag + ' ' + m.name
+    })
+    const that = this
+    wx.showActionSheet({
+      itemList: items,
+      success(res) {
+        const next = langs[res.tapIndex]
+        if (!next || next === cur) return
+        storage.setLang(next)
+        wx.showToast({ title: '已切换到 ' + getLangMeta(next).name, icon: 'none' })
+        that.refresh()
+      },
+      fail() {}
+    })
   },
   // 首页也能转发：带上打卡天数，比干巴巴的「一个学外语的小程序」更容易被点开。
   // 语种名要跟着当前语种走——学日语的用户分享出去写「练英语口语」，
@@ -139,6 +196,12 @@ Page({
   goSpeak() { nav.go('/pages/speak/speak') },
   goToday() { nav.go('/pages/today/today') },
   goLearn() { nav.go('/pages/learn/learn') },
+  // 儿童插画卡：点大图直接进学习页，并把这条词设为「接着练」的目标
+  goKidHero() {
+    const h = this.data.kidHero
+    if (h && h.id) nav.go('/pages/learn/learn', { focus: h.id })
+    else nav.go('/pages/learn/learn')
+  },
   goQuiz()  { nav.go('/pages/quiz/quiz') },
   goDictation() { nav.go('/pages/dictation/dictation') },
   goStats() { nav.go('/pages/stats/stats') },

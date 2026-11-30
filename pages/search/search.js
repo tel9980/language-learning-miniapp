@@ -312,6 +312,8 @@ Page({
   },
 
   onUnload() {
+    // 没回来的查词请求跟着页面一起走，别让它在后台继续吃设备额度
+    try { aiLookup.abortAll() } catch (e) {}
     if (this._debounce) { clearTimeout(this._debounce); this._debounce = null }
     if (this._player) { this._player.destroy(); this._player = null }
   }

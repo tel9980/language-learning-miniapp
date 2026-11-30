@@ -9,6 +9,9 @@ const practiceTimer = require('../../utils/practice-timer')
 const feedback = require('../../utils/feedback')
 const kidMode = require('../../utils/kid-mode')
 const badges = require('../../utils/badges')
+const aiQuiz = require('../../utils/ai-quiz')
+const nav = require('../../utils/nav')
+const net = require('../../utils/net')
 
 Page({
   behaviors: [theme],
@@ -17,10 +20,14 @@ Page({
     selected: '', spellInput: '', revealed: false, isRight: false,
     correctCount: 0, wrongCount: 0, finished: false, accuracy: 0,
     progress: 0, indexLetters: ['A', 'B', 'C', 'D'], learnedCount: 0,
+    aiQuiz: false,          // 本次是否愿意混 AI 动态题（用户主动点，尊重隐私）
+    aiBusy: false,
+    aiTip: '',              // AI 出题失败时的降级说明
     // 答错的题按原样留一份，结果页可以「重做错的这 N 题」。
     // 注意这跟「进错词本」是两件事：错词已经在 record() 里写回复习计划了，
     // 这里只是把刚才那几道题再摆一遍，让人当场把它纠正过来（短时记忆窗口内重练最有效）。
-    wrongList: []
+    wrongList: [],
+    wrongSentCount: 0
   },
   onShow() {
     // 让右上角菜单里出现「分享到朋友圈」（第十轮）
@@ -48,6 +55,39 @@ Page({
     // 记下这套题是按哪种模式 + 哪个语种出的（见 onShow 的「接着做」判断）
     this._quizKid = !!this.data.isKid
     this._quizLang = lang
+    const self = this
+    this._buildLocalQuiz()
+    // AI 动态题：只替换「今天到期的词」出的题，不动句子题和本地兜底。
+    // 用户主动点才联网（尊重隐私）；没网/限流时本地题原样继续，不打断练习。
+    if (this.data.aiQuiz && aiQuiz.enabled() && net.isOnline()) {
+      this.setData({ aiBusy: true })
+      const dueWords = (this._dueWords || []).slice(0, aiQuiz.MAX_WORDS)
+      aiQuiz.generate({ lang: lang, words: dueWords }).then(function (res) {
+        if (!res.ok || !res.items || !res.items.length) {
+          self.setData({ aiBusy: false, aiTip: aiQuiz.explain(res.error || '') })
+          return
+        }
+        const local = self.data.queue.slice()
+        const replaceable = local.map(function (q, idx) { return { q: q, idx: idx } })
+          .filter(function (e) { return e.q && e.q.kind !== 'sentence' && e.q.kind !== 'ai' })
+        let replaced = 0
+        res.items.forEach(function (aiq) {
+          if (replaced >= replaceable.length) return
+          // 只替换到期词对应的本地题；AI 题本身也可能 answer 不在到期词里，保守起见按位置换
+          const e = replaceable[replaced]
+          if (!e) return
+          local[e.idx] = aiq
+          replaced++
+        })
+        self.setData({
+          queue: local, current: local[0] || null, aiBusy: false, aiTip: '',
+          learnedCount: local.filter(function (q) { return q && q.learned }).length
+        })
+      })
+    }
+  },
+  _buildLocalQuiz() {
+    const lang = storage.getCurrentLang()
     // 儿童模式不考四级/六级/考研/财务/工作/科技那些词，出题范围跟学习页保持一致
     const all = kidMode.allowedWords(getWords(lang), this.data.isKid)
     const prog = storage.getProgress()
@@ -62,6 +102,11 @@ Page({
     // 优先考「今天到期的词」，其次学过没到期的，最后才是没学过的新词
     // （组题规则在 utils/quiz.js，有单元测试兜着）
     const picked = quiz.pickWords(all, prog, now, 10 - sentQueue.length)
+    // 给 AI 动态题留一份到期词清单（词组题在 utils/quiz.js 里按 due 优先）
+    // 必须带 id —— normalize 要把它写回 sourceId，答完才知道复习哪个真词。
+    this._dueWords = picked.map(function (p) {
+      return { id: p.id, word: p.word || p.text, meaning: p.meaning || p.cn || '' }
+    })
     // 句子题混在单词题中间，别让它们全堆在开头或结尾
     const queue = quiz.shuffle(quiz.buildItems(picked, all, prog).concat(sentQueue))
     // 结果页要用：这组题里有多少是「学过的内容」（答完会写回复习计划）
@@ -70,8 +115,14 @@ Page({
       queue, total: queue.length, index: 0, current: queue[0] || null,
       selected: '', spellInput: '', revealed: false, isRight: false,
       correctCount: 0, wrongCount: 0, finished: false, accuracy: 0, progress: 0,
-      learnedCount, wrongList: []
+      learnedCount, wrongList: [], wrongSentCount: 0
     })
+  },
+  // 用户点「AI 出题」：重新组题并带上 AI 语境题。关掉时恢复本地题。
+  toggleAiQuiz() {
+    const on = !this.data.aiQuiz
+    this.setData({ aiQuiz: on, aiTip: '' })
+    this.buildQuiz()
   },
   choose(e) {
     practiceTimer.touch()
@@ -99,6 +150,16 @@ Page({
     if (cur && cur.kind === 'sentence') {
       // 句子写进句子调度表（utils/sentence-progress.js），不进单词的 FSRS 表
       if (cur.learned) sentenceProgress.review(cur.id, right ? 5 : 0, 'quiz')
+    } else if (cur && cur.kind === 'ai') {
+      // AI 语境题：答案词来自本地词库，用 sourceId（真 id）写回复习计划/错词本。
+      // 以前用 cur.answer（词形文本）当 key，错词本里多出一条假词，真词没更新。
+      const reviewId = cur.sourceId || cur.id
+      if (cur.learned && reviewId) {
+        storage.review(reviewId, right ? 2 : 0)
+        if (right) storage.clearLapse(reviewId)
+      } else {
+        storage.quizAnswer(right)
+      }
     } else if (cur && cur.learned && cur.id) {
       storage.review(cur.id, right ? 2 : 0)
       // 答对一次就把错词本的「错 N 次」销掉一格（第十二轮）：以前 lapses 只增不减，
@@ -134,10 +195,17 @@ Page({
       })
     } else {
       const acc = Math.round(this.data.correctCount / this.data.total * 100)
-      this.setData({ finished: true, accuracy: acc, progress: 100 })
+      // 只有错题里有句子类条目，才给「去跟读」这个出口 —— 否则点了没东西练
+      const sentWrong = (this.data.wrongList || []).filter(function (q) {
+        return q && q.kind === 'sentence'
+      }).length
+      this.setData({ finished: true, accuracy: acc, progress: 100, wrongSentCount: sentWrong })
     }
   },
   restart() { this.buildQuiz() },
+
+  // 错句直接进口语页「到期句子」那一队（startDue），不用让用户自己再挑一遍
+  goSpeakWrong() { nav.go('/pages/speak/speak', { due: 1 }) },
 
   // 只重做刚才答错的题，不再随机（重新随机等于把错的那几道又丢了）
   retryWrong() {

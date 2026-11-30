@@ -12,6 +12,8 @@ const practiceTimer = require('../../utils/practice-timer')
 // 今日待练清单的唯一来源（第十五轮）：首页徽标也读它，两个数字不会再分叉
 const todo = require('../../utils/todo')
 const feedback = require('../../utils/feedback')
+const speaking = require('../../utils/speaking')
+const sentenceProgress = require('../../utils/sentence-progress')
 
 // 首帧语言名（第十轮）：初始 data 原来写死 langName: '英语'，onShow 才覆盖，
 // 学日语的用户每次进页面都会先闪一下「英语」。这里在模块加载时就按当前语种算好。
@@ -72,12 +74,24 @@ Page({
       onError() { wx.showToast({ title: '这句暂时读不出来，点一下再试', icon: 'none' }) }
     })
   },
-  // 清单里直接标「会了」：按「记得」评一次，推到最远间隔，这条就不再出现在待练里
+  // 清单里直接标「会了」：按「记得」评一次，推到最远间隔，这条就不再出现在待练里。
+  // 第二十轮：原来只认 due（单词），口语重点和到期句子必须在子页里练完一整轮才能消掉 ——
+  // 「我在别处已经练过了，就想在这儿划掉」没有出口。现在三类都能就地标。
   knownItem(e) {
     practiceTimer.touch()
-    const id = e.currentTarget.dataset.id
+    const ds = e.currentTarget.dataset
+    const id = ds.id
+    const type = ds.type
     if (!id) return
-    storage.review(id, 5)
+    if (type === 'focus') {
+      // 说流利了（q>=1）会把它移出重点清单，正是这里要的效果
+      speaking.record(id, 2, 90)
+    } else if (type === 'sent' || type === 'sentmore') {
+      // 句子走自己的调度表；同一天重复标不会把间隔一下推到 30 天（见 sentence-progress）
+      sentenceProgress.review(id, 3, 'today')
+    } else {
+      storage.review(id, 5)
+    }
     feedback.success()
     storage.flushAll()
     wx.showToast({ title: '已标记会了', icon: 'success' })

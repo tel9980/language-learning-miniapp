@@ -22,7 +22,7 @@ Worker 拿 Gemini Key 去问 Google，返回**中文释义 + 2 个例句 + 1 条
 
 | 文件 | 作用 |
 | --- | --- |
-| `worker.js` | Worker 本体（模块语法）。`GET /lookup?q=<词>&lang=en\|ja\|vi`、`POST /eval`（AI 听音）、`GET /`（接口自查） |
+| `worker.js` | Worker 本体（模块语法）。`GET /lookup?q=<词>&lang=en\|ja\|vi`、`POST /eval`（AI 听音）、`POST /translate`（对练，支持 persona/history 多轮）、`POST /quiz`（按当天到期词动态出题）、`GET /`（接口自查） |
 | `push.js` | 一键部署：建 KV 命名空间 → 传脚本 → 设 `GEMINI_API_KEY` → 建 CNAME + Worker 路由（幂等，可反复跑） |
 
 ## 部署
@@ -56,7 +56,7 @@ GEMINI_API_KEY=xxxx node deploy/ai/push.js
 ## 模型名会被 Google 下线
 
 `gemini-2.0-flash` 已经 404（`This model ... is no longer available`），现在 Worker 里是
-`const MODELS = ['gemini-2.5-flash-lite', 'gemini-2.5-flash', 'gemini-3.8-flash']`：
+`const MODELS = ['gemini-3.5-flash-lite', 'gemini-flash-lite-latest', 'gemini-3.5-flash', 'gemini-3.8-flash']`：
 逐个试，只有 404（下线）/ 429（本模型配额）/ 503（过载）才换下一个，400/403 这类换模型也没用就直接抛；换模型不用改逻辑。
 
 ## 自测

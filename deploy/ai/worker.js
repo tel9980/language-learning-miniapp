@@ -277,17 +277,34 @@ function normalizeEval(obj) {
 // 区别在输出是「这句话怎么说」而不是「你读得准不准」。
 // 只挂在「口语练习 → 情景对话」的对练模式里，不做独立翻译页（个人主体 + 教育类目，
 // 独立翻译入口容易被判成工具类应用而驳回）。
+// 对练（/translate）额度：和查词/评测分开，互不挤占。
 const TR_DAILY_LIMIT = 120
 const TR_DEVICE_LIMIT = 60
 const TR_MAX_B64 = 400 * 1024
 const TR_MAX_TEXT = 200
 
-function trPrompt(to, scene, hint) {
+// AI 动态出题（/quiz）：把今天到期的词现场编成语境选择题。
+// 限定题量和词数，防止有人拿公开端点刷额度；选项由客户端用本地词表兜底校验。
+const QZ_DAILY_LIMIT = 60
+const QZ_DEVICE_LIMIT = 30
+const QZ_MAX_WORDS = 8
+const QZ_MAX_ITEMS = 2
+
+function trPrompt(to, scene, hint, history, persona) {
   const toName = LANG_NAME[to] || '英语'
+  // 多轮对练：带人设 + 简短历史，让 AI 接得上前文（准实时一问一答，不做打断式实时语音）。
+  const personaLine = persona ? '你的人设：' + cut(persona, 40) + '。始终用人设说话，不要跳出角色。' : ''
+  const historyLines = Array.isArray(history) && history.length
+    ? ['之前的对话（用户 / 你）：'].concat(history.slice(-6).map(function (h) {
+        return '- 用户：' + cut(h && h.user, 60) + ' / 你：' + cut(h && h.ai, 60)
+      }))
+    : []
   return [
     '你是口语陪练。用户在学' + toName + '，刚才说了一句话（通常是中文，也可能夹外语或带口音）。',
+    personaLine,
     scene ? '当前场景：' + scene : '',
-    hint ? '这个场景的标准台词是：' + hint : '',
+    hint ? '这个场景的标准台词是：' + hint : ''
+  ].concat(historyLines).concat([
     '请只输出一个 JSON 对象，不要 markdown，不要任何解释文字。字段：',
     '{',
     '  "text": "用户刚才说的原话（转写成中文，去掉「嗯、那个」这类口头语）",',
@@ -295,13 +312,13 @@ function trPrompt(to, scene, hint) {
     '  "note": "一条提醒：指出中式表达、或给出更地道的选项，中文，最多 40 字；没有就留空字符串"',
     '}',
     '如果实在听不清，返回 {"text": "", "translation": "", "note": "没听清"}，不要编。'
-  ].filter(Boolean).join('\n')
+  ]).filter(Boolean).join('\n')
 }
 
-async function askTranslate(env, b64, mime, to, scene, hint) {
+async function askTranslate(env, b64, mime, to, scene, hint, history, persona) {
   // 没传录音时只发文本（体测/调试用）；传了录音就带上 inlineData 让模型听。
   // 名字别用 parts：循环体里解析响应已经有 const parts，同块内会撞 TDZ
-  const reqParts = [{ text: trPrompt(to, scene, hint) }]
+  const reqParts = [{ text: trPrompt(to, scene, hint, history, persona) }]
   if (b64) reqParts.push({ inlineData: { mimeType: mime, data: b64 } })
   let lastErr = null
   for (let i = 0; i < MODELS.length; i++) {
@@ -364,6 +381,8 @@ async function handleTranslate(request, env) {
   const to = UA_OK.indexOf(body && body.to) >= 0 ? body.to : 'en'
   const scene = cut(body && body.scene, 20)
   const hint = cut(body && body.hint, 60)
+  const persona = cut(body && body.persona, 40)
+  const history = Array.isArray(body && body.history) ? body.history.slice(-6) : []
   let mime = String((body && body.mime) || 'audio/mpeg')
   if (EVAL_MIME.indexOf(mime) < 0) mime = 'audio/mpeg'
   if (!b64 && !text) return json({ ok: false, error: 'empty' }, 400)
@@ -383,7 +402,106 @@ async function handleTranslate(request, env) {
 
   let payload
   try {
-    payload = await askTranslate(env, b64, mime, to, scene, hint)
+    payload = await askTranslate(env, b64, mime, to, scene, hint, history, persona)
+  } catch (e) {
+    return json({ ok: false, error: 'upstream', detail: String(e && e.message || e).slice(0, 200) }, 502)
+  }
+  return json(payload, 200, { 'Cache-Control': 'no-store' })
+}
+
+// ---------- AI 动态出题（/quiz）----------
+// 把「今天到期的词」交给模型编成语境选择题：给一个真实场景，选哪个词最合适。
+// 只出选择题、只要 JSON；选项最终以客户端本地词表为准（客户端 normalize 会校验），
+// 这里也再挡一道：answer 必须是传入词表里的词。
+function quizPrompt(lang, words) {
+  const toName = LANG_NAME[lang] || '英语'
+  const list = words.map(function (w, i) {
+    return (i + 1) + '. ' + w.word + '（' + w.meaning + '）'
+  }).join('\n')
+  return [
+    '你是语言学习出题老师。下面是学生的' + toName + '词表（词 / 中文义）：',
+    list,
+    '',
+    '请从中挑最多 ' + QZ_MAX_ITEMS + ' 个词，各出一道「语境选择题」：给一个真实、简短的中文场景，让学生选出该用哪个词。',
+    '严格返回 JSON：{"items":[{"id":"词","question":"中文场景描述（20-60字）","answer":"词（必须原样取自上面的词表）","example":"用这个词的' + toName + '例句（可选）"}]}',
+    '要求：',
+    '1. answer 必须一字不改地取自上面的词表，不要造词、不要用中文义当答案；',
+    '2. question 要能把答案唯一确定下来（别的词放进去明显不合适），不要出模棱两可的题；',
+    '3. 只输出 JSON，不要 markdown，不要任何解释文字；',
+    '4. 如果词表太短或无法出清晰的题，返回 {"items":[]}。'
+  ].join('\n')
+}
+
+async function askQuiz(env, lang, words) {
+  let lastErr = null
+  for (let i = 0; i < MODELS.length; i++) {
+    const MODEL = MODELS[i]
+    const url = 'https://generativelanguage.googleapis.com/v1beta/models/' +
+      MODEL + ':generateContent?key=' + encodeURIComponent(env.GEMINI_API_KEY)
+    const res = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        contents: [{ parts: [{ text: quizPrompt(lang, words) }] }],
+        generationConfig: { temperature: 0.4, responseMimeType: 'application/json' }
+      })
+    })
+    if (!res.ok) {
+      const body = await res.text()
+      lastErr = new Error('gemini ' + res.status + ': ' + body.slice(0, 160))
+      if (/ 404| 429| 503|NOT_FOUND|overloaded|high demand/i.test(' ' + res.status + ' ' + body)) continue
+      throw lastErr
+    }
+    const data = await res.json()
+    const parts = (data.candidates && data.candidates[0] && data.candidates[0].content &&
+      data.candidates[0].content.parts) || []
+    const raw = parts.map(function (p) { return p.text || '' }).join('')
+    if (!raw) { lastErr = new Error('gemini returned empty text'); continue }
+    let obj
+    try { obj = JSON.parse(raw) } catch (e) {
+      const m = raw.match(/\{[\s\S]*\}/)
+      if (!m) { lastErr = new Error('gemini returned non-json'); continue }
+      try { obj = JSON.parse(m[0]) } catch (e2) { lastErr = new Error('gemini returned bad json'); continue }
+    }
+    const items = Array.isArray(obj && obj.items) ? obj.items.slice(0, QZ_MAX_ITEMS).map(function (x) {
+      return {
+        id: cut(x && x.id, 60),
+        question: cut(x && x.question, 200),
+        answer: cut(x && x.answer, 60),
+        example: cut(x && x.example, 200)
+      }
+    }) : []
+    return { ok: true, items: items }
+  }
+  throw lastErr || new Error('no model available')
+}
+
+async function handleQuiz(request, env) {
+  if (!env.GEMINI_API_KEY) return json({ ok: false, error: 'not-configured' }, 503)
+  let body
+  try { body = await request.json() } catch (e) { return json({ ok: false, error: 'bad-body' }, 400) }
+  const lang = UA_OK.indexOf(body && body.lang) >= 0 ? body.lang : 'en'
+  const words = Array.isArray(body && body.words)
+    ? body.words.slice(0, QZ_MAX_WORDS).map(function (w) {
+        return { word: cut(w && w.word, 40), meaning: cut(w && w.meaning, 60) }
+      }).filter(function (w) { return w.word && w.meaning })
+    : []
+  if (!words.length) return json({ ok: false, error: 'empty-words' }, 400)
+
+  const limit = await takeQuota(env, request, 'qz:', QZ_DAILY_LIMIT, QZ_DEVICE_LIMIT)
+  if (!limit.allowed) {
+    return json({
+      ok: false,
+      error: 'rate-limited',
+      message: limit.scope === 'device'
+        ? '这台设备今天的 AI 出题次数用完了（每台每天 ' + limit.limit + ' 次），先用本地题练。'
+        : '今天的 AI 出题次数用完了（同一网络每天 ' + limit.limit + ' 次），先用本地题练。'
+    }, 429, { 'Cache-Control': 'no-store' })
+  }
+
+  let payload
+  try {
+    payload = await askQuiz(env, lang, words)
   } catch (e) {
     return json({ ok: false, error: 'upstream', detail: String(e && e.message || e).slice(0, 200) }, 502)
   }
@@ -439,7 +557,8 @@ export default {
         endpoints: [
           { path: '/lookup?q=invoice&lang=en', method: 'GET', what: '查词（en / ja / vi）：释义 + 音标 + 例句' },
           { path: '/eval', method: 'POST', what: 'AI 听音：上传一段录音，返回定性反馈（不打分）' },
-          { path: '/translate', method: 'POST', what: '对练：上传一段中文录音，返回目标语言怎么说' }
+          { path: '/translate', method: 'POST', what: '对练：上传一段中文录音，返回目标语言怎么说（支持 history/persona 多轮）' },
+          { path: '/quiz', method: 'POST', what: '动态出题：传今天到期的词，生成语境选择题' }
         ],
         cache: !!env.AI_CACHE,
         configured: !!env.GEMINI_API_KEY
@@ -453,6 +572,10 @@ export default {
     if (url.pathname === '/translate') {
       if (request.method !== 'POST') return json({ ok: false, error: 'method-not-allowed' }, 405)
       return handleTranslate(request, env)
+    }
+    if (url.pathname === '/quiz') {
+      if (request.method !== 'POST') return json({ ok: false, error: 'method-not-allowed' }, 405)
+      return handleQuiz(request, env)
     }
     if (url.pathname !== '/lookup') {
       return json({ ok: false, error: 'not-found' }, 404)

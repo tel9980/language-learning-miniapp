@@ -51,4 +51,30 @@ function invite(opts) {
   return who + '邀请你一起用「语伴」练' + name + '口语，点开就能试，免费～'
 }
 
-module.exports = { title: title, invite: invite, spokenOf: spokenOf, SPOKEN: SPOKEN }
+/** 截断成「前 n 个字 + …」，分享标题太长在微信里会被折成两行且后半截看不见 */
+function clip(str, n) {
+  const t = String(str || '').replace(/\s+/g, ' ').trim()
+  if (!t) return ''
+  const chars = Array.from(t)
+  return chars.length > n ? chars.slice(0, n).join('') + '…' : t
+}
+
+/**
+ * 第二十轮 F5：分享「我练的这一句」。
+ * 以前分享只能给一句「我连续打卡 N 天」—— 收到的人不知道点开能干嘛。
+ * 带上一句真实的句子（外语 + 中文），对方一眼就知道这是什么、难度如何。
+ * @param {{lang?:string, text?:string, cn?:string, name?:string}} opts
+ */
+function inviteSentence(opts) {
+  const o = opts || {}
+  const name = spokenOf(o.lang)
+  const text = clip(o.text, 18)
+  if (!text) return invite({ lang: o.lang, name: o.name })
+  const cn = clip(o.cn, 10)
+  return '我在练' + name + '这句：' + text + (cn ? '（' + cn + '）' : '') + '｜来试试？'
+}
+
+module.exports = {
+  title: title, invite: invite, inviteSentence: inviteSentence,
+  spokenOf: spokenOf, SPOKEN: SPOKEN, clip: clip
+}

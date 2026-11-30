@@ -6,6 +6,24 @@ const INTENT_KEY = 'lp_nav_intent_v1'
 // （switchTab 失败、用户中途改主意）时这个意图会永久留着——很久以后用户进那个 tab，
 // 会突然跳到一个陌生词，完全没有上下文。超过这个时间就当没说过。
 const INTENT_TTL = 60 * 1000
+// 「续练」类意图要留久一点（第二十轮）：家长去设置里待了两分钟再回来，
+// 想直接练刚才那批重点句，60 秒早过期了 —— 意图没了，人只能自己再翻一遍。
+// 这类意图的共同点是有明确目标（focus/due/mode），留 30 分钟也不会「误导」；
+// 其余（比如分享进来的单条 intent）保持 60 秒，避免很久以后突然跳走。
+const INTENT_TTL_LONG = 30 * 60 * 1000
+// C6 只把「续练类」放长：focus（错词重点）与 due（今日待办）都是「我待会儿再练」，
+// 20 秒太短，用户切出去回个消息就丢了。
+// 转发来的单条（item）与模式切换（mode）不能放长 —— 那种意图是「现在就看这一条」，
+// 十分钟后再跳过去会让人莫名其妙（测试「过期意图不能用」守的就是这条）。
+const LONG_TTL_KEYS = ['focus', 'due']
+
+function ttlOf(intent) {
+  if (!intent) return INTENT_TTL
+  for (let i = 0; i < LONG_TTL_KEYS.length; i++) {
+    if (intent[LONG_TTL_KEYS[i]]) return INTENT_TTL_LONG
+  }
+  return INTENT_TTL
+}
 
 // 必须在 app.json tabBar.list 里
 const TAB_PAGES = [
@@ -51,7 +69,7 @@ function takeIntent(page) {
     const intent = typeof v === 'string' ? JSON.parse(v) : v
     if (!intent) return null
     // 过期的（或者压根不是给我的）顺手清掉，免得一直躺在 storage 里
-    if (intent.ts && Date.now() - intent.ts > INTENT_TTL) {
+    if (intent.ts && Date.now() - intent.ts > ttlOf(intent)) {
       wx.removeStorageSync(INTENT_KEY)
       return null
     }
@@ -66,4 +84,4 @@ function takeIntent(page) {
 // 兼容：不带意图的普通跳转
 function to(url) { go(url, null) }
 
-module.exports = { go, to, takeIntent, isTabPage, TAB_PAGES, INTENT_KEY, INTENT_TTL }
+module.exports = { go, to, takeIntent, ttlOf, isTabPage, TAB_PAGES, INTENT_KEY, INTENT_TTL, INTENT_TTL_LONG }

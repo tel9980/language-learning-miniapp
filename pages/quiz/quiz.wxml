@@ -7,6 +7,12 @@
       </view>
       <view class="progress-track"><view class="progress-fill" style="width:{{progress}}%"></view></view>
       <view class="muted quiz-hint">优先考今天该复习的词和句子，凑不够才用新内容</view>
+      <!-- AI 动态题：用户主动开启，给今天到期的词现场编语境题；失败自动用本地题 -->
+      <view class="ai-quiz-row">
+        <button class="btn-{{aiQuiz?'primary':'ghost'}} ai-quiz-btn" bindtap="toggleAiQuiz">{{aiQuiz?'✓ AI 出题已开':'✨ 加 AI 语境题'}}</button>
+        <text class="muted ai-quiz-status" wx:if="{{aiBusy}}">AI 出题ing…</text>
+        <text class="muted ai-quiz-status" wx:elif="{{aiTip}}">{{aiTip}}</text>
+      </view>
       <view class="score-row">
         <view class="score-chip correct">✅ 正确 {{correctCount}}</view>
         <view class="score-chip wrong">❌ 错误 {{wrongCount}}</view>
@@ -14,8 +20,9 @@
     </view>
 
     <view class="card question-card">
-      <view class="q-type">{{current.type==='choice'?'选择题':(current.type==='sent'?'句子题':'拼写题')}}</view>
-      <view class="q-prompt" wx:if="{{current.type==='choice'}}">“{{current.question}}” 的意思是？</view>
+      <view class="q-type">{{current.type==='choice'?(current.kind==='ai'?'AI 语境题':'选择题'):(current.type==='sent'?'句子题':'拼写题')}}</view>
+      <view class="q-prompt" wx:if="{{current.type==='choice' && current.kind==='ai'}}">这个场景该用哪个词？「{{current.question}}」</view>
+      <view class="q-prompt" wx:elif="{{current.type==='choice'}}">“{{current.question}}” 的意思是？</view>
       <view class="q-prompt" wx:elif="{{current.type==='sent'}}">选出「{{current.question}}」对应的英文</view>
       <view class="q-prompt" wx:else>根据释义拼写单词</view>
       <view class="q-hint" wx:if="{{current.type==='spell'}}">{{current.question}}</view>
@@ -65,6 +72,9 @@
     <view class="result-detail">答对 {{correctCount}} 题 · 共 {{total}} 题</view>
     <view class="result-detail" wx:if="{{learnedCount>0}}">{{learnedCount}} 题考的是学过的内容，已按答题结果调整下次复习时间{{wrongCount>0?'，答错的会进错词本':''}}</view>
     <button class="btn-primary result-btn" wx:if="{{wrongCount>0}}" bindtap="retryWrong">重做错的 {{wrongCount}} 题</button>
+    <!-- 第二十轮：答错的句子只写回复习表太浪费 —— 直接把用户送进口语页练这几句。
+         仅当错题里真有句子时才出现，避免点进去没东西练。 -->
+    <button class="btn-ghost result-btn" wx:if="{{wrongSentCount>0}}" bindtap="goSpeakWrong">🗣 去跟读错的 {{wrongSentCount}} 句</button>
     <button class="btn-{{wrongCount>0?'ghost':'primary'}} result-btn" bindtap="restart">再来一组</button>
     <button class="btn-ghost result-btn" bindtap="goStats">查看统计</button>
   </view>

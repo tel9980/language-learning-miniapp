@@ -60,6 +60,19 @@ function explain(code, fallback) {
   return 'AI 这次没听明白，换个词再试试。'
 }
 
+// 在途去重（第二十轮）：同一段录音连点两次「AI 听听」会并发两条 12s 上传，
+// 既费流量又白吃设备额度（Worker 侧 eval 30 次/日）。同一段录音只发一次。
+// 录音每次都是新文件，所以 key 用「文件路径 + 文本」就够精确。
+const _inflight = new Map()
+
+// 在途请求（第二十轮 S4）：页面卸载/切后台时把没回来的请求掐掉。
+// 不掐的代价是实打实的 —— 用户点完就退，这条录音仍然会上传、仍然吃掉设备当天 30 次额度里的 1 次。
+const _live = new Set()
+function abortAll() {
+  _live.forEach(function (t) { try { t && t.abort && t.abort() } catch (e) {} })
+  _live.clear()
+}
+
 // opts: { filePath, text, lang } → resolve({ ok, verdict, issues, tip }) 或 { ok:false, error, message }
 function evaluate(opts) {
   opts = opts || {}
@@ -67,17 +80,25 @@ function evaluate(opts) {
   if (!text) return Promise.resolve(fail('empty-text', '这条没有可读的文本'))
   if (!opts.filePath) return Promise.resolve(fail('no-recording', '先录一遍再让 AI 听'))
   if (!net.isOnline()) return Promise.resolve(fail('offline', explain('offline')))
-  return readBase64(opts.filePath).then(function (b64) {
+
+  const ikey = String(opts.filePath) + '|' + text
+  const pending = _inflight.get(ikey)
+  if (pending) return pending
+
+  const p = readBase64(opts.filePath).then(function (b64) {
     if (!b64) return fail('no-recording', '录音文件读不出来，重录一次')
     if (b64.length > MAX_B64) return fail('audio-too-long', explain('audio-too-long'))
     return new Promise(function (resolve) {
-      wx.request({
+      // 先声明再赋值：测试桩里的 wx.request 是同步回调的，回调跑到时 const 还没完成初始化
+      let task
+      task = wx.request({
         url: ENDPOINT,
         method: 'POST',
         timeout: TIMEOUT,
         header: { 'content-type': 'application/json', 'x-device-id': device.scopedId() },
         data: { audio: b64, mime: mimeOf(opts.filePath), text: text, lang: opts.lang || 'en' },
         success(res) {
+          _live.delete(task)
           const data = res && res.data
           if (data && data.ok && data.verdict) {
             resolve({
@@ -92,13 +113,23 @@ function evaluate(opts) {
           resolve(fail(code, explain(code, data && data.message)))
         },
         fail(err) {
+          _live.delete(task)
           const msg = String((err && err.errMsg) || '')
           const code = /timeout/i.test(msg) ? 'timeout' : 'network'
           resolve(fail(code, explain(code)))
         }
       })
+      if (task && task.abort) _live.add(task)
     })
   })
+  // 第二十轮修正：原来延 500ms 才删，是想覆盖「手抖点两下」——
+  // 但连点两下时第二次进来第一个请求往往还没回来，本来就在合并窗口里。
+  // 延时删反而让「重试」拿到上一次的结果（测试里三连失败就是这个）。
+  // 所以 settle 就删，并发合并由 pending 本身保证。
+  const clear = function () { _inflight.delete(ikey) }
+  _inflight.set(ikey, p)
+  p.then(clear, clear)
+  return p
 }
 
-module.exports = { evaluate, explain, mimeOf, ENDPOINT }
+module.exports = { evaluate, explain, mimeOf, abortAll, ENDPOINT }

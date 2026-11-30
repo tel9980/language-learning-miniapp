@@ -17,6 +17,21 @@ const DEFAULT_SCORE_COEFF = 1.5 // [1.0, 4.0]，1.0 最宽松；对学习者偏�
 let evalPlugin = null
 let evalState = 'unknown' // unknown | ready | unavailable
 
+// ---------- 单例归属（第二十轮） ----------
+// 两个插件的 record recognition manager 都是**全局单例**：谁最后创建，就把
+// onStart/onStop/onError 挂到同一个对象上。之前 createEvaluator 和 createRecognizer
+// 各自裸赋值，于是「跟读评测 → 进对练 → 再跟读」这条路径上，前一个实例的回调会被
+// 后一个静默顶掉；反过来 stop() 时插件触发的是别人的回调，音频就送错了地方
+// （最坏情况：跟读录音被当成对练录音上传到境外 AI）。
+//
+// 修法：每次 start 抢占归属，回调里先自检还是不是自己，不是就直接 return。
+// 这样「谁在录，结果就只归谁」，不会被静默串台。
+let _activeOwner = null
+
+function releaseAll() {
+  _activeOwner = null
+}
+
 function getEvalPlugin() {
   if (evalPlugin) return evalPlugin
   if (evalState === 'unavailable') return null
@@ -191,11 +206,15 @@ function createEvaluator(opts) {
   if (!manager || typeof manager.start !== 'function') return unsupported
 
   const evalMode = countWords(text) <= 1 ? 'word' : 'sentence'
+  const owner = {}                 // 本次评测的归属标记，见文件顶部 _activeOwner
+  const mine = function () { return _activeOwner === owner }
 
   manager.onStart = function () {
+    if (!mine()) return
     if (opts.onStart) opts.onStart()
   }
   manager.onStop = function (res) {
+    if (!mine()) return
     const result = (res && res.result) || {}
     const score = scoreOf(result, evalMode)
     if (opts.onResult) {
@@ -210,6 +229,7 @@ function createEvaluator(opts) {
     }
   }
   manager.onError = function (res) {
+    if (!mine()) return
     if (opts.onError) opts.onError(res)
   }
 
@@ -217,6 +237,8 @@ function createEvaluator(opts) {
     supported: true,
     evalMode: evalMode,
     start() {
+      // 抢归属：这一刻起，这个 manager 的回调只往我这里送
+      _activeOwner = owner
       try {
         manager.start({
           content: text,
@@ -225,10 +247,13 @@ function createEvaluator(opts) {
           duration: 60000
         })
       } catch (e) {
+        if (mine()) _activeOwner = null
         if (opts.onError) opts.onError(e)
       }
     },
     stop() {
+      // 不是自己开的就什么都不做：盲调 manager.stop() 会把别人正在录的那段掐掉
+      if (!mine()) return
       try { manager.stop() } catch (e) {}
     }
   }
@@ -248,30 +273,37 @@ function createRecognizer(opts) {
     return { supported: false, start() {}, stop() {} }
   }
   let stopped = false
+  const owner = {}
+  const mine = function () { return _activeOwner === owner }
   manager.onStop = function (res) {
+    if (!mine()) return
     const text = (res && res.result) || ''
     const score = opts.targetText ? Math.round(similarity(text, opts.targetText) * 100) : null
     if (opts.onResult) opts.onResult({ score, recognized: text })
   }
   manager.onError = function () {
+    if (!mine()) return
     if (opts.onError) opts.onError()
   }
   return {
     supported: true,
     start() {
       stopped = false
+      _activeOwner = owner
       try {
         manager.start({
           lang: opts.lang || 'en_US',
           duration: 60000
         })
       } catch (e) {
+        if (mine()) _activeOwner = null
         if (opts.onError) opts.onError()
       }
     },
     stop() {
       if (stopped) return
       stopped = true
+      if (!mine()) return
       try { manager.stop() } catch (e) {}
     }
   }
@@ -302,6 +334,7 @@ function tts(text, lang, cb) {
 
 module.exports = {
   MAX_CONTENT_WORDS,
+  releaseAll,
   isSupported,
   canEvaluate,
   canEvaluateText,

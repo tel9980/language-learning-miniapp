@@ -1,4 +1,5 @@
 const storage = require('./utils/storage')
+const ttsCache = require('./utils/tts-cache')
 const onlineData = require('./utils/online-data')
 const logger = require('./utils/logger')
 const chrome = require('./utils/chrome')
@@ -62,6 +63,9 @@ App({
   // 进后台时把攒着的评分落盘（写入合并的兜底，见 utils/storage.js 的 writeDeferred）
   onHide() {
     try { storage.flushAll() } catch (e) {}
+    // 发音缓存的 LRU 时间戳是节流落盘的（见 utils/tts-cache.js 的 flushIndex），
+    // 进后台这里兜一次，别把这一场攒的命中记录丢了
+    try { ttsCache.flushIndex() } catch (e) {}
   },
   // 主题落地。页面内部靠 themeClass 上的 CSS 类（见 app.wxss），
   // 但底部 tabBar 与窗口背景是**原生层**，不吃 wxss，必须走 API——第十四轮之前这里只有一句

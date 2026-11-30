@@ -63,6 +63,10 @@ function get(id) {
 
 function all() { return clone(load()) }
 
+// 只读视图：给只是「看一眼进度、不过关判定」的调用方用，省掉整表深拷贝。
+// 严禁拿返回的引用直接改 —— 要改请走 review() / replaceAll()。
+function peek() { return load() }
+
 // 评分来源的可信度：写出来 / 选对了是硬信号，机评有识别误差，纯自评最宽松。
 // 权重只影响间隔缩放（见 utils/fsrs.js 的 opts.weight），不改「记什么档位」。
 const SOURCE_WEIGHT = { quiz: 1, dictation: 1, manual: 1, 'speak-score': 0.85, speak: 0.7 }
@@ -152,6 +156,6 @@ function invalidate() {
 
 module.exports = {
   KEY: KEY, FLUSH_DELAY: FLUSH_DELAY,
-  review: review, SOURCE_WEIGHT: SOURCE_WEIGHT, get: get, all: all, dueIds: dueIds, summary: summary,
+  review: review, SOURCE_WEIGHT: SOURCE_WEIGHT, get: get, all: all, peek: peek, dueIds: dueIds, summary: summary,
   replaceAll: replaceAll, flush: flush, invalidate: invalidate
 }

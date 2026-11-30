@@ -25,11 +25,20 @@ const logger = require('../../utils/logger')
 const shareCopy = require('../../utils/share-copy')
 const badges = require('../../utils/badges')
 const textFit = require('../../utils/text-fit')
+const kidArt = require('../../utils/kid-illustration')
+const adaptive = require('../../utils/adaptive')
+const missions = require('../../utils/missions')
+const fluency = require('../../utils/fluency')
 
 // 评分转圈的最长等待（第十五轮）。插件回调在弱网下可能永远不来，
 // 而 scoring 一旦停在 true，那句「🔍 正在识别发音…」会一直挂着，
 // 连切到下一句都不消失 —— 用户只能退出页面重进。12 秒和 AI 评测的超时对齐。
 const SCORE_TIMEOUT = 12000
+// 第二十轮：AI 请求只靠 wx.request 的 12s timeout 兜底，但弱网/系统挂起时
+// 有些机型根本不回调 —— aiLoading / trainBusy / comparing 就永久占着按钮，
+// 用户只能杀进程重进。这里给一层页面级看门狗，到点强行复位。
+// 用 this.later() 而不是裸 setTimeout：pageTimers 会在 onHide 一起清掉。
+const BUSY_TIMEOUT = 15000
 
 // 跟读模式：word=单词 | sentence=句子 | dialogue=情景对话 | custom=自建素材
 Page({
@@ -39,6 +48,12 @@ Page({
     track: 'sentence',        // word | sentence | dialogue | custom
     sceneIndex: 0, scenes: [], sceneNames: [],
     levelIndex: 0, levelNames: ['全部', 'A1', 'A2', 'B1', 'B2'],
+    adaptiveOn: false, adaptiveLevel: '',   // i+1 智能难度：只练「高一级」的素材
+    maskOn: false, masked: true,            // 遮罩复习：先盲听盲说，点开才看原文
+    // 情景对话任务制：当前场景的小目标 + 过关状态
+    mission: null, missionDone: false,
+    // 统一流利度反馈（机评/AI/自评归一成「等级 + 一句可执行建议」）
+    fluency: null,
     queueLen: 0, dots: [], index: 0, current: null, longWord: false,
     showDots: true, progressText: '0 / 0', progressPercent: 0,
     recording: false, hasRecording: false, playingMine: false,
@@ -59,6 +74,8 @@ Page({
     rolePlay: false, revealed: false, otherLine: null,
     // 对练（只在情景对话里）：我说中文 → 给我目标语言的说法
     trainMode: false, trainRecording: false, trainBusy: false, trainResult: null, trainErr: '',
+    // 多轮对练：人设 + 对话历史（最多留 6 轮，跟 Worker 对齐）
+    persona: '', trainHistory: [],
     // 新手引导
     showGuide: false,
     // 儿童模式星星奖励
@@ -126,6 +143,7 @@ Page({
     practiceTimer.start(kid)
     // 屏幕常亮（第十一轮）：跟读时手不动，最容易息屏，一息屏录音就断
     screen.on()
+    this.maybeShowKidPrivacy()
     const intent = nav.takeIntent('pages/speak/speak')
     // 从搜索页点「去跟读这句」、或从转发卡片带 ?item= 进来：只练这一条，练完回正常队列
     const oneId = (intent && intent.item) || this._pendingItem
@@ -152,6 +170,12 @@ Page({
     this.refreshScenes()
     if (same) {
       const i = Math.min(this._memoIndex, this._queue.length - 1)
+      // 第二十轮：从别的页回来时给一句「接着练」的确认。以前是静默跳回原位，
+      // 用户看到「第 12/40」会以为自己刚才点错了。只提示一次，不弹窗不拦路。
+      if (i > 0 && !this.data.resumeHint) {
+        this.setData({ resumeHint: '接着上次练到第 ' + (i + 1) + ' 条' })
+        this.later(() => { if (this._alive()) this.setData({ resumeHint: '' }) }, 2600)
+      }
       this.setData({ index: i }, () => this.loadCurrent())
       return
     }
@@ -164,16 +188,28 @@ Page({
   },
 
   // 评分/录音记录是延迟落盘的，离开页面前必须冲一次
-  onHide() { pageTimers.clear(this); screen.off(); practiceTimer.stop(); this.stopAll(); storage.flushAll() },
+  onHide() { pageTimers.clear(this); screen.off(); practiceTimer.stop(); this.stopAll(); audio.cancelPrefetch(); aiEval.abortAll(); translate.abortAll(); storage.flushAll() },
   // 定时器统一登记在 pageTimers 里，跳页时一起清（第十一轮）：
   // 评分后 700ms 自动 next()、儿童星星 1.2s 隐藏、AB 复读 400ms 重播，
   // 这三个原来都没 clear，用户中途返回就会在已卸载页面上 setData。
   later(fn, ms) { return pageTimers.later(this, fn, ms) },
-  onUnload() { pageTimers.clear(this); screen.off(); practiceTimer.stop(); this.stopAll(); storage.flushAll() },
+  onUnload() { this._dead = true; pageTimers.clear(this); screen.off(); practiceTimer.stop(); this.stopAll(); audio.cancelPrefetch(); aiEval.abortAll(); translate.abortAll(); storage.flushAll() },
 
   closeGuide() {
     this.setData({ showGuide: false })
     storage.setGuideSeen(true)
+  },
+
+  // 儿童模式「零上传」确认卡（第二十轮 F2）：一次说清这台手机上发生了什么。
+  // 以前这条承诺散在对练区脚注、AI 听音弹窗、kid-mode 的隐藏逻辑里，家长拼不起来。
+  maybeShowKidPrivacy() {
+    if (!this.data.isKid) return
+    if (storage.getKidPrivacySeen()) return
+    this.setData({ showKidPrivacy: true })
+  },
+  closeKidPrivacy() {
+    storage.setKidPrivacySeen(true)
+    this.setData({ showKidPrivacy: false })
   },
 
   // ---------- 场景 / 等级 ----------
@@ -214,18 +250,92 @@ Page({
     const queue = session.buildQueue({
       lang: storage.getCurrentLang(),
       track: this.data.track,
-      levelName: this.data.levelNames[this.data.levelIndex],
+      levelName: this.data.adaptiveOn ? '全部' : this.data.levelNames[this.data.levelIndex],
       sceneIndex: this.data.sceneIndex,
       // 儿童模式：单词池只留适龄分类（见 utils/speak-session.js）
       isKid: !!this.data.isKid
     })
-    this._queue = queue
+    let finalQueue = queue
+    let adaptiveLevel = ''
+    // i+1 只认 CEFR 等级（A1/A2/B1/B2）：句子库和对话台词有 level，
+    // 单词库只有「四级/六级/考研」分类、自建素材没有等级 —— 那两轨开了也是假开关
+    // （筛空退回全量，UI 却写着「智能难度 · A2」）。所以只对 sentence/dialogue 生效。
+    const adaptiveTrack = this.data.track === 'sentence' || this.data.track === 'dialogue'
+    if (this.data.adaptiveOn && adaptiveTrack) {
+      // i+1：按已练素材的最高等级推下一级；不够 3 条用低一级锚点补足
+      const sel = adaptive.select(
+        queue.map(function (q) { return { id: q.id, level: q.level } }),
+        sentenceProgress.peek(), null, 3
+      )
+      const ids = {}
+      sel.items.forEach(function (it) { ids[it.id] = 1 })
+      finalQueue = queue.filter(function (q) { return ids[q.id] })
+      if (!finalQueue.length) finalQueue = queue   // 筛空了就退回全量，别让人无题可练
+      adaptiveLevel = sel.level
+    }
+    this._queue = finalQueue
     this._memoIndex = 0
-    this._queueSig = session.signature({ track: this.data.track, levelIndex: this.data.levelIndex,
-      sceneIndex: this.data.sceneIndex, mode: 'train' })
+    // 今日一句（第二十轮 F4）：4 个 tab + 10 多个控件，新手不知道从哪下手。
+    // 顶上给一条「就练这句」，一键进单条模式，其余入口原地不动。
+    const first = finalQueue[0]
     this.setData(Object.assign({
-      queueLen: queue.length, index: 0, showLine: 0, mode: 'train', abCount: 0
-    }, this._progress(0, queue.length)), () => this.loadCurrent())
+      queueLen: finalQueue.length, index: 0, showLine: 0, mode: 'train', abCount: 0,
+      adaptiveLevel: adaptiveLevel,
+      todayOne: first ? { id: first.id, word: first.word, meaning: first.meaning, art: kidArt.artOf(first, !!this.data.isKid) } : null
+    }, this._progress(0, finalQueue.length)), () => {
+      // 指纹必须等 mode 落到 'train' 之后再算：在 setData 之前算，mode 还是上一轮的
+      // 'focus'/'due'，存下来的和 onShow 时比的又是两串不同的东西。
+      this._queueSig = this._sig()
+      this._refreshMission()
+      this.loadCurrent()
+    })
+  },
+
+  // 情景对话任务制：进组时按场景名配一个小目标，并按已练台词算是否过关
+  _refreshMission() {
+    if (this.data.track !== 'dialogue') { this.setData({ mission: null, missionDone: false }); return }
+    const name = this._sceneName()
+    if (!name) { this.setData({ mission: null, missionDone: false }); return }
+    const lines = this._queue.map(function (q) { return { id: q.id } })
+    // 台词（dl_ 前缀）的复习记录写在 sentence-progress 的独立表里（见 _reviewItem
+    // 的分流），不在 storage 的单词 FSRS 表 —— 以前读错表，passed 恒为 false。
+    // lastQ 是 fsrs.normalize 后的 0/1/2（0 忘了 / 1 勉强 / 2 顺利），
+    // missions.check 的流利阈值也按这个口径。
+    const sentMap = sentenceProgress.peek()
+    const progress = {}
+    const reviews = {}
+    lines.forEach(function (l) {
+      const p = sentMap[l.id]
+      if (!p) return
+      progress[l.id] = p
+      if (typeof p.lastQ === 'number') reviews[l.id] = p.lastQ
+    })
+    this.setData({
+      mission: missions.missionFor(name),
+      missionDone: missions.check(lines, progress, reviews).passed
+    })
+  },
+
+  // i+1 智能难度开关：开了只练「高一级」的素材，关掉回到手动选等级。
+  toggleAdaptive() {
+    const on = !this.data.adaptiveOn
+    this.stopAll()
+    this.setData({ adaptiveOn: on }, () => this.buildQueueAndLoad())
+    wx.showToast({ title: on ? '智能难度：只练比你高一级的内容' : '已回到手动选等级', icon: 'none' })
+  },
+
+  // 遮罩复习：开局盖住原文，先盲听盲说，点一下才揭开；再点盖回去。
+  toggleMask() {
+    const on = !this.data.maskOn
+    this.setData({ maskOn: on, masked: on })
+    wx.showToast({ title: on ? '遮罩复习：先说，再看' : '已退出遮罩复习', icon: 'none' })
+  },
+  revealMask() {
+    if (this.data.maskOn) this.setData({ masked: false })
+  },
+  maskTap() {
+    if (!this.data.masked) this.setData({ masked: true })
+    else this.setData({ masked: false })
   },
 
   switchTrack(e) {
@@ -238,8 +348,16 @@ Page({
   },
   switchScene(e) {
     const idx = Number(e.detail.value)
+    const patch = { sceneIndex: idx, revealed: false, trainResult: null }
+    // 换场景 = 换人设/换任务，历史清零（旧对话带到新场景会串台）
+    if (this.data.trainMode) {
+      patch.persona = this._personaFor((this.data.sceneNames || [])[idx] || '')
+      patch.trainHistory = []
+    }
     this.stopAll()
-    this.setData({ sceneIndex: idx, revealed: false, trainResult: null }, () => this.buildQueueAndLoad())
+    this.setData(patch, () => {
+      this.buildQueueAndLoad()
+    })
   },
 
   // 进度显示：条目少时用圆点，条目多（几十上百）时改用进度条，
@@ -247,6 +365,12 @@ Page({
   _progress(index, total) {
     return session.progress(index, total)
   },
+
+  // 第二十轮：页面卸载之后，之前发出去的 Promise 和音频回调还会回来。
+  // 那时再 setData 会刷「setData on destroyed page」，更糟的是影子跟读的
+  // onEnded 链会接着往下播 —— 人都退到别的页了，声音还在响。
+  // 所有异步收尾统一在入口判一次 _alive()，卸载后直接放弃。
+  _alive() { return !this._dead },
 
   loadCurrent() {
     this.stopAll()
@@ -256,7 +380,7 @@ Page({
     this._lastScore = null
     this._lastRecognized = ''
     this._abPlaying = false
-    this._trainRec = false
+    this._recSession = null
     const tokens = w ? karaoke.tokenize(w.word) : []
     // 角色扮演：取上一条对方台词作为提示
     let otherLine = null
@@ -269,6 +393,7 @@ Page({
     // 同一个动作要渲染两轮，进度条会先显示上一张的数字再跳。
     this.setData(Object.assign({
       current: w, hasRecording: false, justRated: false,
+      art: kidArt.artOf(w, !!this.data.isKid),
       // 长词降一档字号（日文 7 个字就有 7em，只看字符数会漏），见 utils/text-fit.js
       longWord: textFit.speakNeedsSmall(w && w.word),
       // 第十五轮：scoring 必须一起复位。原来的坑是某次评分没收到回调，
@@ -278,6 +403,7 @@ Page({
       aiLoading: false, aiFeedback: null,
       trainRecording: false, trainBusy: false, trainResult: null, trainErr: '',
       showLine: 0, revealed: false, otherLine,
+      masked: this.data.maskOn, fluency: null,
       karaokeOn: false, karaokeIdx: -1, karaokeTokens: karaoke.toPlain(tokens), abCount: 0
     }, this._progress(this.data.index, this._queue.length)))
     // 预取下一条的预生成音频：点「下一句」时文件已经在本地，切换是瞬时的
@@ -435,6 +561,7 @@ Page({
     }
     const that = this
     const run = function () {
+      if (!that._alive()) return
       if (!that._recFilePath) {
         wx.showToast({ title: '录音已失效，请重录', icon: 'none' })
         return
@@ -442,6 +569,10 @@ Page({
       that.stopAudio()
       feedback.tap()
       that.setData({ comparing: true, shadowTip: '' })
+      that.later(function () {
+        if (!that._alive() || !that.data.comparing) return
+        that.setData({ comparing: false })
+      }, BUSY_TIMEOUT)
       const voice = getLangMeta(storage.getCurrentLang()).voice
       const playStd = function (then) {
         that._audioPlayer = audio.speak(cur.word, false, {
@@ -469,8 +600,11 @@ Page({
         ctx.play()
       }
       playStd(function () {
+        if (!that._alive()) return
         playMine(function () {
+          if (!that._alive()) return
           playStd(function () {
+            if (!that._alive()) return
             that.setData({ comparing: false, shadowTip: that._shadowTip() })
           })
         })
@@ -493,24 +627,40 @@ Page({
     if (this.data.aiLoading) return
     const that = this
     const run = function () {
+      if (!that._alive()) return
       if (!that._recFilePath) {
         wx.showToast({ title: '录音已失效，请重录', icon: 'none' })
         return
       }
       that.stopAudio()
       that.setData({ aiLoading: true, aiFeedback: null })
+      that.later(function () {
+        if (!that._alive() || !that.data.aiLoading) return
+        that.setData({ aiLoading: false })
+        wx.showToast({ title: 'AI 一直没回话，再点一次试试', icon: 'none' })
+      }, BUSY_TIMEOUT)
       aiEval.evaluate({
         filePath: that._recFilePath,
         text: cur.word,
         lang: storage.getCurrentLang()
       }).then(function (r) {
+        if (!that._alive()) return
         if (!r || !r.ok) {
           that.setData({ aiLoading: false })
           wx.showToast({ title: (r && r.message) || 'AI 这次没听明白', icon: 'none' })
           return
         }
-        that.setData({ aiLoading: false, aiFeedback: r })
+        that.setData({
+          aiLoading: false, aiFeedback: r,
+          // 统一流利度：AI 的定性建议 + 机评分合成同一个出口
+          fluency: fluency.summarize({
+            score: that.data.score,
+            aiTip: r.tip,
+            wrongWords: that.data.wrongWords
+          })
+        })
       }).catch(function () {
+        if (!that._alive()) return
         that.setData({ aiLoading: false })
         wx.showToast({ title: 'AI 这次没听明白，再点一次', icon: 'none' })
       })
@@ -597,15 +747,30 @@ Page({
     })
   },
 
-  // wx.getRecorderManager() 是全局单例，跟读录音和对练录音共用同一套回调，
-  // 用 _trainRec 区分是谁开的（同一时刻只可能有一个在录）。
+  // wx.getRecorderManager() 是全局单例，跟读录音和对练录音共用同一套回调。
+  //
+  // 第二十轮：这里原来用一个布尔 _trainRec 区分「这次是跟读还是对练」。问题在于
+  // 布尔只描述「现在要不要往对练走」，不描述「这段音频是不是我这次开的」——
+  // 用户切到下一张卡时 loadCurrent 会把 _trainRec 清成 false，而上一次对练的
+  // onStop 还在路上，回来就落进「普通跟读」分支：音频被当成跟读录音存下来，
+  // 还弹一句「录好了，点听我的对比」。反过来对练切进来的瞬间同理。
+  // 改成一次性会话令牌：开录时发一张带 id 的票，onStop 时把票撕掉；
+  // 没有票（被 loadCurrent 撤销过）就整段忽略，谁也别认领。
+  _openRecSession(kind) {
+    this._recSeq = (this._recSeq || 0) + 1
+    this._recSession = { id: this._recSeq, kind: kind }
+    return this._recSession
+  },
+
   _ensureRecorder() {
     if (this._recManager) return this._recManager
     const that = this
     this._recManager = wx.getRecorderManager()
     this._recManager.onStop(res => {
-      if (that._trainRec) {
-        that._trainRec = false
+      const sess = that._recSession
+      that._recSession = null          // 一张票只能用一次
+      if (!sess) return                // 已经被切卡/重录撤销，这段音频没人要
+      if (sess.kind === 'train') {
         that._trainDo(res && res.tempFilePath)
         return
       }
@@ -615,8 +780,8 @@ Page({
       wx.showToast({ title: '录好了，点「听我的」对比', icon: 'none' })
     })
     this._recManager.onError(() => {
-      that._trainRec = false
-      that.setData({ recording: false, trainRecording: false })
+      that._recSession = null
+      that.setData({ recording: false, trainRecording: false, scoring: false })
       // 不再只说「请检查麦克风权限」——用户不知道去哪检查。
       // mic.guide 会在确认权限被拒时弹「去开启」直接跳 wx.openSetting。
       mic.guide && mic.guide()
@@ -674,6 +839,13 @@ Page({
                 tagText: w.tagText,
                 phoneText: (w.phones || []).map(function (p) { return p.phone + ' ' + p.accuracy + ' 分' }).join(' / ')
               }
+            }),
+            // 统一流利度：机评分数 + 差音素词 → 等级 + 可执行建议
+            fluency: fluency.summarize({
+              score: res.score,
+              wrongWords: (res.wrongWords || []).slice(0, 3).map(function (w) {
+                return { word: w.word, tagText: w.tagText }
+              })
             })
           })
           // 机评出分就记一次调度（用户再点自评会覆盖成本次的口径）
@@ -706,7 +878,10 @@ Page({
         onResult(res) {
           that._lastScore = res.score
           that._lastRecognized = res.recognized
-          that.setData({ scoring: false, score: res.score, recognized: res.recognized })
+          that.setData({
+            scoring: false, score: res.score, recognized: res.recognized,
+            fluency: fluency.summarize({ score: res.score })
+          })
           that._reviewByScore(cur.id, res.score)
         },
         onError() { that.setData({ scoring: false }) }
@@ -717,6 +892,7 @@ Page({
       }
     }
     this._recStartedAt = Date.now()
+    this._openRecSession('read')
     try {
       this._recManager.start({ duration: 60000, format: 'mp3', sampleRate: 16000, numberOfChannels: 1 })
       this.setData({ recording: true, hasRecording: false })
@@ -766,7 +942,13 @@ Page({
     this.stopAudio()
     this.setData({
       trainMode: on, trainResult: null, trainErr: '',
-      trainRecording: false, trainBusy: false
+      trainRecording: false, trainBusy: false,
+      // 进入/退出对练都清历史：新一轮从人设的第一句话开始
+      persona: on ? this._personaFor(this._sceneName()) : '',
+      trainHistory: [],
+    resumeHint: '',
+    todayOne: null,
+    showKidPrivacy: false
     })
     if (on) wx.showToast({ title: '点话筒，说一句中文', icon: 'none' })
   },
@@ -774,6 +956,20 @@ Page({
   _sceneName() {
     const names = this.data.sceneNames || []
     return names[this.data.sceneIndex] || ''
+  },
+
+  // 主动式 AI 人设（Immergo 的轻量化）：给当前场景配一个说话的人，
+  // 让对练从「翻译器」变成「跟一个具体的人聊天」。按场景关键词映射，本地完成。
+  _personaFor(scene) {
+    const name = String(scene || '')
+    if (/咖啡|点餐|餐厅|点菜|cafe|restaurant/i.test(name)) return '咖啡店店员，热情，会推荐今日特饮'
+    if (/问路|方向|station|问.*路/i.test(name)) return '路口热心的本地人，指路清楚但爱聊两句'
+    if (/购物|退货|shopping/i.test(name)) return '商店店员，耐心，会问要不要帮忙'
+    if (/机场|旅行|flight|check.?in/i.test(name)) return '机场值机柜台工作人员，效率很高'
+    if (/看医生|就医|doctor/i.test(name)) return '医生，语气温和，会追问症状'
+    if (/预约|电话|appointment/i.test(name)) return '前台接待，礼貌，会确认时间'
+    if (/见面|介绍|meet/i.test(name)) return '刚认识的新朋友，友好，爱追问'
+    return '友好的口语陪练，会顺着我的话往下聊'
   },
 
   trainTap() {
@@ -792,12 +988,12 @@ Page({
     if (this.data.recording) this.stopRecord()
     this.stopAudio()
     this._ensureRecorder()
-    this._trainRec = true
     try {
+      this._openRecSession('train')
       this._recManager.start({ duration: 15000, format: 'mp3', sampleRate: 16000, numberOfChannels: 1 })
       this.setData({ trainRecording: true, trainResult: null, trainErr: '' })
     } catch (e) {
-      this._trainRec = false
+      this._recSession = null
       mic.guide && mic.guide()
     }
   },
@@ -805,6 +1001,10 @@ Page({
   _trainDo(filePath) {
     const that = this
     this.setData({ trainRecording: false, trainBusy: true, trainErr: '' })
+    this.later(function () {
+      if (!that._alive() || !that.data.trainBusy) return
+      that.setData({ trainBusy: false, trainErr: 'AI 一直没回话，再点一次试试' })
+    }, BUSY_TIMEOUT)
     if (!filePath) {
       this.setData({ trainBusy: false, trainErr: '没拿到录音，再试一次' })
       return
@@ -812,15 +1012,22 @@ Page({
     translate.sayWhat({
       filePath: filePath,
       to: storage.getCurrentLang(),
-      scene: this._sceneName()
+      scene: this._sceneName(),
+      persona: this.data.persona,
+      history: this.data.trainHistory
     }).then(function (res) {
+      if (!that._alive()) return
       if (!res.ok) {
         that.setData({ trainBusy: false, trainErr: res.message || translate.explain(res.error) })
         return
       }
+      const entry = { user: res.text || '', ai: res.translation || '' }
+      // 只留最近 6 轮（Worker 侧也截 6 轮，两边对齐，别让包越滚越大）
+      const history = that.data.trainHistory.concat([entry]).slice(-6)
       that.setData({
         trainBusy: false, trainErr: '',
-        trainResult: { text: res.text, translation: res.translation, note: res.note || '' }
+        trainResult: { text: res.text, translation: res.translation, note: res.note || '' },
+        trainHistory: history
       })
       // 拿到就念一遍：学会说之前先听清楚怎么说
       that._playTrainText(res.translation)
@@ -886,9 +1093,34 @@ Page({
     this.setData(Object.assign({
       justRated: true,
       todayCount: speaking.getToday().count,
-      focusCount: speaking.getFocusItems(this.allItems(storage.getCurrentLang())).length
+      focusCount: speaking.getFocusItems(this.allItems(storage.getCurrentLang())).length,
+      // 没有机评/AI 时，自评也走同一个出口：等级 + 下一步做什么
+      fluency: this.data.fluency || fluency.summarize({ score: this._lastScore, selfQ: q })
     }, addUpdate))
-    this.later(() => this.next(), 700)
+    this._refreshMission()
+    // 第二十轮：这里原来是 this.later(() => this.next(), 700) —— 评分刚出结果，
+    // 页面 0.7 秒后就跳走，机评分、错词、流利度卡全来不及看。
+    // 现在停在结果态，由「再来一次 / 下一句」两个按钮决定去哪。
+  },
+
+  // F4：今日一句 → 单条模式（复用 startOne，练完自动回正常队列）
+  startTodayOne(e) {
+    const id = e && e.currentTarget && e.currentTarget.dataset && e.currentTarget.dataset.id
+    if (!id) return
+    this.startOne(id)
+  },
+
+  // F1 的「再来一次」：清掉这次的结果，直接重新开录，不用再点一次麦克风
+  rateAgain() {
+    if (!this.data.current) return
+    this.setData({
+      justRated: false, score: null, scoreDetail: null, wrongWords: [],
+      fluency: null, aiFeedback: null, hasRecording: false, recognized: ''
+    }, () => {
+      this._recFilePath = null
+      this._savePromise = null
+      this.toggleRecord()
+    })
   },
 
   next() {
@@ -995,7 +1227,14 @@ Page({
     if (this._evaluator) { try { this._evaluator.stop() } catch (e) {} this._evaluator = null }
     if (this._recManager && this.data.recording) { try { this._recManager.stop() } catch (e) {} }
     if (this._recognizer) { try { this._recognizer.stop() } catch (e) {} this._recognizer = null }
+    // 影子跟读「我的录音」用的是独立 InnerAudioContext，不进 audio.js 那套池子，
+    // 以前切卡/退出时没人 destroy —— 它在后台播完才释放。这里一起收掉。
+    if (this._compareCtx) { try { this._compareCtx.destroy() } catch (e) {} this._compareCtx = null }
+    // 插件管理器是全局单例：把归属放开，别让下一个页面继承上一页的回调闭包
+    speechScore.releaseAll()
     if (this.data.recording) this.setData({ recording: false })
     if (this.data.playingMine) this.setData({ playingMine: false })
+    if (this.data.comparing) this.setData({ comparing: false })
+    if (this.data.aiLoading) this.setData({ aiLoading: false })
   }
 })

@@ -30,6 +30,29 @@
     </view>
   </view>
 
+  <!-- 下一步（第二十轮）：11 个入口平铺的时候，新用户的首屏缺一句「现在该干什么」。
+       这里只给一句话 + 一个按钮，既有入口一个都不动。 -->
+  <!-- 儿童版大插画（第二十一轮）：进首页第一眼就是「今天要学的这个词」的大图。
+       成人模式 kidHero=null，整块不渲染；零体积 emoji、离线可用、不联网不上传。 -->
+  <view class="kid-hero card" hover-class="tap-hover" wx:if="{{kidHero}}" bindtap="goKidHero" aria-role="button">
+    <view class="kid-hero-emoji">{{kidHero.emoji}}</view>
+    <view class="kid-hero-body">
+      <view class="kid-hero-label">今天学这个</view>
+      <view class="kid-hero-word">{{kidHero.word}}</view>
+      <view class="kid-hero-hint">{{kidHero.hint}}</view>
+    </view>
+    <view class="arrow">›</view>
+  </view>
+
+  <view class="next-card card" wx:if="{{nextStep}}">
+    <view class="next-icon">{{nextStep.icon}}</view>
+    <view class="next-body">
+      <view class="next-label">下一步</view>
+      <view class="next-text">{{nextStep.text}}</view>
+    </view>
+    <view class="next-btn" hover-class="tap-hover" data-action="{{nextStep.action}}" bindtap="goNext" aria-role="button">{{nextStep.btn}} ›</view>
+  </view>
+
   <view class="speak-cta card" hover-class="tap-hover" bindtap="goSpeak" aria-role="button">
     <view class="cta-icon">🎤</view>
     <view class="cta-body">
