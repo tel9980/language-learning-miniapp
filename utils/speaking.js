@@ -165,6 +165,14 @@ function getFocusItems(items) {
     .map(it => Object.assign({}, it, { focusCount: focus[it.id] }))
     .sort((a, b) => b.focusCount - a.focusCount)
 }
+// S22-20：只要「重点条目数」时不必构造整套词+句对象再 filter/map/sort。
+// 直接读 focus 表数一下 >0 的 id，O(重点数)，不碰 allItems()。
+function focusCount() {
+  const focus = getFocus()
+  let n = 0
+  Object.keys(focus).forEach(function (id) { if (focus[id] > 0) n++ })
+  return n
+}
 // 兼容旧调用：只返回单词重点表
 function getFocusWords(lang) {
   return getFocusItems(getWords(lang))
@@ -202,6 +210,6 @@ function importData(data) {
 }
 
 module.exports = {
-  record, getRecords, getFocus, getDaily, getToday, getFluencyTiers, getFocusItems, getFocusWords,
+  record, getRecords, getFocus, getDaily, getToday, getFluencyTiers, getFocusItems, getFocusWords, focusCount,
   getSummary, exportData, importData, invalidate, flush
 }

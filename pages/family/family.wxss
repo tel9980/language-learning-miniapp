@@ -12,6 +12,14 @@
 .name { font-size: calc(28rpx * var(--fs, 1) * var(--kid, 1)); font-weight: 600; color: #1F2430; }
 .me-tag { font-size: calc(18rpx * var(--fs, 1) * var(--kid, 1)); color: var(--brand-ink); background: #EEF2FF; padding: 2rpx 8rpx; border-radius: 6rpx; }
 .score { font-size: calc(36rpx * var(--fs, 1) * var(--kid, 1)); font-weight: 700; color: var(--brand-ink); }
+/* S22-23：排行榜行内 👏/💬 互动位 */
+.social { display: flex; flex-direction: column; gap: 8rpx; margin-left: 12rpx; }
+.social-btn { font-size: calc(24rpx * var(--fs, 1) * var(--kid, 1)); color: var(--ink-2); background: #F3F5FB; border-radius: 999rpx; padding: 8rpx 14rpx; white-space: nowrap; }
+.social-btn.cheer:active { background: #FFEDCC; color: #B47000; }
+.social-btn.chat:active { background: #E8EEFF; color: var(--brand-ink); }
+.theme-dark .social-btn { background: #2E3648; color: #9AA3B5; }
+.theme-dark .social-btn.cheer:active { background: #4A3A1C; color: #FFD166; }
+.theme-dark .social-btn.chat:active { background: #2A3350; color: #8FA8FF; }
 
 /* ===== 深色模式（第九轮补：本页原来 0 处） ===== */
 .theme-dark .header .title { color: #E8EAF0; }

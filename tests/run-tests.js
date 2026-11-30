@@ -4251,4 +4251,128 @@ async function runRound22Tests() {
     '完成页三个出口都在')
   ok(/\.done-view \.secondary-btn/.test(wrongWxss22) && /calc\(26rpx \* var\(--fs, 1\) \* var\(--kid, 1\)\)/.test(wrongWxss22),
     '次级按钮字号走 fs/kid 缩放')
+
+  // ---- 第五批 S22-20 focusCount ----
+  ok(typeof speakMod22.focusCount === 'function', 'speaking 导出 focusCount()（只数长度不拼列表）')
+  const spkSrc22e = R22('pages/speak/speak.js')
+  const focusCalls = (spkSrc22e.match(/speaking\.focusCount\(\)/g) || []).length
+  ok(focusCalls >= 2, '口语页两处取重点数改用 focusCount()（实际 ' + focusCalls + ' 处）')
+  ok(!/getFocusItems\(this\.allItems\([^)]*\)\)\.length/.test(spkSrc22e),
+    '不再为取一个长度反复 filter+sort 整张表')
+
+  // ---- S22-21 「✓ 会了」撤销 ----
+  const todaySrc22 = R22('pages/today/today.js')
+  const todayWxml22 = R22('pages/today/today.wxml')
+  const todayWxss22 = R22('pages/today/today.wxss')
+  ok(/showUndo: false/.test(todaySrc22) && /undoKnown\(\)/.test(todaySrc22),
+    '今日待练有撤销态与 undoKnown()')
+  ok(/_undoSnap = snap/.test(todaySrc22) && /setTimeout\(\(\) =>/.test(todaySrc22),
+    '标记前留快照，5 秒后自动收起撤销条')
+  ok(/sentenceProgress\.replaceAll\(all\)/.test(todaySrc22) && /storage\.writeProgressAll\(prog\)/.test(todaySrc22),
+    '撤销分别回写句子表与单词表')
+  ok(/speaking\.importData\(d\)/.test(todaySrc22) && /d\.records = records/.test(todaySrc22),
+    '撤销重点项走 speaking 整表回写')
+  ok(/clearUndoTimer\(\)/.test(todaySrc22) && /onHide\(\)[^\n]*clearUndoTimer/.test(todaySrc22),
+    '离开页面清撤销定时器，不残留回调')
+  ok(/class="undo-bar"/.test(todayWxml22) && /bindtap="undoKnown"/.test(todayWxml22),
+    '撤销条接线到 undoKnown')
+  ok(/\.undo-bar/.test(todayWxss22) && /calc\(26rpx \* var\(--fs, 1\) \* var\(--kid, 1\)\)/.test(todayWxss22),
+    '撤销条字号走 fs/kid 缩放')
+
+  // ---- S22-22 测验/听写儿童文案 ----
+  const quizWxml22e = R22('pages/quiz/quiz.wxml')
+  const dictWxml22e = R22('pages/dictation/dictation.wxml')
+  ok(/isKid \? '太棒啦，答题完成！'/.test(quizWxml22e) && /isKid \? '答对的比例'/.test(quizWxml22e),
+    '测验结果页标题/正确率按 isKid 分支')
+  ok(/wx:if="\{\{isKid\}\}"[^>]*>做对/.test(quizWxml22e) && /!isKid && learnedCount>0/.test(quizWxml22e),
+    '测验鼓励语分儿童/成人两版')
+  ok(/isKid \? '太棒啦，听写完成！'/.test(dictWxml22e) && /isKid \? '写对的比例'/.test(dictWxml22e),
+    '听写结果页标题/正确率按 isKid 分支')
+  ok(/wx:if="\{\{isKid\}\}"[^>]*>写对/.test(dictWxml22e), '听写鼓励语分儿童/成人两版')
+
+  // ---- S22-23 家庭排行榜互动位 ----
+  const familySrc22 = R22('utils/family.js')
+  const familyPage22 = R22('pages/family/family.js')
+  const familyWxml22f = R22('pages/family/family.wxml')
+  const familyWxss22f = R22('pages/family/family.wxss')
+  ok(/function cheerCount\(/.test(familySrc22) && /function toggleCheer\(/.test(familySrc22),
+    'family 工具加本地 👏 计数与切换')
+  ok(/function commentCount\(/.test(familySrc22) && /cheerCount, toggleCheer, commentCount/.test(familySrc22),
+    'family 工具加行内点评数并导出三个新 API')
+  ok(/cheers: family\.cheerCount\(r\.id\)/.test(familyPage22) && /comments: family\.commentCount\(r\.id\)/.test(familyPage22),
+    '排行榜每行挂上 👏/💬 数')
+  ok(/cheer\(e\)/.test(familyPage22) && /goComments\(\)/.test(familyPage22) && /family\.markCommentsSeen\(\)/.test(familyPage22),
+    '点赞就地更新；💬 进录音墙即标记已读')
+  ok(/data-id="\{\{item.id\}\}" catchtap="cheer"/.test(familyWxml22f) && /catchtap="goComments"/.test(familyWxml22f),
+    '排行榜行内两个互动位接线')
+  ok(/\.social-btn\.cheer/.test(familyWxss22f) && /calc\(24rpx \* var\(--fs, 1\) \* var\(--kid, 1\)\)/.test(familyWxss22f),
+    '互动位字号走 fs/kid 缩放')
+  // 实测：toggleCheer 幂等切换（同档案点两次回到 0）
+  const fam22 = require('../utils/family')
+  const prof22b = require('../utils/profile')
+  const cheerId22 = prof22b.current()
+  const c0 = fam22.cheerCount(cheerId22)
+  fam22.toggleCheer(cheerId22)
+  const c1 = fam22.cheerCount(cheerId22)
+  fam22.toggleCheer(cheerId22)
+  const c2 = fam22.cheerCount(cheerId22)
+  ok(c1 === c0 + 1 && c2 === c0, '👏 同档案点两次回到原值（防刷）')
+
+  // ---- S22-24 休息提醒兜底排程 ----
+  const ptSrc22e = R22('utils/practice-timer.js')
+  ok(/_pendingStep/.test(ptSrc22e) && /steps\[i\] === _pendingStep\) continue/.test(ptSrc22e),
+    'arm 跳过挂起档位、继续为下一档排程')
+  ok(/step === _pendingStep\) return/.test(ptSrc22e) && /_pendingStep = step[\s\S]{0,240}arm\(\)/.test(ptSrc22e),
+    'checkDue 不重复弹挂起档，fire 再次触发时重新排程')
+  ok(/_pendingStep = step[\s\S]{0,80}arm\(\)/.test(ptSrc22e),
+    'fire 先排下一档再弹窗（不依赖 complete）')
+  ok(/if \(_pendingStep\) arm\(\)/.test(ptSrc22e) && /_pendingStep = 0 \/\/ S22-24/.test(ptSrc22e),
+    'stop 重排挂起档；reset 清挂起态')
+  const s22restSrc = R22('utils/storage.js')
+  ok(/function markKidRestSeen/.test(s22restSrc), '确认后才 markKidRestSeen 落盘')
+  // 实测 fire(15) 不点确认：30 分钟档的定时器仍在，15 还没被记成已提示
+  const pt22 = require('../utils/practice-timer')
+  const st22 = require('../utils/storage')
+  const prof22c = require('../utils/profile')
+  const kSet22 = prof22c.nsKey('lp_settings_v1')
+  const snapSet22 = wx.getStorageSync(kSet22)
+  const restOrig22 = st22.getSettings().kidRest
+  const sSet22 = st22.getSettings(); sSet22.kidRest = ''; wx.setStorageSync(kSet22, sSet22); st22.invalidate()
+  const oldSet22 = global.setTimeout
+  const oldClear22 = global.clearTimeout
+  const oldModal22 = wx.showModal
+  const oldNow22 = Date.now
+  let fakeNow22 = Date.now()
+  const fakeNowAdvance22 = () => { fakeNow22 += 60 * 1000; Date.now = () => fakeNow22 }
+  let ptTimers22 = []
+  let ptModal22 = null
+  global.setTimeout = function (fn, ms) { const t = { fn: fn, ms: ms }; ptTimers22.push(t); return t }
+  global.clearTimeout = function (t) { const i = ptTimers22.indexOf(t); if (i >= 0) ptTimers22.splice(i, 1) }
+  wx.showModal = function (o) { ptModal22 = o } // 故意不调 complete
+  pt22.reset(); pt22.start(true)
+  ok(ptTimers22.length === 1, 'start 只排一个最近档位定时器')
+  const fired22 = ptTimers22.shift() // 取出并移走刚触发的那个定时器（真环境里它已被 clear）
+  fired22.fn() // 触发 fire(15)，弹窗不确认
+  ok(!!ptModal22 && /休息/.test(ptModal22.title || ''), 'fire(15) 弹出休息提醒')
+  ok(ptTimers22.length === 1 && ptTimers22[0].ms > 0,
+    '未点确认时 30 分钟档定时器仍被注册（实际 ' + ptTimers22.length + ' 个）')
+  ok(!st22.getSettings().kidRest, '未点确认前不写「15 档已提示」，下次仍会弹')
+  // 先推进假时间超过 3 秒，否则 stop() 会把「<3 秒算误触」提前 return 掉、不走到重排分支
+  fakeNowAdvance22()
+  pt22.stop() // 直接切走（已练超过 3 秒）
+  // 只认「分钟级」的休息档定时器：fake 期间别的模块可能顺手排 1ms 清理定时器，别数进来
+  ok(ptTimers22.some(t => t.ms >= 1700 * 1000),
+    'stop() 后挂起的 30 分钟档定时器仍在（实际长定时器 ' + ptTimers22.filter(t => t.ms > 1000).map(t => Math.round(t.ms / 1000) + 's').join(',') + '）')
+  if (ptModal22 && ptModal22.complete) ptModal22.complete() // 补确认，收尾
+  ok(!!st22.getSettings().kidRest, '确认后才记已提示')
+  pt22.reset()
+  global.setTimeout = oldSet22
+  global.clearTimeout = oldClear22
+  wx.showModal = oldModal22
+  Date.now = oldNow22
+  if (snapSet22) wx.setStorageSync(kSet22, snapSet22); else wx.removeStorageSync(kSet22)
+  st22.invalidate()
+
+  // ---- S22-19 明确不做：词库拆包（主包内拆包不省字节，且多处直接依赖字段）----
+  ok(/不分包/.test(R22('优化方案-第二十二轮.md')), '方案「明确不做清单」保留不分包边界')
 }

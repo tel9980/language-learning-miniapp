@@ -22,6 +22,7 @@ let _acc = 0       // 本次前台已累计的毫秒数（已扣掉空闲段）
 let _last = 0      // 最近一次操作（或 start）的时间戳
 let _kid = false
 let _timer = null  // 到点提醒的定时器
+let _pendingStep = 0 // S22-24：已弹出但用户还没点「知道了」的档位（0 = 没有挂起弹窗）
 
 const REST_TEXT = {
   15: { title: '休息一下 👀', content: '已经练了 15 分钟啦。看看远处，让眼睛歇一会儿，回来再练。' },
@@ -64,6 +65,7 @@ function arm() {
   let target = 0
   for (let i = 0; i < steps.length; i++) {
     if (storage.kidRestSeen(String(steps[i]))) continue  // 今天这一档已经提示过
+    if (steps[i] === _pendingStep) continue             // S22-24：弹了但没确认的档位，跳过它排下一档
     // 取第一个「今天还没提示过」的档位。已经过点的话 wait 会是 0，等于马上补一次 ——
     // 不能跳过去，否则这一档今天就再也不会出现了（例如上次小程序被系统杀掉、定时器没跑成）。
     target = steps[i]
@@ -80,19 +82,31 @@ function arm() {
 function fire(step) {
   if (!_kid) return
   if (storage.kidRestSeen(String(step))) { arm(); return }
-  storage.markKidRestSeen(String(step))
   const t = REST_TEXT[step] || REST_TEXT[15]
+  // S22-24：兜底排程不依赖 modal 的 complete —— 先排下一档，再弹窗。
+  // 这样即使系统杀掉进程 / 用户不点确认就切走，下一档也已经在定时器里了。
+  _pendingStep = step
+  arm()
   try {
     wx.showModal({
       title: t.title,
       content: t.content,
       showCancel: false,
       confirmText: '知道了',
-      // 关掉之后接着盯下一档（15 分钟档弹完就排 30 分钟档）
-      complete: function () { arm() }
+      complete: function () {
+        if (_pendingStep === step) {
+          _pendingStep = 0
+          storage.markKidRestSeen(String(step)) // 确认后才记「今天提示过」，没确认下次还弹
+          arm()
+        }
+      }
     })
   } catch (e) {
-    arm()
+    if (_pendingStep === step) {
+      _pendingStep = 0
+      storage.markKidRestSeen(String(step))
+      arm()
+    }
   }
 }
 
@@ -105,6 +119,7 @@ function checkDue() {
   for (let i = 0; i < steps.length; i++) {
     const step = steps[i]
     if (storage.kidRestSeen(String(step))) continue
+    if (step === _pendingStep) return  // S22-24：这个档的弹窗还挂着，别重复弹
     if (elapsed >= step * 60) { disarm(); fire(step); return }
     return   // 第一个没提示过的档位都还没到，更远的更不用看
   }
@@ -136,6 +151,9 @@ function stop() {
   // 3 秒以下多半是误触（切个语言又切回来），不值得记
   if (sec < 3) return
   storage.addPracticeSeconds(sec)
+  // S22-24：如果还有「已弹出但没确认」的休息档，别让离开页面把下一档定时器一起清掉。
+  // 已落盘的时长刚加进去，这里按新基准重排一次即可。
+  if (_pendingStep) arm()
   // 注意：这里不再弹提醒 —— 提醒由页内定时器负责，见文件头。
 }
 
@@ -145,6 +163,7 @@ function reset() {
   _t0 = 0
   _acc = 0
   _last = 0
+  _pendingStep = 0 // S22-24：切档案时清掉挂起弹窗，免得跨档案冒出来
 }
 
 module.exports = {

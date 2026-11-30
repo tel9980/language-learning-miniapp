@@ -4,6 +4,12 @@
     <view class="hero-sub">{{langName}} · 共 {{total}} 项，练完今天就轻松啦</view>
   </view>
 
+  <!-- S22-21：误触「✓ 会了」后 5 秒内可撤销 -->
+  <view class="undo-bar" wx:if="{{showUndo}}">
+    <view class="undo-msg">已标记会了，手滑了？</view>
+    <view class="undo-btn" bindtap="undoKnown" aria-role="button">↩ 撤销</view>
+  </view>
+
   <view wx:if="{{allDone}}" class="card empty-card">
     <view class="empty-emoji">🎉</view>
     <view class="empty-title">今天全部完成！</view>

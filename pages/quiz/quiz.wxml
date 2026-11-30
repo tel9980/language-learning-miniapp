@@ -67,12 +67,14 @@
   <!-- 结果页 -->
   <view class="card result" wx:if="{{finished}}">
     <view class="result-emoji">{{accuracy>=80?'🎉':(accuracy>=60?'👍':'💪')}}</view>
-    <view class="result-title">测验完成</view>
+    <!-- S22-22：儿童模式换鼓励式文案，逻辑不变（isKid 由 theme behavior 写入） -->
+    <view class="result-title">{{isKid ? '太棒啦，答题完成！' : '测验完成'}}</view>
     <view class="result-accuracy">{{accuracy}}%</view>
-    <view class="result-sub">正确率</view>
-    <view class="result-detail">答对 {{correctCount}} 题 · 共 {{total}} 题</view>
+    <view class="result-sub">{{isKid ? '答对的比例' : '正确率'}}</view>
+    <view class="result-detail" wx:if="{{isKid}}">做对 {{correctCount}} 题，一共 {{total}} 题，继续加油！</view>
+    <view class="result-detail" wx:else>答对 {{correctCount}} 题 · 共 {{total}} 题</view>
     <view class="result-delta" wx:if="{{lastDelta !== null}}">{{lastDelta > 0 ? '📈 比上次多对 ' + lastDelta + ' 题' : (lastDelta < 0 ? '比上次少对 ' + (-lastDelta) + ' 题，再来一次就追回来' : '和上次打平，稳住')}}</view>
-    <view class="result-detail" wx:if="{{learnedCount>0}}">{{learnedCount}} 题考的是学过的内容，已按答题结果调整下次复习时间{{wrongCount>0?'，答错的会进错词本':''}}</view>
+    <view class="result-detail" wx:if="{{!isKid && learnedCount>0}}">{{learnedCount}} 题考的是学过的内容，已按答题结果调整下次复习时间{{wrongCount>0?'，答错的会进错词本':''}}</view>
     <button class="btn-primary result-btn" wx:if="{{wrongCount>0}}" bindtap="retryWrong">重做错的 {{wrongCount}} 题</button>
     <!-- 第二十轮：答错的句子只写回复习表太浪费 —— 直接把用户送进口语页练这几句。
          仅当错题里真有句子时才出现，避免点进去没东西练。 -->

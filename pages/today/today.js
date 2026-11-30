@@ -25,7 +25,8 @@ Page({
     lang: storage.getCurrentLang(), langName: _firstLangMeta.name,
     items: [], total: 0,
     dueCount: 0, focusCount: 0, wrongCount: 0, sentDueCount: 0,
-    allDone: false, hasMore: false
+    allDone: false, hasMore: false,
+    showUndo: false                 // S22-21：「✓ 会了」误触后的撤销条
   },
 
   // 完整清单留在实例上，setData 只传当前该渲染的片段（大清单不卡）
@@ -83,6 +84,14 @@ Page({
     const id = ds.id
     const type = ds.type
     if (!id) return
+    // S22-21：标记前先留一份旧进度快照，误触时 undo 能原样恢复。
+    const snap = {
+      id: id, type: type,
+      word: (storage.progressPeek || storage.getProgress)()[id] ? Object.assign({}, (storage.progressPeek || storage.getProgress)()[id]) : null,
+      sent: (type === 'sent' || type === 'sentmore') ? sentenceProgress.get(id) : null,
+      focus: type === 'focus' ? speaking.getRecords()[id] : null,
+      focusFlag: type === 'focus' ? !!(speaking.getFocus()[id] > 0) : false
+    }
     if (type === 'focus') {
       // 说流利了（q>=1）会把它移出重点清单，正是这里要的效果
       speaking.record(id, 2, 90)
@@ -95,13 +104,56 @@ Page({
     feedback.success()
     storage.flushAll()
     wx.showToast({ title: '已标记会了', icon: 'success' })
+    this._undoSnap = snap
+    this.setData({ showUndo: true })
+    if (this._undoTimer) { clearTimeout(this._undoTimer); this._undoTimer = null }
+    this._undoTimer = setTimeout(() => {
+      this._undoTimer = null
+      this.setData({ showUndo: false })
+    }, 5000)
+    this.refresh()
+  },
+
+  // S22-21：撤销刚才的「✓ 会了」，把进度原样写回（含单词/句子/口语重点三张表）
+  undoKnown() {
+    const s = this._undoSnap
+    if (!s) return
+    if (this._undoTimer) { clearTimeout(this._undoTimer); this._undoTimer = null }
+    if (s.type === 'focus') {
+      const records = speaking.getRecords()
+      const focus = speaking.getFocus()
+      if (s.focus) records[s.id] = Object.assign({}, s.focus)
+      else delete records[s.id]
+      if (s.focusFlag) focus[s.id] = Math.max(1, focus[s.id] || 0)
+      else delete focus[s.id]
+      // speaking 没暴露单表 write，用 importData 整表回写（focus/records 是权威表）
+      const d = speaking.exportData()
+      d.records = records
+      d.focus = focus
+      speaking.importData(d)
+    } else if (s.type === 'sent' || s.type === 'sentmore') {
+      const all = sentenceProgress.all()
+      if (s.sent) all[s.id] = Object.assign({}, s.sent)
+      else delete all[s.id]
+      sentenceProgress.replaceAll(all)
+    } else {
+      const prog = storage.getProgress()
+      if (s.word) prog[s.id] = Object.assign({}, s.word)
+      else delete prog[s.id]
+      storage.writeProgressAll(prog)
+    }
+    storage.flushAll()
+    this._undoSnap = null
+    this.setData({ showUndo: false })
+    wx.showToast({ title: '已撤销', icon: 'none' })
     this.refresh()
   },
   stopPlay() {
     if (this._player) { try { this._player.destroy() } catch (e) {} this._player = null }
   },
-  onHide() { this.stopPlay(); practiceTimer.stop() },
-  onUnload() { this.stopPlay(); practiceTimer.stop() },
+  onHide() { this.stopPlay(); practiceTimer.stop(); this.clearUndoTimer() },
+  onUnload() { this.stopPlay(); practiceTimer.stop(); this.clearUndoTimer() },
+  clearUndoTimer() { if (this._undoTimer) { clearTimeout(this._undoTimer); this._undoTimer = null } },
 
   loadMore() {
     if (!this._pager.more()) return

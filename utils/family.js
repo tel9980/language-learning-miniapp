@@ -49,6 +49,7 @@ function familyRecordings() {
     try { recs = JSON.parse(wx.getStorageSync(profile.nsKey('lp_recordings_v1', p.id)) || '[]') } catch (e) {}
     recs.forEach(function (r) {
       out.push(Object.assign({}, r, {
+        ownerId: p.id,
         ownerName: p.name, ownerAvatar: p.avatar,
         commentCount: (comments[r.id] || []).length
       }))
@@ -96,6 +97,39 @@ function myId() {
 }
 
 // 未读点评数：当前档案之外的家人，在"我"的录音下留下的、晚于上次查看时间的点评
+// 排行榜行内互动数：👏 = 给该档案的录音点赞（轻量计数），💬 = 该档案录音收到的点评数。
+// 点赞是本地轻量互动，存全局 key（录音 id 全局唯一），只记「谁点过」防重复。
+const KEY_CHEERS = 'lp_family_cheers_v1'
+
+function cheerCount(profileId) {
+  const all = rawRead(KEY_CHEERS, {})
+  return (all[profileId] || []).length
+}
+
+function toggleCheer(profileId) {
+  if (!profileId) return 0
+  const all = rawRead(KEY_CHEERS, {})
+  const arr = all[profileId] || []
+  const myId = profile.current()
+  const i = arr.indexOf(myId)
+  if (i >= 0) arr.splice(i, 1)
+  else arr.push(myId)
+  if (arr.length) all[profileId] = arr
+  else delete all[profileId]
+  rawWrite(KEY_CHEERS, all)
+  return arr.length
+}
+
+function commentCount(profileId) {
+  // 跨档案统计：该档案名下所有录音的点评总数
+  const comments = rawRead(KEY_COMMENTS, {})
+  let recs = []
+  try { recs = JSON.parse(wx.getStorageSync(profile.nsKey('lp_recordings_v1', profileId)) || '[]') } catch (e) {}
+  let n = 0
+  recs.forEach(function (r) { n += (comments[r.id] || []).length })
+  return n
+}
+
 function unreadComments() {
   const all = rawRead(KEY_COMMENTS, {})
   const seen = rawRead(KEY_SEEN, {})
@@ -122,4 +156,4 @@ function markCommentsSeen() {
   rawWrite(KEY_SEEN, seen)
 }
 
-module.exports = { leaderboard, familyRecordings, getComments, addComment, removeComment, myId, unreadComments, markCommentsSeen }
+module.exports = { leaderboard, familyRecordings, getComments, addComment, removeComment, myId, unreadComments, markCommentsSeen, cheerCount, toggleCheer, commentCount }

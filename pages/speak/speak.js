@@ -237,7 +237,8 @@ Page({
       scenes: scenes,
       sceneNames: scenes.map(s => s.name),
       sceneIndex: si,
-      focusCount: speaking.getFocusItems(this.allItems(lang)).length,
+      // S22-20：只要数量，不必构造整套词+句对象再 filter/sort
+      focusCount: speaking.focusCount(),
       todayCount: speaking.getToday().count
     })
   },
@@ -1125,7 +1126,7 @@ Page({
     this.setData(Object.assign({
       justRated: true,
       todayCount: speaking.getToday().count,
-      focusCount: speaking.getFocusItems(this.allItems(storage.getCurrentLang())).length,
+      focusCount: speaking.focusCount(),
       // 没有机评/AI 时，自评也走同一个出口：等级 + 下一步做什么
       fluency: this.data.fluency || fluency.summarize({ score: this._lastScore, selfQ: q })
     }, addUpdate))

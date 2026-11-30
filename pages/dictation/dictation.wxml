@@ -49,10 +49,12 @@
 
   <view class="card result" wx:if="{{finished}}">
     <view class="result-emoji">{{accuracy>=80?'🎉':(accuracy>=60?'👍':'💪')}}</view>
-    <view class="result-title">听写完成</view>
+    <!-- S22-22：儿童模式换鼓励式文案，逻辑不变 -->
+    <view class="result-title">{{isKid ? '太棒啦，听写完成！' : '听写完成'}}</view>
     <view class="result-accuracy">{{accuracy}}%</view>
-    <view class="result-sub">正确率</view>
-    <view class="result-detail">写对 {{correctCount}} 题 · 共 {{total}} 题</view>
+    <view class="result-sub">{{isKid ? '写对的比例' : '正确率'}}</view>
+    <view class="result-detail" wx:if="{{isKid}}">写对 {{correctCount}} 题，一共 {{total}} 题，你真棒！</view>
+    <view class="result-detail" wx:else>写对 {{correctCount}} 题 · 共 {{total}} 题</view>
     <view class="result-delta" wx:if="{{lastDelta !== null}}">{{lastDelta > 0 ? '📈 比上次多对 ' + lastDelta + ' 题' : (lastDelta < 0 ? '比上次少对 ' + (-lastDelta) + ' 题，再来一次就追回来' : '和上次打平，稳住')}}</view>
     <view class="result-detail">写错的已经按「忘了」记进复习计划，明天会更早出现</view>
     <button class="btn-primary result-btn" bindtap="restart">再来一轮</button>
