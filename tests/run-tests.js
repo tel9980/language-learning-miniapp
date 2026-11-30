@@ -4227,4 +4227,28 @@ async function runRound22Tests() {
   const after22 = speakMod22.getFluencyTiers()
   ok(after22.tiro === before22.tiro + 1 && after22.proficiens === before22.proficiens + 1 && after22.peritus === before22.peritus + 1,
     '三级分档各计一次（生疏/一般/流利）')
+
+  // ---- S22-15 导入成功引导练习 ----
+  const impSrc22 = R22('pages/import/import.js')
+  ok(/require\('\.\.\/\.\.\/utils\/nav'\)/.test(impSrc22), '导入页引入 nav')
+  ok(/立即练习/.test(impSrc22) && /cancelText.*以后再说/.test(impSrc22), '成功弹窗加「立即练习」+「以后再说」')
+  ok(/res\.confirm/.test(impSrc22) && /nav\.go\('\/pages\/speak\/speak', \{ source: 'custom', lang: lang \}\)/.test(impSrc22),
+    '点「立即练习」带 source=custom 直达口语自建轨')
+  const impSpeak22 = spkSrc22.slice(spkSrc22.indexOf("intent.source === 'custom'") - 120, spkSrc22.indexOf("intent.source === 'custom'") + 260)
+  ok(/setData\(\{ track: 'custom' \}\)/.test(impSpeak22) && /buildQueueAndLoad\(\)/.test(impSpeak22),
+    '口语页收到 custom 意图切自建轨并加载')
+
+  // ---- S22-17 错词本完成页出口 ----
+  const wrongSrc22 = R22('pages/wrong/wrong.js')
+  const wrongWxml22 = R22('pages/wrong/wrong.wxml')
+  const wrongWxss22 = R22('pages/wrong/wrong.wxss')
+  ok(/require\('\.\.\/\.\.\/utils\/nav'\)/.test(wrongSrc22), '错词本引入 nav')
+  ok(/goSpeak\(\) \{ nav\.go\('\/pages\/speak\/speak'\) \}/.test(wrongSrc22), '完成页「去口语跟读」跳口语页')
+  ok(/retrainRemaining\(\)/.test(wrongSrc22) && /mode: 'list'.*startReview/.test(wrongSrc22), '「继续重练剩余」重开一轮')
+  ok(/p && p\.lapses > 0/.test(wrongSrc22) && /hasRemaining: left > 0/.test(wrongSrc22),
+    '剩余数量按仍带 lapses 的错词算')
+  ok(/goSpeak/.test(wrongWxml22) && /retrainRemaining/.test(wrongWxml22) && /backToList/.test(wrongWxml22),
+    '完成页三个出口都在')
+  ok(/\.done-view \.secondary-btn/.test(wrongWxss22) && /calc\(26rpx \* var\(--fs, 1\) \* var\(--kid, 1\)\)/.test(wrongWxss22),
+    '次级按钮字号走 fs/kid 缩放')
 }

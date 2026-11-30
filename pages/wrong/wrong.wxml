@@ -76,7 +76,9 @@
       <view class="done-icon">✅</view>
       <view class="done-title">重练完成！</view>
       <view class="done-sub">共复习 {{doneCount}} 个错词</view>
-      <button class="primary-btn" bindtap="backToList">返回错词本</button>
+      <button class="primary-btn" bindtap="goSpeak">去口语跟读</button>
+      <button class="secondary-btn" wx:if="{{hasRemaining}}" bindtap="retrainRemaining">继续重练剩余（{{remainingCount}}）</button>
+      <button class="secondary-btn" bindtap="backToList">返回错词本</button>
     </view>
   </block>
 </view>

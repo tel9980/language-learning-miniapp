@@ -8,6 +8,7 @@ const feedback = require('../../utils/feedback')
 const kidMode = require('../../utils/kid-mode')
 const textFit = require('../../utils/text-fit')
 const badges = require('../../utils/badges')
+const nav = require('../../utils/nav')
 
 const INTERVALS = storage.INTERVALS
 
@@ -30,7 +31,8 @@ Page({
     current: null,
     longWord: false,
     doneCount: 0,
-    hasMore: false
+    hasMore: false,
+    hasRemaining: false, remainingCount: 0   // S22-17：完成页「继续重练剩余」
   },
 
   // 完整错词表留在实例上，setData 只传当前片段
@@ -141,11 +143,27 @@ Page({
   },
 
   finishReview() {
-    this.setData({ mode: 'done' })
+    // S22-17：本轮做完后，看还有没有「仍带 lapses」的错词，决定要不要给
+    // 「继续重练剩余」出口。答对已 clearLapse 的词自然不再算进来。
+    const prog = storage.getProgress()
+    const left = (this._all || []).filter(function (it) {
+      const p = prog[it.id]
+      return p && p.lapses > 0
+    }).length
+    this.setData({ mode: 'done', hasRemaining: left > 0, remainingCount: left })
+  },
+
+  // S22-17 完成页出口：去口语页跟读
+  goSpeak() { nav.go('/pages/speak/speak') },
+
+  // S22-17 完成页出口：把还没消掉的错词再练一轮（留在错词本，不跳页）
+  retrainRemaining() {
+    this.refresh()
+    this.setData({ mode: 'list' }, () => this.startReview())
   },
 
   backToList() {
-    this.setData({ mode: 'list', expandedId: '' }, this.refresh)
+    this.setData({ mode: 'list', expandedId: '', hasRemaining: false }, this.refresh)
   },
 
   onHide() { practiceTimer.stop() },

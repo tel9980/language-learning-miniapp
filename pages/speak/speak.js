@@ -155,6 +155,14 @@ Page({
       this.startOne(oneId)
       return
     }
+    // S22-15：从「导入成功」页点「立即练习」进来 —— 直接切到自建轨，
+    // 不再让用户自己在四个轨道里找「✏️ 自建」。
+    if (intent && intent.source === 'custom') {
+      this.setData({ track: 'custom' })
+      this.refreshScenes()
+      this.buildQueueAndLoad()
+      return
+    }
     if (intent && intent.focus) {
       this.refreshScenes()
       this.startFocus()

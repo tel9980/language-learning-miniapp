@@ -79,6 +79,13 @@
 .done-title { font-size: calc(40rpx * var(--fs, 1) * var(--kid, 1)); font-weight: 600; color: #1f2533; margin-top: 24rpx; }
 .done-sub { font-size: calc(28rpx * var(--fs, 1) * var(--kid, 1)); color: var(--ink-2); margin-top: 12rpx; }
 .done-view .primary-btn { margin-top: 48rpx; }
+/* S22-17 完成页次级出口 */
+.done-view .secondary-btn {
+  margin-top: 20rpx; background: #fff; color: var(--brand-ink);
+  border: 2rpx solid var(--brand-ink); border-radius: 999rpx;
+  font-size: calc(26rpx * var(--fs, 1) * var(--kid, 1)); padding: 16rpx 0; line-height: 1.4;
+}
+.theme-dark .done-view .secondary-btn { background: #262D3D; color: #9DB4FF; border-color: #6B85E8; }
 .load-more { text-align: center; color: var(--brand-ink); font-size: calc(26rpx * var(--fs, 1) * var(--kid, 1)); padding: 26rpx 0; }
 
 /* ===== 深色模式（第九轮补：本页原来 0 处） ===== */

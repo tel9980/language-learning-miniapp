@@ -1,6 +1,7 @@
 const theme = require('../../utils/theme')
 const storage = require('../../utils/storage')
 const pageTimers = require('../../utils/page-timers')
+const nav = require('../../utils/nav')
 
 Page({
   behaviors: [theme],
@@ -96,13 +97,23 @@ Page({
     const note = tail.length ? '，' + tail.join('，') : ''
     wx.showToast({ title: added ? `已导入 ${added} 条` : '没有新增内容', icon: 'none' })
     this.later(() => {
+      const that = this
       wx.showModal({
         title: added ? '导入成功' : '没有新增内容',
         content: added
-          ? `已添加 ${added} 条到「自建」跟读素材${note}。去口语练习页切换「✏️ 自建」开始练习吧。`
+          ? `已添加 ${added} 条到「自建」跟读素材${note}。现在就去练一练吧。`
           : `这次没有新内容${note}。`,
-        showCancel: false,
-        success() { wx.navigateBack() }
+        // S22-15：成功后给「立即练习」直达自建轨，取消仍按原样返回。
+        cancelText: added ? '以后再说' : undefined,
+        confirmText: added ? '立即练习' : '知道了',
+        showCancel: !!added,
+        success(res) {
+          if (added && res.confirm) {
+            nav.go('/pages/speak/speak', { source: 'custom', lang: lang })
+          } else {
+            wx.navigateBack()
+          }
+        }
       })
     }, 600)
   },
