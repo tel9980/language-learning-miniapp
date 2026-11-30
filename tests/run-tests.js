@@ -3358,7 +3358,8 @@ async function runTailTests() {
     eq(todoMod.SENT_SHOW_MAX, 10, '句子到期最多展示 10 条')
     const idxSrc = read('pages/index/index.js')
     ok(/const todo = require\('\.\.\/\.\.\/utils\/todo'\)/.test(idxSrc), '首页要 require utils/todo')
-    ok(/todo\.count\(lang, !!this\.data\.isKid\)\.total/.test(idxSrc), '首页徽标要用 todo.count 的总数')
+    // S22-7：首页改用 countOnly（只计数不拼完整待办表），同时兼容旧的 count.total 口径
+    ok(/todo\.countOnly\(lang, !!this\.data\.isKid\)\.total/.test(idxSrc), '首页徽标要用 todo.countOnly 的总数（S22-7 只计数不拼装）')
     const idxWxml = read('pages/index/index.wxml')
     ok(/wx:if="\{\{todoCount > 0\}\}"/.test(idxWxml), '徽标按 todoCount 显示，不再用 dueCount')
     ok(/\{\{todoCount\}\} 项待办/.test(idxWxml), '徽标文案要显示 todoCount')
@@ -4080,4 +4081,47 @@ async function runRound22Tests() {
   const playMine = speakSrc.slice(speakSrc.indexOf('playMine()'), speakSrc.indexOf('comparePlay()'))
   ok(/if \(!that\._alive\(\)\) return/.test(playMine), 'playMine 的异步回调有卸载守卫')
   ok(/onEnded\(\) \{ if \(that\._alive\(\)\)/.test(playMine), '回放结束回调也判活')
+
+  // ---- 第二批：S22-6 只读热路径换 progressPeek ----
+  ok(/function getDueWords[\s\S]{0,200}progressPeek\(\)/.test(stSrc), 'getDueWords 只读用 progressPeek（不深拷贝）')
+  ok(/function getNewWords[\s\S]{0,200}progressPeek\(\)/.test(stSrc), 'getNewWords 只读用 progressPeek')
+  ok(/function getMasteredCount[\s\S]{0,200}progressPeek\(\)/.test(stSrc), 'getMasteredCount 只读用 progressPeek')
+  // 写路径必须仍用合并视图直接改（loadProgress，不可变语义由「写时取引用、改时 Object.assign 复制」保证）
+  const reviewBody = stSrc.slice(stSrc.indexOf('function review('), stSrc.indexOf('function review(') + 400)
+  ok(/loadProgress\(\)/.test(reviewBody), 'review 写路径仍用合并视图（只读热路径改造未污染写路径）')
+
+  // ---- S22-7 首页 countOnly + dueWords 复用 ----
+  const todoSrc = R22('utils/todo.js')
+  ok(/function countOnly/.test(todoSrc) && /countOnly: countOnly/.test(todoSrc), 'todo 暴露 countOnly（只计数不拼装）')
+  const idx22 = R22('pages/index/index.js')
+  ok(/todo\.countOnly\(lang, !!this\.data\.isKid\)\.total/.test(idx22), '首页用 countOnly 取徽标数')
+  const dueCount22 = (idx22.match(/getDueWords\(lang\)/g) || []).length
+  ok(dueCount22 <= 1, '首页 getDueWords 只扫一次（S22-7 复用 dueWords）')
+
+  // ---- S22-8 badges 快照缓存 + 切档案/导入作废 ----
+  const badgeSrc = R22('utils/badges.js')
+  ok(/function invalidate/.test(badgeSrc) && /invalidate,/.test(badgeSrc.split('module.exports')[1]), 'badges 暴露 invalidate')
+  ok(/_snapCache/.test(badgeSrc) && /snapKeyOf|_snapKey/.test(badgeSrc), 'badges 快照按 key 缓存')
+  ok(/_seenCache/.test(badgeSrc), 'badges seen 列表内存化')
+  ok(/require\('\.\/badges'\)\.invalidate\(\)/.test(profSrc), '切档案作废徽章缓存')
+  ok(/require\('\.\/badges'\)\.invalidate\(\)/.test(R22('utils/storage.js')), '导入数据作废徽章缓存')
+
+  // ---- S22-9 统计页合并 setData + 内容哈希重绘 ----
+  const statsSrc = R22('pages/stats/stats.js')
+  ok(/refresh\(this\._auxData\(\)\)/.test(statsSrc), 'onShow 辅助数据一次算好交给 refresh')
+  ok(/_auxData\(\)\s*\{/.test(statsSrc), '辅助数据抽成 _auxData')
+  ok(/Object\.assign\(\{[\s\S]*\}, aux \|\| \{\}\)/.test(statsSrc), '辅助数据合并进主 setData（7 次→1 次）')
+  ok(/_sig\(days\)/.test(statsSrc) && /_sig\(fluency\)/.test(statsSrc), 'canvas 按内容哈希决定是否重绘')
+  ok(/if \(barSig !== this\._barSig\)/.test(statsSrc) && /if \(fluSig !== this\._fluSig\)/.test(statsSrc), '数据没变跳过重绘')
+
+  // ---- S22-18 karaoke 分词结果 LRU 缓存 ----
+  const karaSrc = R22('utils/karaoke.js')
+  ok(/_tokenCache/.test(karaSrc) && /TOKEN_CACHE_MAX/.test(karaSrc), 'karaoke 分词结果有 LRU 缓存')
+  const karaTok = karaSrc.slice(karaSrc.indexOf('function tokenize'), karaSrc.indexOf('function weightOf'))
+  ok(/_tokenCache\.get\(s\)/.test(karaTok) && /_tokenCache\.set\(s, tokens\)/.test(karaTok), 'tokenize 命中缓存直接返回')
+  // 实测：同一文本两次 tokenize 返回同一数组引用（命中缓存）
+  const karaMod = require('../utils/karaoke')
+  const t1 = karaMod.tokenize('hello world test')
+  const t2 = karaMod.tokenize('hello world test')
+  ok(t1 === t2, '同一文本 tokenize 命中缓存返回缓存数组')
 }

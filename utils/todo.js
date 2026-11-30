@@ -135,4 +135,53 @@ function count(lang, isKid) {
   return { total: r.total, due: r.dueCount, wrong: r.wrongCount, focus: r.focusCount, sent: r.sentDueCount }
 }
 
-module.exports = { build: build, count: count, SENT_SHOW_MAX: SENT_SHOW_MAX, PRIORITY: PRIORITY }
+// 第二十二轮 S22-7：首页徽标只要 5 个数字，不需要拼出完整 items。
+// 口径与 build() 完全一致（同样的去重优先级、同样的 sentmore +1），只是不构造
+// label/say/sub 字符串，也不生成给列表用的对象。首页 refresh 从 build 换成它。
+function countOnly(lang, isKid) {
+  const words = kidMode.allowedWords(getWords(lang), !!isKid)
+  const prog = storage.progressPeek ? storage.progressPeek() : storage.getProgress()
+  const now = Date.now()
+  const best = {}   // sayId -> 优先级最高的 type
+  function add(id, type) {
+    if (!id) return
+    const cur = best[id]
+    if (cur === undefined || rank(type) < rank(cur)) best[id] = type
+  }
+  // 1) 到期词
+  words.forEach(function (w) {
+    const p = prog[w.id]
+    if (p && p.dueAt <= now) add(w.id, 'due')
+  })
+  // 2) 到期句子（只有前 SENT_SHOW_MAX 条进清单，与 build 一致）
+  const sentItems = sentences.getAllItems(lang)
+  const sentProg = sentenceProgress.all()
+  let sentDue = 0
+  sentItems.forEach(function (it) {
+    const p = sentProg[it.id]
+    if (p && p.dueAt && p.dueAt <= now) {
+      sentDue++
+      if (sentDue <= SENT_SHOW_MAX) add(it.id, 'sent')
+    }
+  })
+  // 3) 口语重点
+  speaking.getFocusItems(words.concat(sentItems)).forEach(function (it) { add(it.id, 'focus') })
+  // 4) 错词
+  words.forEach(function (w) {
+    const p = prog[w.id]
+    if (p && p.lapses > 0) add(w.id, 'wrong')
+  })
+  let due = 0, wrong = 0, focus = 0
+  Object.keys(best).forEach(function (k) {
+    const t = best[k]
+    if (t === 'due') due++
+    else if (t === 'wrong') wrong++
+    else if (t === 'focus') focus++
+  })
+  return {
+    total: Object.keys(best).length + (sentDue > SENT_SHOW_MAX ? 1 : 0),
+    due: due, wrong: wrong, focus: focus, sent: sentDue
+  }
+}
+
+module.exports = { build: build, count: count, countOnly: countOnly, SENT_SHOW_MAX: SENT_SHOW_MAX, PRIORITY: PRIORITY }

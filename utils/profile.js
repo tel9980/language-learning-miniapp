@@ -69,6 +69,7 @@ function switchTo(id) {
   try { require('./storage').invalidate() } catch (e) { logger.warn('[profile] 切档案落盘失败', e) }
   try { require('./speaking').invalidate() } catch (e) {}
   try { require('./practice-timer').reset() } catch (e) {}
+  try { require('./badges').invalidate() } catch (e) {}   // S22-8：徽章快照/seen 也按档案缓存
   try { wx.setStorageSync(KEY_CURRENT, id) } catch (e) { logger.warn('[profile] 写当前档案失败', e) }
   _currentCache = id
   applyMode(id)

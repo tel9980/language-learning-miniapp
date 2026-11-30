@@ -43,39 +43,43 @@ Page({
   onUnload() { pageTimers.clear(this) },
   onShow() {
     this.syncTheme()
-    this.refresh()
-    // 发音缓存体积（离线缓存 mp3 用掉了多少本地空间）
-    this.setData({ ttsCacheKb: Math.round(ttsCache.totalBytes() / 1024) })
-    // AI 查词缓存（第十六轮）：clearCache 早就写好了却没人调，用户没法自己回收。
-    // 本地最多 40 条，每条几百字节，看完的词留着也占存储。
+    // S22-9：以前这里在 refresh() 之后又发 6 次独立 setData（ttsCache/aiCache/
+    // backup/录音占用），一次进页就是 7 次 setData。改成先算好辅助数据交给
+    // refresh()，由它合并成一次大 setData。
+    this.refresh(this._auxData())
+  },
+  // 与页面主数据无关的「本地占用」类只读信息（S22-9 从 onShow 抽出）
+  _auxData() {
+    const out = {}
+    try { out.ttsCacheKb = Math.round(ttsCache.totalBytes() / 1024) } catch (e) { out.ttsCacheKb = 0 }
     try {
-      this.setData({ aiCacheCount: aiLookup.cacheInfo().count })
+      out.aiCacheCount = aiLookup.cacheInfo().count
     } catch (e) {
-      this.setData({ aiCacheCount: 0 })
+      out.aiCacheCount = 0
     }
-    // 上次备份时间（第十六轮）：storage 会被「清理缓存/换手机/卸载重装」清掉，
-    // 但以前界面上完全看不出「我到底备份过没有」。
-    this.setData({ backupText: this.buildBackupText() })
-    // 录音占用（第十轮）：录音才是 6MB 的大头，之前一点都不显示
+    out.backupText = this.buildBackupText()
     try {
       const ru = recordings.usage()
       // wxml 里不能用方法调用（{{x.toFixed(1)}} 会被编译成「unexpected token .」），
       // 所有格式化都在这里算好，模板只做字符串拼接。
       const mb = ru.bytes / 1048576
       const size = mb >= 1 ? mb.toFixed(1) : (ru.bytes / 1024).toFixed(2)
-      this.setData({
-        recCount: ru.count,
-        recKb: Math.round(ru.bytes / 1024),
-        recMaxMb: Math.round(ru.maxBytes / 1048576),
-        // 条数上限也要露出来（第十三轮）：超出 30 条会挤掉最旧的一条，
-        // 但界面上从来没说过有 30 条这个上限，用户只会觉得录音自己消失了。
-        recText: ru.count > 0
-          ? ru.count + ' / ' + ru.maxKeep + ' 条 · ' + size + ' MB / ' + Math.round(ru.maxBytes / 1048576) + ' MB'
-          : '还没录过（上限 ' + ru.maxKeep + ' 条）'
-      })
+      out.recCount = ru.count
+      out.recKb = Math.round(ru.bytes / 1024)
+      out.recMaxMb = Math.round(ru.maxBytes / 1048576)
+      // 条数上限也要露出来（第十三轮）：超出 30 条会挤掉最旧的一条，
+      // 但界面上从来没说过有 30 条这个上限，用户只会觉得录音自己消失了。
+      out.recText = ru.count > 0
+        ? ru.count + ' / ' + ru.maxKeep + ' 条 · ' + size + ' MB / ' + Math.round(ru.maxBytes / 1048576) + ' MB'
+        : '还没录过（上限 ' + ru.maxKeep + ' 条）'
     } catch (e) { logger.warn('[stats] 读取录音占用失败', e) }
+    return out
   },
-  refresh() {
+  // 数据没变就不重画 canvas（S22-9）：原来每次 onShow 都无条件 drawChart +
+  // drawFluencyChart，两遍全量重绘，进一次统计页就画一次，即使一条数据没变。
+  // 主题切换也要重画（配色变了），所以把 darkMode 并进哈希键。
+  _sig(arr) { return (this.data.darkMode ? 'd|' : 'l|') + JSON.stringify(arr) },
+  refresh(aux) {
     const lang = storage.getCurrentLang()
     const stats = storage.getStats()
     const prog = storage.getProgress()
@@ -172,7 +176,10 @@ Page({
 
     const shareSen = this._pickShareSentence(storage.getCurrentLang())
     const practiceMin = Math.round(storage.getPracticeSeconds() / 60)
-    this.setData({
+    // S22-9：把 onShow 抽出的辅助数据（ttsCache/aiCache/backup/录音占用）
+    // 合并进这一次 setData，进页从 7 次 setData 降到 1 次。
+    // 其他 refresh() 调用点（:431/:445/:456）不传 aux，用空对象兜底。
+    this.setData(Object.assign({
       stats, accuracy, levels, days, speak, fluency,
       calendar: cal, badges, unlockedCount, shareTitle: shareTitle,
       shareSentenceText: shareSen ? shareSen.text : '',
@@ -187,7 +194,13 @@ Page({
       kidTip: practiceMin >= 30 ? '今天够啦，休息一下，明天再来。'
         : (practiceMin >= 15 ? '已经 15 分钟了，看看远处，让眼睛歇一会儿。'
           : '慢慢来，每天十分钟就很好。')
-    }, () => { this.drawChart(); this.drawFluencyChart() })
+    }, aux || {}), () => {
+      // S22-9：canvas 全量重绘很贵，数据没变就跳过。主题切换靠 _sig 里的 darkMode 触发。
+      const barSig = this._sig(days)
+      const fluSig = this._sig(fluency)
+      if (barSig !== this._barSig) { this._barSig = barSig; this.drawChart() }
+      if (fluSig !== this._fluSig) { this._fluSig = fluSig; this.drawFluencyChart() }
+    })
   },
   // 设备像素比只取一次：wx.getSystemInfoSync 已废弃，且每次重画都调一次是浪费。
   // 新版基础库有 wx.getWindowInfo / wx.getDeviceInfo，老版本回退到 getSystemInfoSync。

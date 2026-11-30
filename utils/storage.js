@@ -484,8 +484,11 @@ function trimDaily(daily) {
 }
 
 // 取待复习词：已学过且 dueAt <= 现在
+// 第二十二轮 S22-6：以下三个只读热路径改用 progressPeek()，省掉 clone 全表。
+// 它们只判断 p.dueAt / p.level / p 是否存在，绝不修改返回值，换成 peek 不改变语义。
+// 写路径（review/quizAnswer/markKnown）仍走 getProgress() 的不可变副本。
 function getDueWords(lang) {
-  const prog = getProgress()
+  const prog = progressPeek()
   const words = getWords(lang)
   const now = Date.now()
   return words.filter(w => {
@@ -513,7 +516,7 @@ function rankedWords(words) {
 }
 
 function getNewWords(lang, limit, category) {
-  const prog = getProgress()
+  const prog = progressPeek()   // S22-6：只读 prog[id] 存在性
   const words = getWords(lang)
   const out = []
   const ordered = rankedWords(words)   // 已按词频排好，这里只是过滤，O(n) 不再排序
@@ -759,7 +762,7 @@ function markKidRestSeen(step) {
 
 // 掌握度：level>=4 视为掌握
 function getMasteredCount(lang) {
-  const prog = getProgress()
+  const prog = progressPeek()   // S22-6：只读 p.level
   return getWords(lang).filter(w => prog[w.id] && prog[w.id].level >= 4).length
 }
 
@@ -849,6 +852,8 @@ function importData(data) {
   if (data.reminder && ver >= 4) {
     try { wx.setStorageSync('lp_reminder_v1', data.reminder) } catch (e) { logger.warn('[storage] 导入提醒偏好失败', e) }
   }
+  // S22-8：导入会大幅改变掌握数/口语数，徽章快照缓存必须作废，否则解锁提示对不上
+  try { require('./badges').invalidate() } catch (e) {}
   return { ok: true, version: ver }
 }
 

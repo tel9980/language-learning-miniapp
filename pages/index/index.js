@@ -78,10 +78,13 @@ Page({
     const today = storage.getToday()
     // 儿童模式下首页的「N 待复习」要和学习页真正能练到的数量一致，
     // 否则会写「5 待复习」、点进去一条都没有（见 utils/kid-mode.js）
-    // 单词学习入口的「N 待复习」：只对到期词负责，所以还是只数词
-    const dueCount = kidMode.allowedWords(storage.getDueWords(lang), !!this.data.isKid).length
-    // 今日待练入口的「N 项待办」：到期词 + 错词 + 口语重点 + 到期句子，去重后
-    const todoCount = todo.count(lang, !!this.data.isKid).total
+    // 单词学习入口的「N 待复习」：只对到期词负责，所以还是只数词。
+    // S22-7：getDueWords 全量扫描只做一次，下面 dueCount 和儿童插画共用同一数组。
+    const dueWords = kidMode.allowedWords(storage.getDueWords(lang), !!this.data.isKid)
+    const dueCount = dueWords.length
+    // 今日待练入口的「N 项待办」：到期词 + 错词 + 口语重点 + 到期句子，去重后。
+    // S22-7：首页只要数字，用 countOnly 不再拼完整 items（原来 build 要构造并排序整表）。
+    const todoCount = todo.countOnly(lang, !!this.data.isKid).total
     const mastered = storage.getMasteredCount(lang)
     const dailyGoal = storage.getSettings().dailyGoal || 20
     const goalPercent = Math.min(100, Math.round(today.reviewed / dailyGoal * 100))
@@ -117,7 +120,7 @@ Page({
     // 走同一套 kid-illustration 映射；成人模式 kidHero 永远是 null，整块不渲染。
     let kidHero = null
     if (this.data.isKid) {
-      const dueWords = kidMode.allowedWords(storage.getDueWords(lang), true)
+      // S22-7：复用上面已算好的 dueWords（儿童模式下过滤条件相同），不再扫第二遍
       const first = dueWords[0] || (storage.getNewWords(lang, 1) || [])[0] || null
       if (first) {
         const art = kidArt.artOf(first, true)

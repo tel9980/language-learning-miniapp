@@ -22,15 +22,35 @@ const KANJI_RE = /[\u4e00-\u9fff]/
 function hasKana(text) { return KANA_RE.test(String(text || '')) }
 function isJapaneseish(text) { return hasKana(text) || KANJI_RE.test(String(text || '')) }
 
+// S22-18：tokenize 结果缓存（LRU 200）。同一句台词在 AB 复读里每 400ms
+// 就切一次词，日语还要跑 TinySegmenter（冷 3.06ms / 热 0.25ms）。切词结果
+// 只跟文本有关，缓存下来反复用，数组由调用方只读（toView/toPlain 都新建数组）。
+const _tokenCache = new Map()
+const TOKEN_CACHE_MAX = 200
 function tokenize(text) {
   const s = String(text || '').trim()
   if (!s) return []
+  const hit = _tokenCache.get(s)
+  if (hit) {
+    // LRU：命中后挪到末尾，淘汰时删最旧的
+    _tokenCache.delete(s)
+    _tokenCache.set(s, hit)
+    return hit
+  }
+  let tokens
   if (hasKana(s)) {
     // 含假名 → 日语，用形态切分；标点会被单独切成 token，高亮时正好停顿一下
-    return jpSegmenter().segment(s)
+    tokens = jpSegmenter().segment(s)
       .map(function (t) { return String(t).trim() }).filter(Boolean)
+  } else {
+    tokens = s.split(/\s+/).filter(Boolean)
   }
-  return s.split(/\s+/).filter(Boolean)
+  _tokenCache.set(s, tokens)
+  if (_tokenCache.size > TOKEN_CACHE_MAX) {
+    const oldest = _tokenCache.keys().next().value
+    _tokenCache.delete(oldest)
+  }
+  return tokens
 }
 
 // 单个 token 的时长权重：日语按字符数（音拍近似），英语按字母数字数

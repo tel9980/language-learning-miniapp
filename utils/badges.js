@@ -31,25 +31,55 @@ function seenKey() {
   try { return profile.nsKey(KEY) } catch (e) { return KEY }
 }
 
+// seen 列表也内存化（S22-8）：原来每次 check() 都同步 getStorageSync 一次。
+// 只在首次读取或切档案后读盘；有新解锁才写回。
 function readSeen() {
+  const k = seenKey()
+  if (_seenKey === k && _seenCache !== null) return _seenCache
   try {
-    const v = wx.getStorageSync(seenKey())
-    if (Array.isArray(v)) return v
-    if (typeof v === 'string' && v) {
-      const arr = JSON.parse(v)
-      return Array.isArray(arr) ? arr : []
+    const v = wx.getStorageSync(k)
+    let arr = null
+    if (Array.isArray(v)) arr = v
+    else if (typeof v === 'string' && v) {
+      const parsed = JSON.parse(v)
+      if (Array.isArray(parsed)) arr = parsed
     }
+    _seenKey = k
+    _seenCache = arr
+    return arr
   } catch (e) {}
+  _seenKey = k
+  _seenCache = null
   return null   // null = 从来没记过（首次运行）
 }
 
 function writeSeen(ids) {
-  try { wx.setStorageSync(seenKey(), ids) } catch (e) {}
+  _seenKey = seenKey()
+  _seenCache = ids
+  try { wx.setStorageSync(_seenKey, ids) } catch (e) {}
 }
 
-// 拼 achievements.compute() 需要的数据。字段来源与 pages/stats/stats.js 保持一致，
-// 两处算出来的徽章状态必须相同，否则统计页显示已解锁、这里却不提示。
-function snapshot() {
+// 档案切换 / 数据导入后作废内存缓存（snapshot 与 seen 都跟档案走）
+function invalidate() {
+  _snapCache = null
+  _snapKey = ''
+  _seenCache = null
+  _seenKey = ''
+}
+
+// 第二十二轮 S22-8：snapshot() 里有 getMasteredCount（全表深拷贝）+ getSummary +
+// recordings.list，而翻 20 张卡每个评分路径都会调 check() 一次。四个徽章数值
+// 在两次评分之间几乎不变，没必要每次重算。按 achievements.compute 实际读的
+// 6 个字段拼缓存键：键没变直接复用上次快照和解锁判定结果。
+let _snapCache = null
+let _snapKey = ''
+let _seenCache = null
+let _seenKey = ''
+
+function snapKeyOf(s) {
+  return [s.speakTimes, s.fluent, s.streak, s.mastered, s.dialogues, s.recordings].join('|')
+}
+function rawSnapshot() {
   const stats = storage.getStats()
   const lang = storage.getCurrentLang()
   // 和 pages/stats/stats.js 的组法完全一致（那里是 getWords(lang) + sentences.getAllItems(lang)）。
@@ -65,6 +95,14 @@ function snapshot() {
     dialogues: speak.dialogues,
     recordings: recordings.list().length
   }
+}
+function snapshot() {
+  const s = rawSnapshot()
+  const k = snapKeyOf(s)
+  if (_snapKey === k && _snapCache) return _snapCache
+  _snapKey = k
+  _snapCache = s
+  return s
 }
 
 // 检查并提示。返回新解锁的徽章数组（给测试用）。
@@ -129,4 +167,4 @@ function storyOf(id) {
   return '你在 ' + (s.when || '') + ' 解锁了「' + (s.name || id) + '」'
 }
 
-module.exports = { check, snapshot, storyOf, KEY, STORY_KEY }
+module.exports = { check, snapshot, storyOf, invalidate, KEY, STORY_KEY }
