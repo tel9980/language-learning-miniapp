@@ -4152,4 +4152,28 @@ async function runRound22Tests() {
   ok(/nav\.takeIntent\('pages\/stats\/stats'\)/.test(statsSrc22), '统计页 onShow 取走意图')
   ok(/intent\.scroll === 'backup'/.test(statsSrc22) && /wx\.pageScrollTo\(\{ selector: '\.data-card'/.test(statsSrc22),
     '带 backup 意图时滚到 .data-card 备份卡')
+
+  // ---- S22-11 任务达成庆祝 + S22-12 今日星星 ----
+  const spkSrc22 = R22('pages/speak/speak.js')
+  const spkWxml22 = R22('pages/speak/speak.wxml')
+  const spkWxss22 = R22('pages/speak/speak.wxss')
+  // S22-11：passed false→true 检测 + 儿童文案 + 分享出口
+  const rmStart22 = spkSrc22.indexOf('_refreshMission() {')
+  const refreshBody22 = spkSrc22.slice(rmStart22, spkSrc22.indexOf('// i+1 智能难度', rmStart22))
+  ok(/const passed = missions\.check/.test(refreshBody22), '任务判定抽成 passed 变量')
+  ok(/passed && !wasDone/.test(refreshBody22) && /this\.data\.isKid/.test(refreshBody22),
+    'passed 由 false→true 才弹庆祝，且分儿童/成人文案')
+  ok(/missionCelebrate: true/.test(refreshBody22) && /missionCelebrate: false/.test(refreshBody22),
+    '庆祝横幅有显示与自动收起')
+  ok(/class="mission-celebrate"/.test(spkWxml22) && /open-type="share"/.test(spkWxml22),
+    '庆祝横幅渲染 + 分享战绩出口')
+  ok(/\.mission-celebrate/.test(spkWxss22) && /calc\(30rpx \* var\(--fs, 1\) \* var\(--kid, 1\)\)/.test(spkWxss22),
+    '庆祝横幅字号走 fs/kid 缩放')
+  // S22-12：星星改今日值（speaking.getToday().good），不再用生涯 totalCorrect
+  ok(/speaking\.getToday\(\)\.good/.test(spkSrc22), 'onShow 星星取今日 good')
+  const rateBody22 = spkSrc22.slice(spkSrc22.indexOf('rate(e) {'), spkSrc22.indexOf('// F4：今日一句'))
+  ok(/speaking\.getToday\(\)\.good/.test(rateBody22) && !/stars \|\| 0\) \+ 1/.test(rateBody22),
+    '答对后星星取权威今日值（不再内存 +1）')
+  ok(/\[5, 10, 20\]\.indexOf\(todayGood\)/.test(rateBody22), '5/10/20 颗里程碑提示')
+  ok(/今日 \{\{stars\}\} 颗星/.test(spkWxml22), '星星标签改「今日」（不再是「已得/生涯」）')
 }

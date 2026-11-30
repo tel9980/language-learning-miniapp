@@ -51,7 +51,7 @@ Page({
     adaptiveOn: false, adaptiveLevel: '',   // i+1 智能难度：只练「高一级」的素材
     maskOn: false, masked: true,            // 遮罩复习：先盲听盲说，点开才看原文
     // 情景对话任务制：当前场景的小目标 + 过关状态
-    mission: null, missionDone: false,
+    mission: null, missionDone: false, missionCelebrate: false, missionCelebrateTitle: '',
     // 统一流利度反馈（机评/AI/自评归一成「等级 + 一句可执行建议」）
     fluency: null,
     queueLen: 0, dots: [], index: 0, current: null, longWord: false,
@@ -138,7 +138,9 @@ Page({
       isKid: kid,
       aiAllowed: !kid || storage.getKidAiUnlocked(),
       scoreSupported: !kid && speechScore.isSupported(storage.getCurrentLang()),
-      stars: storage.getStats().totalCorrect || 0
+      // S22-12：「星星」改为今日星星（当天读对的句数），不是生涯总数——
+      // 生涯数字在 onShow 里被权威数据覆盖，用户看不到刚得的那一颗。
+      stars: (speaking.getToday().good || 0)
     })
     practiceTimer.start(kid)
     // 屏幕常亮（第十一轮）：跟读时手不动，最容易息屏，一息屏录音就断
@@ -293,9 +295,9 @@ Page({
 
   // 情景对话任务制：进组时按场景名配一个小目标，并按已练台词算是否过关
   _refreshMission() {
-    if (this.data.track !== 'dialogue') { this.setData({ mission: null, missionDone: false }); return }
+    if (this.data.track !== 'dialogue') { this.setData({ mission: null, missionDone: false, missionCelebrate: false }); return }
     const name = this._sceneName()
-    if (!name) { this.setData({ mission: null, missionDone: false }); return }
+    if (!name) { this.setData({ mission: null, missionDone: false, missionCelebrate: false }); return }
     const lines = this._queue.map(function (q) { return { id: q.id } })
     // 台词（dl_ 前缀）的复习记录写在 sentence-progress 的独立表里（见 _reviewItem
     // 的分流），不在 storage 的单词 FSRS 表 —— 以前读错表，passed 恒为 false。
@@ -310,9 +312,20 @@ Page({
       progress[l.id] = p
       if (typeof p.lastQ === 'number') reviews[l.id] = p.lastQ
     })
+    const passed = missions.check(lines, progress, reviews).passed
+    // S22-11：passed 由 false→true 的那一刻弹庆祝横幅 + 分享出口（只弹一次，不每次进页都弹）。
+    const wasDone = !!this.data.missionDone
+    if (passed && !wasDone && this.data.current) {
+      const m = missions.missionFor(name)
+      const title = this.data.isKid
+        ? ('🎉 太棒了！任务完成：' + m.goal)
+        : ('🏅 任务达成：' + m.goal)
+      this.setData({ missionCelebrate: true, missionCelebrateTitle: title })
+      this.later(() => this.setData({ missionCelebrate: false }), 4000)
+    }
     this.setData({
       mission: missions.missionFor(name),
-      missionDone: missions.check(lines, progress, reviews).passed
+      missionDone: passed
     })
   },
 
@@ -1086,12 +1099,20 @@ Page({
       : (['已加入重点复练 💪', '不错，继续！', '很流利，赞！'][q] || '已记录')
     wx.showToast({ title: msg, icon: 'none' })
 
-    // 儿童模式：答好给星星动画奖励
+    // 儿童模式：答好给星星动画奖励。
+    // S22-12：stars 直接取今日权威值（speaking.record 上面已经把 good+1 写进去了），
+    // 不再用内存 +1——那样下次 onShow 用今日值覆盖时会「少一颗」。
     const addUpdate = {}
     if (this.data.isKid && q >= 1) {
+      const todayGood = speaking.getToday().good || 0
       addUpdate.showStar = true
-      addUpdate.stars = (this.data.stars || 0) + 1
+      addUpdate.stars = todayGood
       this.later(() => this.setData({ showStar: false }), 1200)
+      // 5/10/20 颗给一次里程碑鼓励（只在这三个点弹，不每颗都弹）
+      if ([5, 10, 20].indexOf(todayGood) >= 0) {
+        const msgs = { 5: '5 颗星啦，真棒！', 10: '10 颗星！你是小达人 🎉', 20: '20 颗星！太厉害了 🏆' }
+        this.later(() => wx.showToast({ title: msgs[todayGood], icon: 'none' }), 1300)
+      }
     }
     this.setData(Object.assign({
       justRated: true,

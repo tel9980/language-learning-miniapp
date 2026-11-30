@@ -303,6 +303,23 @@
 .mission-goal { margin-top: 8rpx; line-height: 1.6; font-size: calc(26rpx * var(--fs, 1) * var(--kid, 1)); }
 .mission-success { margin-top: 6rpx; color: var(--ink-2); font-size: calc(22rpx * var(--fs, 1) * var(--kid, 1)); }
 
+/* S22-11：任务达成庆祝横幅（false→true 那一刻出现，4 秒后收起） */
+.mission-celebrate {
+  margin: 20rpx 0; padding: 24rpx; text-align: center;
+  background: linear-gradient(135deg, #FFF3D6, #FFE9C7);
+  border: 2rpx solid #F5A623; border-radius: 18rpx;
+}
+.mc-title { font-size: calc(30rpx * var(--fs, 1) * var(--kid, 1)); font-weight: 700; color: #A35A00; }
+.mc-sub { margin-top: 8rpx; font-size: calc(23rpx * var(--fs, 1) * var(--kid, 1)); color: #8A6B3A; }
+.mc-share {
+  margin-top: 16rpx; display: inline-block; background: #C25A1C; color: #fff;
+  font-size: calc(25rpx * var(--fs, 1) * var(--kid, 1)); padding: 12rpx 32rpx; border-radius: 999rpx;
+  border: none; line-height: 1.4;
+}
+.theme-dark .mission-celebrate { background: #3E3324; border-color: #E9B45C; }
+.theme-dark .mc-title { color: #F0C070; }
+.theme-dark .mc-sub { color: #C9A96E; }
+
 /* 遮罩复习 */
 .mask-cover {
   margin: 20rpx 0; padding: 56rpx 28rpx; text-align: center;

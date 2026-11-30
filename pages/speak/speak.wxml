@@ -34,7 +34,7 @@
       </view>
       <view class="today-badge">今日 {{todayCount}} 次</view>
     </view>
-    <view class="star-bar" wx:if="{{isKid}}">⭐ 已得 {{stars}} 颗星</view>
+    <view class="star-bar" wx:if="{{isKid}}">⭐ 今日 {{stars}} 颗星</view>
 
     <!-- 跟读类型切换 -->
     <view class="track-tabs">
@@ -106,6 +106,13 @@
     <view class="kid-art" wx:if="{{art}}">
       <view class="kid-art-emoji">{{art.emoji}}</view>
       <view class="kid-art-hint">{{art.hint}}</view>
+    </view>
+
+    <!-- S22-11：任务达成瞬间的庆祝横幅（passed 由 false→true 才弹，4 秒后自动收起） -->
+    <view class="mission-celebrate" wx:if="{{missionCelebrate}}">
+      <view class="mc-title">{{missionCelebrateTitle}}</view>
+      <view class="mc-sub">把这份战绩分享给朋友，一起练</view>
+      <button class="mc-share" open-type="share" aria-role="button">📤 分享战绩</button>
     </view>
 
     <!-- 情景对话任务制：每组对话配一个小目标 -->
