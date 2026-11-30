@@ -35,6 +35,18 @@
 .result-accuracy { font-size: calc(96rpx * var(--fs, 1) * var(--kid, 1)); font-weight: 800; color: var(--brand-ink); margin-top: 24rpx; }
 .result-sub { font-size: calc(24rpx * var(--fs, 1) * var(--kid, 1)); color: var(--ink-2); }
 .result-detail { font-size: calc(26rpx * var(--fs, 1) * var(--kid, 1)); margin-top: 24rpx; }
+/* S22-13 连对条 + 结果页纵向对比 */
+.combo-bar {
+  margin: calc(12rpx * var(--fs, 1)) auto 0; width: fit-content;
+  padding: calc(6rpx * var(--fs, 1)) calc(20rpx * var(--fs, 1)); border-radius: 999rpx;
+  background: #FFF3D6; color: #A35A00; font-weight: 700;
+  font-size: calc(24rpx * var(--fs, 1) * var(--kid, 1));
+}
+.result-delta {
+  margin-top: 16rpx; font-size: calc(25rpx * var(--fs, 1) * var(--kid, 1));
+  color: var(--brand-ink); font-weight: 600;
+}
+.theme-dark .combo-bar { background: #3E3324; color: #F0C070; }
 .quiz-hint { margin-top: 8rpx; }
 .ai-quiz-row { display: flex; align-items: center; gap: 16rpx; margin-top: 16rpx; flex-wrap: wrap; }
 .ai-quiz-btn { font-size: calc(22rpx * var(--fs, 1) * var(--kid, 1)); padding: 6rpx 20rpx; }

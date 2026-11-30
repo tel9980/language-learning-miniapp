@@ -8,6 +8,7 @@ const localAudio = require('../../utils/local-audio')
 const kidMode = require('../../utils/kid-mode')
 const practiceTimer = require('../../utils/practice-timer')
 const feedback = require('../../utils/feedback')
+const comboUtil = require('../../utils/combo')
 const pageTimers = require('../../utils/page-timers')
 const badges = require('../../utils/badges')
 const textFit = require('../../utils/text-fit')
@@ -180,15 +181,11 @@ Page({
     }
     // 第十五轮：答对/答错给一下触觉反馈（以前只有口语页有，安静地评完一张卡像没点上）
     if (q === 0) feedback.warn(); else feedback.success()
-    // Combo（第二十轮 F6）：连对只是静默翻卡，手感全无。这里累计连续「记得」，
-    // 答错归零；5 / 10 / 20 连对弹一次轻提示。纯本机计数，不落盘、不上传。
-    const combo = q === 0 ? 0 : (this._combo || 0) + 1
-    this._combo = combo
-    if (combo > 0 && (combo % 5 === 0)) {
-      feedback.success()
-      wx.showToast({ title: combo + ' 连对！手感正好 🔥', icon: 'none' })
-    }
-    this.setData({ combo: combo >= 2 ? combo : 0 })
+    // Combo（第二十轮 F6 / S22-13 抽公共模块）：连对只是静默翻卡，手感全无。
+    // 累计连续「记得」，答错归零；5 / 10 / 20 连对弹一次轻提示。
+    // 计数与文案现在由 utils/combo.js 统一，测验/听写也接同一个出口。
+    const combo = comboUtil.bump(this, q !== 0)
+    this.setData({ combo: combo })
     // 徽章解锁提示（第十二轮）：以前只有统计页会算徽章，解锁了当时看不到
     badges.check()
     this._advance()

@@ -12,6 +12,7 @@
         <view class="muted">{{index+1}} / {{total}}</view>
       </view>
       <view class="progress-track"><view class="progress-fill" style="width:{{progress}}%"></view></view>
+      <view class="combo-bar" wx:if="{{combo >= 2}}">🔥 {{combo}} 连对</view>
       <view class="muted hint">听发音，把听到的内容写下来。标点和大小写不计较。</view>
       <view class="muted dlg-meta" wx:if="{{mode==='dlg'}}">{{current.scene}}<text wx:if="{{current.role}}"> · {{current.role}}</text></view>
 
@@ -52,6 +53,7 @@
     <view class="result-accuracy">{{accuracy}}%</view>
     <view class="result-sub">正确率</view>
     <view class="result-detail">写对 {{correctCount}} 题 · 共 {{total}} 题</view>
+    <view class="result-delta" wx:if="{{lastDelta !== null}}">{{lastDelta > 0 ? '📈 比上次多对 ' + lastDelta + ' 题' : (lastDelta < 0 ? '比上次少对 ' + (-lastDelta) + ' 题，再来一次就追回来' : '和上次打平，稳住')}}</view>
     <view class="result-detail">写错的已经按「忘了」记进复习计划，明天会更早出现</view>
     <button class="btn-primary result-btn" bindtap="restart">再来一轮</button>
     <button class="btn-ghost result-btn" bindtap="goLearn">去学新词</button>

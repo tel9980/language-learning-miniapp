@@ -42,6 +42,21 @@
   </view>
 
   <view class="card chart-card">
+    <view class="section-title">🎯 累计流利度 <text class="muted">（共 {{fluencyTiers.total}} 次）</text></view>
+    <view class="tier-bar">
+      <view class="tier-seg tiro" style="width:{{fluencyTiers.tiroPct}}%"></view>
+      <view class="tier-seg proficiens" style="width:{{fluencyTiers.proficiensPct}}%"></view>
+      <view class="tier-seg peritus" style="width:{{fluencyTiers.peritusPct}}%"></view>
+    </view>
+    <view class="tier-legend">
+      <view class="tier-item"><text class="dot tiro"></text>生疏 {{fluencyTiers.tiro}}</view>
+      <view class="tier-item"><text class="dot proficiens"></text>一般 {{fluencyTiers.proficiens}}</view>
+      <view class="tier-item"><text class="dot peritus"></text>流利 {{fluencyTiers.peritus}}</view>
+    </view>
+    <view class="tier-banner" wx:if="{{tierBanner}}">{{tierBanner}}</view>
+  </view>
+
+  <view class="card chart-card">
     <view class="section-title">近 14 天口语流利度 <text class="muted">（流利数 ÷ 练习数）</text></view>
     <view class="chart-wrap">
       <canvas type="2d" id="fluencyChart" class="chart" aria-role="img" aria-label="近 14 天口语流利度折线图"></canvas>

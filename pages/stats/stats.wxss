@@ -5,6 +5,24 @@
 .chart-card, .levels-card, .goal-card, .data-card, .speak-card, .calendar-card, .badges-card, .settings-card { margin-bottom: 24rpx; }
 .section-title { font-size: calc(30rpx * var(--fs, 1) * var(--kid, 1)); font-weight: 700; margin-bottom: 24rpx; }
 .muted { font-size: calc(24rpx * var(--fs, 1) * var(--kid, 1)); color: var(--ink-2); line-height: 1.6; }
+/* S22-14 累计流利度三段占比条 */
+.tier-bar { display: flex; width: 100%; height: 28rpx; border-radius: 999rpx; overflow: hidden; background: #EEF0F5; }
+.tier-seg { height: 100%; transition: width 0.3s; }
+.tier-seg.tiro { background: #E9B45C; }
+.tier-seg.proficiens { background: #6C8CE0; }
+.tier-seg.peritus { background: #3FB27F; }
+.tier-legend { display: flex; margin-top: 20rpx; }
+.tier-item { flex: 1; font-size: calc(23rpx * var(--fs, 1) * var(--kid, 1)); color: var(--ink-2); }
+.dot { display: inline-block; width: 18rpx; height: 18rpx; border-radius: 50%; margin-right: 8rpx; }
+.dot.tiro { background: #E9B45C; }
+.dot.proficiens { background: #6C8CE0; }
+.dot.peritus { background: #3FB27F; }
+.tier-banner {
+  margin-top: 20rpx; padding: 16rpx 20rpx; border-radius: 12rpx;
+  background: #E8F7EF; color: #1E7A55; font-size: calc(25rpx * var(--fs, 1) * var(--kid, 1));
+}
+.theme-dark .tier-banner { background: #1B3329; color: #4ADE9B; }
+.theme-dark .tier-bar { background: #2E3648; }
 .row.between { display: flex; justify-content: space-between; align-items: center; }
 .speak-stats { display: flex; }
 .speak-item { flex: 1; text-align: center; }

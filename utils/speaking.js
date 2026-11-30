@@ -117,6 +117,13 @@ function record(itemId, q, score) {
   const d = daily[tk] || { count: 0, good: 0 }
   d.count += 1
   if (q >= 1) d.good += 1
+  // S22-14：三级流利度分档累计（生疏/一般/流利），与单句卡的 fluency 三级同口径。
+  // 存在 daily 里，统计页能汇总出「累计流利度」分布；旧记录没有 tiers 字段则忽略。
+  const tiers = d.tiers || { tiro: 0, proficiens: 0, peritus: 0 }
+  if (q === 0) tiers.tiro += 1
+  else if (q === 1) tiers.proficiens += 1
+  else tiers.peritus += 1
+  d.tiers = tiers
   daily[tk] = d
 
   writeDeferred(KEY_RECORDS, records)
@@ -128,6 +135,20 @@ function record(itemId, q, score) {
 function getRecords() { return read(KEY_RECORDS, {}) }
 function getFocus() { return read(KEY_FOCUS, {}) }
 function getDaily() { return read(KEY_DAILY, {}) }
+
+// S22-14：累计三级流利度分布（全时段），供统计页展示占比
+function getFluencyTiers() {
+  const daily = getDaily()
+  const out = { tiro: 0, proficiens: 0, peritus: 0 }
+  Object.keys(daily).forEach(function (k) {
+    const t = daily[k] && daily[k].tiers
+    if (!t) return
+    out.tiro += t.tiro || 0
+    out.proficiens += t.proficiens || 0
+    out.peritus += t.peritus || 0
+  })
+  return out
+}
 
 // 今日口语统计：练习数、流利数
 function getToday() {
@@ -181,6 +202,6 @@ function importData(data) {
 }
 
 module.exports = {
-  record, getRecords, getFocus, getDaily, getToday, getFocusItems, getFocusWords,
+  record, getRecords, getFocus, getDaily, getToday, getFluencyTiers, getFocusItems, getFocusWords,
   getSummary, exportData, importData, invalidate, flush
 }

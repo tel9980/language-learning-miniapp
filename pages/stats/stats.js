@@ -147,6 +147,22 @@ Page({
     const speak = speaking.getSummary(lang, allSpeakingItems)
     const cal = achievements.calendar(daily, speakDaily, 28)
 
+    // S22-14：累计三级流利度分布（生疏/一般/流利），统计页给出占比条。
+    // 三段口径与单句卡的 fluency 三级一致，数据由 speaking.record 写入 daily。
+    const tiers = speaking.getFluencyTiers()
+    const tierTotal = tiers.tiro + tiers.proficiens + tiers.peritus
+    const fluencyTiers = {
+      tiro: tiers.tiro, proficiens: tiers.proficiens, peritus: tiers.peritus,
+      total: tierTotal,
+      tiroPct: tierTotal ? Math.round(tiers.tiro / tierTotal * 100) : 0,
+      proficiensPct: tierTotal ? Math.round(tiers.proficiens / tierTotal * 100) : 0,
+      peritusPct: tierTotal ? Math.round(tiers.peritus / tierTotal * 100) : 0
+    }
+    // 升级横幅：流利（peritus）首次过半时给一句鼓励（只展示，不做存档）
+    const tierBanner = tierTotal >= 5 && tiers.peritus / tierTotal >= 0.5
+      ? '🏆 说流利的比例过半啦，继续保持！'
+      : ''
+
     // 近 14 天口语流利度趋势：每天 流利数/练习数
     const fluency = []
     for (let i = 13; i >= 0; i--) {
@@ -190,6 +206,7 @@ Page({
     // 其他 refresh() 调用点（:431/:445/:456）不传 aux，用空对象兜底。
     this.setData(Object.assign({
       stats, accuracy, levels, days, speak, fluency,
+      fluencyTiers: fluencyTiers, tierBanner: tierBanner,
       calendar: cal, badges, unlockedCount, shareTitle: shareTitle,
       shareSentenceText: shareSen ? shareSen.text : '',
       shareSentenceCn: shareSen ? (shareSen.cn || '') : '',

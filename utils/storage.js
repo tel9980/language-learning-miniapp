@@ -397,6 +397,14 @@ function setComebackSeen(last) {
   s.comebackTipAt = Date.now()
   write(KEY_SETTINGS, s)
 }
+// S22-13：每轮练习的「上次答对数」，供测验/听写结果页做纵向对比
+// （「比上次多对 N 题」）。存在本档案 settings 里，跨档案不串。
+function getRoundLast(kind) { return Number(getSettings()['roundLast_' + kind]) || 0 }
+function setRoundLast(kind, n) {
+  const s = getSettings()
+  s['roundLast_' + kind] = Math.max(0, Number(n) || 0)
+  write(KEY_SETTINGS, s)
+}
 // AI 听音评测需要把录音上传，必须用户亲口同意一次才记下来（问过一次就不再问）
 function setAiEvalAgreed(v) { const s = getSettings(); s.aiEvalAgreed = !!v; write(KEY_SETTINGS, s) }
 // 声纹授权：微信审核要求「独立的《声纹授权协议》+ 取得用户授权同意后才能采集」。
@@ -873,6 +881,7 @@ module.exports = {
   addPracticeSeconds, getPracticeSeconds, getGuardianAgreed, setGuardianAgreed, getKidAiUnlocked, setKidAiUnlocked, kidRestSeen, markKidRestSeen, getFirstTipClosed, setFirstTipClosed, getKidPrivacySeen, setKidPrivacySeen, getPracticeDayCount,
   getLastBackupAt, setLastBackupAt, getBackupTipAt, setBackupTipAt,
   getComebackFor, getComebackTipAt, setComebackSeen,
+  getRoundLast, setRoundLast,
   getCustomItems, addCustomItems, removeCustomItem, clearCustomItems, CUSTOM_MAX,
   getProgress, getStats, getDaily, getDueWords, getNewWords, getToday,
   review, quizAnswer, getMasteredCount, INTERVALS, clearLapse,

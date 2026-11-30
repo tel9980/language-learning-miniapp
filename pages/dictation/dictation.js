@@ -11,6 +11,7 @@ const dictation = require('../../utils/dictation')
 const audio = require('../../utils/audio')
 const practiceTimer = require('../../utils/practice-timer')
 const feedback = require('../../utils/feedback')
+const comboUtil = require('../../utils/combo')
 const pageTimers = require('../../utils/page-timers')
 const screen = require('../../utils/screen')
 const badges = require('../../utils/badges')
@@ -24,7 +25,9 @@ Page({
     queue: [], index: 0, total: 0, current: null,
     input: '', revealed: false, isRight: false,
     correctCount: 0, wrongCount: 0, finished: false, accuracy: 0, progress: 0,
-    playing: false, hasAnswer: false
+    playing: false, hasAnswer: false,
+    combo: 0,               // S22-13 连对（与学习页/测验页共用 utils/combo.js）
+    lastDelta: null         // S22-13 结果页「比上次多对 N 题」
   },
 
   onLoad() {
@@ -162,10 +165,13 @@ Page({
     }
     // 第十五轮：答对/答错给一下触觉反馈
     if (right) feedback.success(); else feedback.warn()
+    // S22-13：连对反馈（与学习页/测验页共用 utils/combo.js 口径）
+    const combo = comboUtil.bump(this, right)
     // 徽章解锁提示（第十二轮）：以前只有统计页会算，解锁了当时看不到
     badges.check()
     this.setData({
       revealed: true, isRight: right,
+      combo: combo,
       hasAnswer: gaveUp && !right,
       correctCount: this.data.correctCount + (right ? 1 : 0),
       wrongCount: this.data.wrongCount + (right ? 0 : 1),
@@ -182,7 +188,12 @@ Page({
       return
     }
     const done = this.data.correctCount + this.data.wrongCount
-    this.setData({ finished: true, accuracy: done ? Math.round((this.data.correctCount / done) * 100) : 0, playing: false })
+    // S22-13：与上次听写的答对数做纵向对比（先读旧值再写新值）
+    const last = storage.getRoundLast('dictation')
+    const correct = this.data.correctCount
+    const delta = correct - last
+    storage.setRoundLast('dictation', correct)
+    this.setData({ finished: true, accuracy: done ? Math.round((this.data.correctCount / done) * 100) : 0, playing: false, lastDelta: delta, lastCorrect: last })
   },
 
   restart() {

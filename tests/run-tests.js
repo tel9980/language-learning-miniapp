@@ -4176,4 +4176,55 @@ async function runRound22Tests() {
     '答对后星星取权威今日值（不再内存 +1）')
   ok(/\[5, 10, 20\]\.indexOf\(todayGood\)/.test(rateBody22), '5/10/20 颗里程碑提示')
   ok(/今日 \{\{stars\}\} 颗星/.test(spkWxml22), '星星标签改「今日」（不再是「已得/生涯」）')
+
+  // ---- S22-13 Combo 三页共用 + 结果页纵向对比 ----
+  const comboSrc22 = R22('utils/combo.js')
+  const quizSrc22 = R22('pages/quiz/quiz.js')
+  const quizWxml22 = R22('pages/quiz/quiz.wxml')
+  const dictSrc22 = R22('pages/dictation/dictation.js')
+  const dictWxml22 = R22('pages/dictation/dictation.wxml')
+  ok(/function bump\(page, right\)/.test(comboSrc22) && /n % 5 === 0/.test(comboSrc22),
+    'combo.js 统一连对计数 + 5 连提示')
+  // 实测 combo：连对累计、答错归零、<2 不显示
+  const comboMod22 = require('../utils/combo')
+  const fakePage22 = {}
+  ok(comboMod22.bump(fakePage22, true) === 0, '第 1 题答对不显示连对条')
+  ok(comboMod22.bump(fakePage22, true) === 2, '第 2 题答对显示 2 连对')
+  ok(comboMod22.bump(fakePage22, true) === 3, '第 3 题答对显示 3 连对')
+  ok(comboMod22.bump(fakePage22, false) === 0, '答错连对归零')
+  ok(/require\('\.\.\/\.\.\/utils\/combo'\)/.test(quizSrc22) && /comboUtil\.bump\(this, right\)/.test(quizSrc22),
+    '测验页接公共 combo')
+  ok(/require\('\.\.\/\.\.\/utils\/combo'\)/.test(dictSrc22) && /comboUtil\.bump\(this, right\)/.test(dictSrc22),
+    '听写页接公共 combo')
+  ok(/combo >= 2/.test(quizWxml22) && /combo >= 2/.test(dictWxml22), '测验/听写都渲染连对条')
+  ok(/getRoundLast\('quiz'\)/.test(quizSrc22) && /setRoundLast\('quiz', correct\)/.test(quizSrc22),
+    '测验结果读写「上次答对数」')
+  ok(/getRoundLast\('dictation'\)/.test(dictSrc22) && /setRoundLast\('dictation', correct\)/.test(dictSrc22),
+    '听写结果读写「上次答对数」')
+  ok(/比上次多对/.test(quizWxml22) && /比上次多对/.test(dictWxml22), '两页结果页都有纵向对比文案')
+  ok(/getRoundLast/.test(R22('utils/storage.js')) && /getRoundLast, setRoundLast,/.test(R22('utils/storage.js')),
+    'storage 导出 getRoundLast/setRoundLast')
+
+  // ---- S22-14 累计流利度分布 ----
+  const speakMod22 = require('../utils/speaking')
+  const statsSrc22b = R22('pages/stats/stats.js')
+  const statsWxml22 = R22('pages/stats/stats.wxml')
+  const statsWxss22 = R22('pages/stats/stats.wxss')
+  ok(typeof speakMod22.getFluencyTiers === 'function', 'speaking 导出 getFluencyTiers')
+  ok(/d\.tiers = tiers/.test(R22('utils/speaking.js')) && /tiers\.peritus/.test(R22('utils/speaking.js')),
+    'record 写三级分档到 daily')
+  ok(/speaking\.getFluencyTiers\(\)/.test(statsSrc22b) && /fluencyTiers: fluencyTiers/.test(statsSrc22b),
+    '统计页算并传入累计流利度')
+  ok(/tierBanner/.test(statsSrc22b) && /class="tier-banner"/.test(statsWxml22), '升级横幅接线')
+  ok(/class="tier-bar"/.test(statsWxml22) && /fluencyTiers\.peritus/.test(statsWxml22), '三段占比条渲染')
+  ok(/\.tier-seg\.peritus/.test(statsWxss22) && /calc\(25rpx \* var\(--fs, 1\) \* var\(--kid, 1\)\)/.test(statsWxss22),
+    '流利度样式字号走 fs/kid 缩放')
+  // 实测：record 三次不同 q，tiers 各 +1（用前后差，避免污染既有测试断言）
+  const before22 = speakMod22.getFluencyTiers()
+  speakMod22.record('s22_tier_test', 0, 0)
+  speakMod22.record('s22_tier_test', 1, 0)
+  speakMod22.record('s22_tier_test', 2, 0)
+  const after22 = speakMod22.getFluencyTiers()
+  ok(after22.tiro === before22.tiro + 1 && after22.proficiens === before22.proficiens + 1 && after22.peritus === before22.peritus + 1,
+    '三级分档各计一次（生疏/一般/流利）')
 }

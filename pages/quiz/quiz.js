@@ -7,6 +7,7 @@ const sentences = require('../../utils/sentences')
 const sentenceProgress = require('../../utils/sentence-progress')
 const practiceTimer = require('../../utils/practice-timer')
 const feedback = require('../../utils/feedback')
+const comboUtil = require('../../utils/combo')
 const kidMode = require('../../utils/kid-mode')
 const badges = require('../../utils/badges')
 const aiQuiz = require('../../utils/ai-quiz')
@@ -20,6 +21,8 @@ Page({
     selected: '', spellInput: '', revealed: false, isRight: false,
     correctCount: 0, wrongCount: 0, finished: false, accuracy: 0,
     progress: 0, indexLetters: ['A', 'B', 'C', 'D'], learnedCount: 0,
+    combo: 0,               // S22-13 连对（与学习页/听写页共用 utils/combo.js）
+    lastDelta: null,        // S22-13 结果页「比上次多对 N 题」
     aiQuiz: false,          // 本次是否愿意混 AI 动态题（用户主动点，尊重隐私）
     aiBusy: false,
     aiTip: '',              // AI 出题失败时的降级说明
@@ -178,10 +181,13 @@ Page({
     }
     // 第十五轮：答对/答错给一下触觉反馈
     if (right) feedback.success(); else feedback.warn()
+    // S22-13：连对反馈（与学习页/听写页共用 utils/combo.js 口径）
+    const combo = comboUtil.bump(this, right)
     // 徽章解锁提示（第十二轮）：以前只有统计页会算，解锁了当时看不到
     badges.check()
     const patch = {
       revealed: true, isRight: right,
+      combo: combo,
       correctCount: this.data.correctCount + (right ? 1 : 0),
       wrongCount: this.data.wrongCount + (right ? 0 : 1)
     }
@@ -207,7 +213,12 @@ Page({
       const sentWrong = (this.data.wrongList || []).filter(function (q) {
         return q && q.kind === 'sentence'
       }).length
-      this.setData({ finished: true, accuracy: acc, progress: 100, wrongSentCount: sentWrong })
+      // S22-13：与上次同类型测验的答对数做纵向对比（先读旧值再写新值）
+      const last = storage.getRoundLast('quiz')
+      const correct = this.data.correctCount
+      const delta = correct - last
+      storage.setRoundLast('quiz', correct)
+      this.setData({ finished: true, accuracy: acc, progress: 100, wrongSentCount: sentWrong, lastDelta: delta, lastCorrect: last })
     }
   },
   restart() { this.buildQuiz() },

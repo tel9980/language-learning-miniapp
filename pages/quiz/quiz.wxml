@@ -17,6 +17,7 @@
         <view class="score-chip correct">✅ 正确 {{correctCount}}</view>
         <view class="score-chip wrong">❌ 错误 {{wrongCount}}</view>
       </view>
+      <view class="combo-bar" wx:if="{{combo >= 2}}">🔥 {{combo}} 连对</view>
     </view>
 
     <view class="card question-card">
@@ -70,6 +71,7 @@
     <view class="result-accuracy">{{accuracy}}%</view>
     <view class="result-sub">正确率</view>
     <view class="result-detail">答对 {{correctCount}} 题 · 共 {{total}} 题</view>
+    <view class="result-delta" wx:if="{{lastDelta !== null}}">{{lastDelta > 0 ? '📈 比上次多对 ' + lastDelta + ' 题' : (lastDelta < 0 ? '比上次少对 ' + (-lastDelta) + ' 题，再来一次就追回来' : '和上次打平，稳住')}}</view>
     <view class="result-detail" wx:if="{{learnedCount>0}}">{{learnedCount}} 题考的是学过的内容，已按答题结果调整下次复习时间{{wrongCount>0?'，答错的会进错词本':''}}</view>
     <button class="btn-primary result-btn" wx:if="{{wrongCount>0}}" bindtap="retryWrong">重做错的 {{wrongCount}} 题</button>
     <!-- 第二十轮：答错的句子只写回复习表太浪费 —— 直接把用户送进口语页练这几句。

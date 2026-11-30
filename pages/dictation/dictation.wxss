@@ -29,6 +29,18 @@
 .result-accuracy { font-size: calc(72rpx * var(--fs, 1) * var(--kid, 1)); font-weight: 700; color: #3B82F6; margin-top: 16rpx; }
 .result-sub { font-size: calc(26rpx * var(--fs, 1) * var(--kid, 1)); color: var(--ink-2); }
 .result-detail { font-size: calc(26rpx * var(--fs, 1) * var(--kid, 1)); color: #6B7280; margin-top: 16rpx; }
+/* S22-13 连对条 + 结果页纵向对比 */
+.combo-bar {
+  margin: calc(12rpx * var(--fs, 1)) auto 0; width: fit-content;
+  padding: calc(6rpx * var(--fs, 1)) calc(20rpx * var(--fs, 1)); border-radius: 999rpx;
+  background: #FFF3D6; color: #A35A00; font-weight: 700;
+  font-size: calc(24rpx * var(--fs, 1) * var(--kid, 1));
+}
+.result-delta {
+  margin-top: 16rpx; font-size: calc(25rpx * var(--fs, 1) * var(--kid, 1));
+  color: var(--brand-ink); font-weight: 600;
+}
+.theme-dark .combo-bar { background: #3E3324; color: #F0C070; }
 .result-btn { margin-top: 24rpx; }
 .theme-dark .mode-tab { background: #232A36; color: #B6BECC; }
 .theme-dark .mode-tab.active { background: #3B82F6; color: #fff; }
