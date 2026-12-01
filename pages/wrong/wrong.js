@@ -16,6 +16,7 @@ const nav = require('../../utils/nav')
 // 现在表放在本页，且优先用 S24-5 起真正落盘的 intervalDays。
 const LEVEL_INTERVALS = [0, 1, 2, 4, 7, 15, 30]
 const wrongPick = require('../../utils/wrong-pick')
+const reviewFacts = require('../../utils/review-facts')
 
 // 首帧语言名（第十轮）：初始 data 原来写死 langName: '英语'，onShow 才覆盖，
 // 学日语的用户每次进页面都会先闪一下「英语」。这里在模块加载时就按当前语种算好。
@@ -82,6 +83,8 @@ Page({
           lapses: p.lapses, level: p.level, leech: !!p.leech,
           // 第四十八轮：判断「该不该今天练」要用到期时间与上次练习时间
           dueAt: p.dueAt || 0, lastAt: p.at || 0,
+          // 第五十二轮：把「依据」摊开给用户看（上次什么时候练的、给了哪一档、何时到期）
+          facts: reviewFacts.facts(p, Date.now()),
           interval: p.intervalDays != null
             ? Math.round(p.intervalDays)
             : LEVEL_INTERVALS[Math.min(p.level || 0, LEVEL_INTERVALS.length - 1)]

@@ -37,6 +37,13 @@
         <view class="word-detail" wx:if="{{expandedId === item.id}}">
           <view class="detail-en">{{item.example}}</view>
           <view class="detail-cn">{{item.exampleCn}}</view>
+          <!-- 第五十二轮：依据摊开，用户能自己核对「为什么说它该练」 -->
+          <view class="facts" aria-role="list">
+            <view class="fact" wx:for="{{item.facts}}" wx:for-item="f" wx:key="k" aria-role="listitem">
+              <text class="fact-k">{{f.label}}</text>
+              <text class="fact-v">{{f.value}}</text>
+            </view>
+          </view>
           <view class="detail-clear" data-id="{{item.id}}" catchtap="clearItem" aria-role="button" aria-label="这个词不再计入错词">这个词不算错 ›</view>
         </view>
       </view>

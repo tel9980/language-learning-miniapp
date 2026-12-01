@@ -1070,7 +1070,7 @@ recordings.save('wxfile://tmp_abc.mp3', { label: 'hi' }).then((entry) => {
 }).then((entry) => {
   eq(entry, null, 'save resolves null when saveFile fails and nothing can be freed')
   return runExtraTests()
-}).then(() => runTailTests()).then(() => runSmokeTests()).then(() => runRound20Tests()).then(() => runKidArtTests()).then(() => runRound22Tests()).then(() => runRound23Tests()).then(() => runRound24Tests()).then(() => runRound25Tests()).then(() => runRound25bTests()).then(() => runRound26Tests()).then(() => runRound27Tests()).then(() => runRound28Tests()).then(() => runRound29Tests()).then(() => runRound29bTests()).then(() => runRound30Tests()).then(() => runRound31Tests()).then(() => runRound32Tests()).then(() => runRound33Tests()).then(() => runRound34Tests()).then(() => runRound35Tests()).then(() => runRound36Tests()).then(() => runRound37Tests()).then(() => runRound38Tests()).then(() => runRound39Tests()).then(() => runRound40Tests()).then(() => runRound41Tests()).then(() => runRound42Tests()).then(() => runRound43Tests()).then(() => runRound44Tests()).then(() => runRound45Tests()).then(() => runRound46Tests()).then(() => runRound47Tests()).then(() => runRound48Tests()).then(() => runRound49Tests()).then(() => runRound50Tests()).then(() => runRound51Tests()).then(() => {
+}).then(() => runTailTests()).then(() => runSmokeTests()).then(() => runRound20Tests()).then(() => runKidArtTests()).then(() => runRound22Tests()).then(() => runRound23Tests()).then(() => runRound24Tests()).then(() => runRound25Tests()).then(() => runRound25bTests()).then(() => runRound26Tests()).then(() => runRound27Tests()).then(() => runRound28Tests()).then(() => runRound29Tests()).then(() => runRound29bTests()).then(() => runRound30Tests()).then(() => runRound31Tests()).then(() => runRound32Tests()).then(() => runRound33Tests()).then(() => runRound34Tests()).then(() => runRound35Tests()).then(() => runRound36Tests()).then(() => runRound37Tests()).then(() => runRound38Tests()).then(() => runRound39Tests()).then(() => runRound40Tests()).then(() => runRound41Tests()).then(() => runRound42Tests()).then(() => runRound43Tests()).then(() => runRound44Tests()).then(() => runRound45Tests()).then(() => runRound46Tests()).then(() => runRound47Tests()).then(() => runRound48Tests()).then(() => runRound49Tests()).then(() => runRound50Tests()).then(() => runRound51Tests()).then(() => runRound52Tests()).then(() => {
   console.log(`\n单元测试结果：${pass} 通过 / ${fail} 失败`)
   if (fail) {
     failures.forEach(f => console.log('  ✗ ' + f))
@@ -7638,5 +7638,95 @@ async function runRound51Tests() {
   } finally {
     global.Page = savedPage51
     global.wx.showActionSheet = savedSheet51
+  }
+}
+
+// ── 第五十二轮：建议要能核对 ────────────────────────────────────
+// 错词本说「错过 3 次」「12 天没碰」，但用户没法核对数字从哪来。这轮把依据摊开：
+// 上次练的日期、当时给的档位、从哪个入口给的、当前间隔、下次到期。
+// 全部来自已有字段，不新增存储（历史数组会让每个词体积翻几倍）。
+async function runRound52Tests() {
+  const rf52 = require('../utils/review-facts')
+  const T52 = new Date(2026, 11, 1, 12, 0, 0).getTime()  // 2026-12-01 12:00 本地
+  const D52 = 24 * 3600 * 1000
+
+  eq(rf52.fromLabel('quiz'), '测验', 'S52-1 入口名翻成人话：测验')
+  eq(rf52.fromLabel('speak-score'), '口语打分', 'S52-1 入口名翻成人话：口语打分')
+  eq(rf52.fromLabel('nope'), '', 'S52-1 未知入口不硬编一个词出来')
+  eq(rf52.qLabel(0), '不记得', 'S52-1 档位翻成人话：不记得')
+  eq(rf52.qLabel(5), '记得', 'S52-1 档位翻成人话：记得')
+  eq(rf52.qLabel(2), '', 'S52-1 fsrs 口径里没有 2 这一档，不编')
+  eq(rf52.md(0), '', 'S52-1 没有时间戳就不显示日期（不写 1970 年）')
+
+  const empty52 = rf52.facts(null, T52)
+  eq(empty52.length, 1, 'S52-1 没有记录时只给一条')
+  eq(empty52[0].value, '还没有练习记录', 'S52-1 说明白「没有记录」，而不是摆一排 0')
+
+  const p52 = {
+    level: 2, reps: 3, lapses: 2, ef: 2.5,
+    intervalDays: 4, dueAt: T52 - 3 * D52, at: T52 - 6 * D52,
+    lastQ: 3, lastFrom: 'quiz'
+  }
+  const f52 = rf52.facts(p52, T52)
+  const get52 = function (k) {
+    const hit = f52.filter(function (x) { return x.k === k })[0]
+    return hit ? hit.value : null
+  }
+  ok(/11 月 25 日（6 天前）/.test(get52('last') || ''), 'S52-2 上次练：具体日期 + 几天前（当前：' + get52('last') + '）')
+  eq(get52('q'), '模糊（测验）', 'S52-2 上次评分：档位 + 从哪个入口给的')
+  eq(get52('lapses'), '2 次', 'S52-2 错过次数')
+  eq(get52('reps'), '3 次', 'S52-2 记住次数')
+  eq(get52('iv'), '4 天', 'S52-2 当前间隔')
+  ok(/已逾期 3 天/.test(get52('due') || ''), 'S52-2 到期时间顺带说清逾期几天（当前：' + get52('due') + '）')
+
+  const fut52 = rf52.facts({ reps: 1, lapses: 1, intervalDays: 2, dueAt: T52 + 2 * D52, at: T52 - D52, lastQ: 5 }, T52)
+  const dueFut52 = fut52.filter(function (x) { return x.k === 'due' })[0]
+  ok(dueFut52 && !/逾期/.test(dueFut52.value), 'S52-2 还没到期的就不说「逾期」')
+  ok(/\d+ 月 \d+ 日/.test(rf52.brief(p52, T52)), 'S52-2 一行摘要里也有具体日期')
+
+  const w52 = require('fs').readFileSync(require('path').join(__dirname, '..', 'pages/wrong/wrong.js'), 'utf8')
+  ok(/require\('\.\.\/\.\.\/utils\/review-facts'\)/.test(w52), 'S52-3 错词本用这个模块（不自己拼日期）')
+  ok(/facts: reviewFacts\.facts\(p, Date\.now\(\)\)/.test(w52), 'S52-3 每行预计算依据')
+  const wl52 = require('fs').readFileSync(require('path').join(__dirname, '..', 'pages/wrong/wrong.wxml'), 'utf8')
+  ok(/wx:for="\{\{item\.facts\}\}"/.test(wl52), 'S52-3 模板渲染依据清单')
+  ok(/aria-role="list"/.test(wl52) && /aria-role="listitem"/.test(wl52), 'S52-3 依据清单有列表语义')
+  const wx52 = require('fs').readFileSync(require('path').join(__dirname, '..', 'pages/wrong/wrong.wxss'), 'utf8')
+  ok(/\.fact-k/.test(wx52) && /\.fact-v/.test(wx52), 'S52-3 有样式')
+  ok(!/font-size:\s*\d+rpx/.test(wx52.split('/* 第五十二轮')[1] || ''), 'S52-3 新样式字号都乘了字号系数（不写死 rpx）')
+
+  // 真跑：刷新后每行都带依据，且字段与进度对得上
+  const st52 = require('../utils/storage')
+  const prof52 = require('../utils/profile')
+  prof52.setMode(prof52.current(), 'normal')
+  st52.setLang('en')
+  st52.writeProgressAll({
+    en_001: { level: 1, reps: 3, lapses: 2, ef: 2.5, intervalDays: 4, dueAt: Date.now() - 3 * D52, at: Date.now() - 6 * D52, lastQ: 3, lastFrom: 'quiz' }
+  })
+  let def52 = null
+  const savedPage52 = global.Page
+  global.Page = function (o) { def52 = o; return o }
+  try {
+    delete require.cache[require.resolve('../pages/wrong/wrong.js')]
+    require('../pages/wrong/wrong.js')
+    const inst = Object.assign({}, def52)
+    inst.data = JSON.parse(JSON.stringify(def52.data || {}))
+    inst.setData = function (o, cb) { Object.assign(this.data, o); if (cb) cb.call(this) }
+    ;(def52.behaviors || []).forEach(function (b) {
+      Object.assign(inst.data, b.data || {})
+      Object.assign(inst, b.methods || {})
+    })
+    inst.data.isKid = false
+    inst.onLoad({})
+    inst.onShow()
+    const row = (inst.data.items || []).filter(function (x) { return x.id === 'en_001' })[0]
+    ok(!!row, 'S52-4 前置：列表里有 en_001')
+    ok(row && Array.isArray(row.facts) && row.facts.length >= 5, 'S52-4 这一行带上了依据（' + (row && row.facts ? row.facts.length : 0) + ' 条）')
+    const vals = (row ? row.facts : []).map(function (f) { return f.value }).join('|')
+    ok(/2 次/.test(vals) && /3 次/.test(vals) && /4 天/.test(vals), 'S52-4 依据里的数字与进度一致（错过 2 / 记住 3 / 间隔 4 天）')
+    ok(/测验/.test(vals), 'S52-4 依据里说清上次是从测验来的')
+  } catch (e) {
+    ok(false, 'S52-4 依据清单：' + e.message)
+  } finally {
+    global.Page = savedPage52
   }
 }
