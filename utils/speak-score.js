@@ -64,12 +64,4 @@ function resultOf(res) {
   }
 }
 
-module.exports = {
-  gradeOf: gradeOf,
-  qualityOf: qualityOf,
-  pickBest: pickBest,
-  bestLine: bestLine,
-  resultOf: resultOf,
-  HIGH: HIGH,
-  MID: MID
-}
+module.exports = { gradeOf: gradeOf, qualityOf: qualityOf, pickBest: pickBest, bestLine: bestLine, resultOf: resultOf }

@@ -253,4 +253,4 @@ function clear() {
   saveIndex()
 }
 
-module.exports = { fileOf, store, forget, trim, clear, totalBytes, hashOf, flushIndex, reconcileOnce, MAX_BYTES }
+module.exports = { fileOf, store, forget, trim, clear, totalBytes, flushIndex, MAX_BYTES }

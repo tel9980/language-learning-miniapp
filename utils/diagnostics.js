@@ -81,4 +81,4 @@ function report(storage, onlineData) {
   return lines.join('\n')
 }
 
-module.exports = { report, appInfo, deviceInfo }
+module.exports = { report }

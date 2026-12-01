@@ -91,15 +91,4 @@ function wrongNeedsSmall(text) {
   return emWidth(text) > WRONG_MAX_EM
 }
 
-module.exports = {
-  ADV,
-  charEm,
-  emWidth,
-  textWidth,
-  learnNeedsSmall,
-  speakNeedsSmall,
-  wrongNeedsSmall,
-  LEARN_MAX_EM,
-  SPEAK_MAX_EM,
-  WRONG_MAX_EM
-}
+module.exports = { ADV, charEm, emWidth, textWidth, learnNeedsSmall, speakNeedsSmall, wrongNeedsSmall }

@@ -160,6 +160,11 @@
       <view class="data-btn export" bindtap="exportProgress" aria-role="button">导出进度</view>
       <view class="data-btn import" bindtap="importProgress" aria-role="button">导入进度</view>
     </view>
+    <!-- 第三十三轮 S33-1：清空入口。以前全库能清的只有素材/录音/搜索历史/缓存，
+         学习进度没有任何删除路径 —— 想把手机交给家人、想从头再来，只能手工改 JSON。 -->
+    <view class="data-btns">
+      <view class="data-btn danger" bindtap="resetData" aria-role="button">清空学习数据</view>
+    </view>
     <!-- S26-6：出问题时粘这一段给开发者，比截图和描述都准 -->
     <view class="diag-line"><text class="diag-btn" bindtap="copyDiagnostics" aria-role="button" aria-label="复制诊断信息">复制诊断信息</text><text class="diag-hint">（遇到问题发给开发者，不含学习内容）</text></view>
     <view class="muted" style="margin-top:20rpx">一家人换设备？用全家包一次搬走所有人的进度</view>

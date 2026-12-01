@@ -85,7 +85,4 @@ function getAllItems(lang) {
   return list
 }
 
-module.exports = {
-  SENTENCES, DIALOGUES, LEVELS,
-  getSentences, getDialogues, getLevels, getAllItems, toItem
-}
+module.exports = { SENTENCES, DIALOGUES, LEVELS, getSentences, getDialogues, getLevels, getAllItems, toItem }

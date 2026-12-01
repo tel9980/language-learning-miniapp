@@ -223,7 +223,9 @@
       <view class="entry-icon remind">⏰</view>
       <view class="entry-body">
         <view class="entry-title">学习提醒</view>
-        <view class="muted">设个时间，别忘了练</view>
+        <!-- 第三十三轮 S33-2：零后端项目发不出订阅消息，入口这里就要说清，
+             别让用户以为「设好了就能收到」（点进去才发现只在本机记录） -->
+        <view class="muted">记个时间；本版不会推送</view>
       </view>
       <view class="arrow">›</view>
     </view>

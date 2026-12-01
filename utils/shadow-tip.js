@@ -22,4 +22,4 @@ function tip(stdMs, recMs) {
   return '你比标准音快了 ' + (diff / 1000).toFixed(1) + 's（' + stdS + 's / ' + mineS + 's），注意别吞音，尤其词尾辅音。'
 }
 
-module.exports = { tip, TOLERANCE, MIN_STD }
+module.exports = { tip }

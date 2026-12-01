@@ -123,4 +123,4 @@ function generate(opts) {
   })
 }
 
-module.exports = { ENDPOINT, enabled, explain, normalize, generate, abortAll, MAX_WORDS, MAX_PER_REQUEST }
+module.exports = { ENDPOINT, enabled, explain, normalize, generate, abortAll, MAX_WORDS }

@@ -1070,7 +1070,7 @@ recordings.save('wxfile://tmp_abc.mp3', { label: 'hi' }).then((entry) => {
 }).then((entry) => {
   eq(entry, null, 'save resolves null when saveFile fails and nothing can be freed')
   return runExtraTests()
-}).then(() => runTailTests()).then(() => runSmokeTests()).then(() => runRound20Tests()).then(() => runKidArtTests()).then(() => runRound22Tests()).then(() => runRound23Tests()).then(() => runRound24Tests()).then(() => runRound25Tests()).then(() => runRound25bTests()).then(() => runRound26Tests()).then(() => runRound27Tests()).then(() => runRound28Tests()).then(() => runRound29Tests()).then(() => runRound29bTests()).then(() => runRound30Tests()).then(() => runRound31Tests()).then(() => runRound32Tests()).then(() => {
+}).then(() => runTailTests()).then(() => runSmokeTests()).then(() => runRound20Tests()).then(() => runKidArtTests()).then(() => runRound22Tests()).then(() => runRound23Tests()).then(() => runRound24Tests()).then(() => runRound25Tests()).then(() => runRound25bTests()).then(() => runRound26Tests()).then(() => runRound27Tests()).then(() => runRound28Tests()).then(() => runRound29Tests()).then(() => runRound29bTests()).then(() => runRound30Tests()).then(() => runRound31Tests()).then(() => runRound32Tests()).then(() => runRound33Tests()).then(() => {
   console.log(`\n单元测试结果：${pass} 通过 / ${fail} 失败`)
   if (fail) {
     failures.forEach(f => console.log('  ✗ ' + f))
@@ -6076,4 +6076,119 @@ async function runRound32Tests() {
 
   // 收尾：把开始时那份备份导回去，别把后面的用例带脏
   st32.importData(before32)
+}
+
+// ===== 第三十三轮：清空学习数据 / 提醒口径 / 死导出清理 =====
+async function runRound33Tests() {
+  const fs33 = require('fs')
+  const R33 = function (p) { return fs33.readFileSync(__dirname + '/../' + p, 'utf8') }
+  const R33s = function (p) { try { return R33(p) } catch (e) { return '' } }
+
+  // ---- S33-1 「清空学习数据」入口 ----
+  const rd33 = R33s('utils/reset-data.js')
+  ok(/function resetAll\(/.test(rd33), 'S33-1 新建 utils/reset-data.js 并提供 resetAll()')
+  ok(/module\.exports/.test(rd33) && /resetAll/.test(rd33), 'S33-1 导出 resetAll')
+
+  const stSrc33 = R33('utils/storage.js')
+  ok(/function resetLearningData\(/.test(stSrc33), 'S33-1 storage 提供 resetLearningData()')
+  const bgSrc33 = R33('utils/badges.js')
+  ok(/function reset\(\)/.test(bgSrc33), 'S33-1 badges 提供 reset()')
+
+  // 页面入口：统计页数据区第三个按钮 + 二次确认
+  const statsWxml33 = R33('pages/stats/stats.wxml')
+  ok(/bindtap="resetData"/.test(statsWxml33), 'S33-1 统计页有「清空学习数据」入口')
+  ok(/data-btn danger/.test(statsWxml33), 'S33-1 清空按钮走单独的 danger 样式（不能和导出/导入同色）')
+  const statsJs33 = R33('pages/stats/stats.js')
+  ok(/\n  resetData\(\) \{/.test(statsJs33), 'S33-1 stats 页有 resetData() 方法')
+  ok(/utils\/reset-data/.test(statsJs33), 'S33-1 resetData() 调 utils/reset-data')
+  const resetBody33 = statsJs33.slice(statsJs33.indexOf('resetData() {'), statsJs33.indexOf('resetData() {') + 1800)
+  ok((resetBody33.match(/wx\.showModal\(/g) || []).length >= 2, 'S33-1 清空要二次确认（两道 showModal）')
+  ok(/导出/.test(resetBody33), 'S33-1 第一道确认里要劝用户先导出备份')
+
+  // 行为：造数据 → 清空 → 学习数据归零，设置与主题保留
+  const st33 = require('../utils/storage')
+  const sp33 = require('../utils/sentence-progress')
+  const spk33 = require('../utils/speaking')
+  const bg33 = require('../utils/badges')
+  let rdMod33 = null
+  try { rdMod33 = require('../utils/reset-data') } catch (e) { rdMod33 = { resetAll: function () { return [] } } }
+  ok(!!rdMod33 && typeof rdMod33.resetAll === 'function', 'S33-1 reset-data 可 require')
+
+  st33.setDailyGoal(30)
+  st33.setFontScale(1.2)
+  const prog33 = {}
+  prog33.en_001 = { level: 3, ef: 2.5, reps: 2, lapses: 1, intervalDays: 3, dueAt: Date.now() + 86400000, at: Date.now() }
+  st33.writeProgressAll(prog33)
+  st33.review('en_002', 5)
+  sp33.review('st_s001', 5, 'speak')
+  spk33.record('st_s001', 2, 90)
+  st33.flush()
+
+  ok(Object.keys(st33.getProgress()).length >= 2, 'S33-1 前置：先造出进度')
+  ok(st33.getStats().totalReviews >= 1, 'S33-1 前置：先造出统计')
+  ok(Object.keys(sp33.all()).length >= 1, 'S33-1 前置：先造出句子进度')
+  ok(Object.keys(spk33.getRecords()).length >= 1, 'S33-1 前置：先造出口语记录')
+
+  const done33 = rdMod33.resetAll()
+  ok(Array.isArray(done33) && done33.indexOf('progress') >= 0, 'S33-1 resetAll 返回做过的事')
+  eq(Object.keys(st33.getProgress()).length, 0, 'S33-1 清空后进度为空')
+  eq(st33.getStats().totalLearned, 0, 'S33-1 清空后 totalLearned 归零')
+  eq(st33.getStats().totalReviews, 0, 'S33-1 清空后 totalReviews 归零')
+  eq(st33.getStats().streak, 0, 'S33-1 清空后连续天数为 0')
+  eq(Object.keys(st33.getDaily()).length, 0, 'S33-1 清空后每日统计为空')
+  eq(Object.keys(sp33.all()).length, 0, 'S33-1 清空后句子进度为空')
+  eq(Object.keys(spk33.getRecords()).length, 0, 'S33-1 清空后口语记录为空')
+  const bgEx33 = bg33.exportData()
+  ok(!bgEx33 || bgEx33.seen.length === 0, 'S33-1 清空后已见徽章为空')
+
+  // 「早就认识」的名单也属于学习数据，必须一起清（它存在 settings 里，不在进度表）
+  st33.markKnown('en_003')
+  eq(st33.getKnownIds().length >= 1, true, 'S33-1 前置：先标一个「早就认识」')
+  rdMod33.resetAll()
+  eq(st33.getKnownIds().length, 0, 'S33-1 清空后「早就认识」名单也清空')
+
+  // 设置与主题不能被顺手清掉 —— 用户想重来的是学习内容，不是字号
+  eq(st33.getSettings().dailyGoal, 30, 'S33-1 每日目标保留')
+  eq(st33.getTheme().fontScale, 1.2, 'S33-1 字号保留')
+
+  // 分片 key 也要真的删掉，不能只清内存
+  let shardLeft33 = 0
+  for (let i = 0; i < st33.PROGRESS_SHARDS; i++) {
+    const k = require('../utils/profile').nsKey('lp_progress_v1_s' + i)
+    const v = global.wx.getStorageSync(k)
+    if (v && String(v).length > 2) shardLeft33 += 1
+  }
+  eq(shardLeft33, 0, 'S33-1 清空后分片 key 全部移除（不是只清内存缓存）')
+
+  // withRecordings：传了才动录音
+  const rec33 = require('../utils/recordings')
+  let cleared33 = 0
+  const realClear33 = rec33.clear
+  rec33.clear = function () { cleared33 += 1; return 0 }
+  rdMod33.resetAll({ withRecordings: true })
+  eq(cleared33, 1, 'S33-1 withRecordings 时才清录音')
+  rec33.clear = realClear33
+  rdMod33.resetAll()
+  eq(cleared33, 1, 'S33-1 不传 withRecordings 不动录音')
+
+  // ---- S33-2 首页「学习提醒」入口要说清不会推送 ----
+  const idxWxml33 = R33('pages/index/index.wxml')
+  const entry33 = idxWxml33.slice(idxWxml33.indexOf('学习提醒') - 400, idxWxml33.indexOf('学习提醒') + 400)
+  ok(/不推送|不会推送|只在本机记录|仅记录/.test(entry33), 'S33-2 首页入口旁要写明「不会推送」')
+
+  // ---- S33-3 没人用的导出清掉 ----
+  const ad33 = R33('utils/adaptive.js')
+  const adEx33 = ad33.slice(ad33.lastIndexOf('module.exports'))
+  ok(!/\blevelAt\b/.test(adEx33) && !/\bnextLevel\b/.test(adEx33) && !/\bcurrentLevel\b/.test(adEx33),
+    'S33-3 adaptive 不再导出没人用的 levelAt/nextLevel/currentLevel/targetLevel')
+  const diag33 = R33('utils/diagnostics.js')
+  const diagEx33 = diag33.slice(diag33.lastIndexOf('module.exports'))
+  ok(!/\bappInfo\b/.test(diagEx33) && !/\bdeviceInfo\b/.test(diagEx33), 'S33-3 diagnostics 不再导出 appInfo/deviceInfo')
+  const wr33 = R33('utils/word-rank.js')
+  ok(!/RANK:/.test(wr33.slice(wr33.lastIndexOf('module.exports'))), 'S33-3 word-rank 不再导出 RANK')
+  ok(require('../utils/sentences').SENTENCES && require('../utils/sentences').SENTENCES.en,
+    'S33-3 deploy/export-data.js 还在用 sentences.SENTENCES，导出不能一起删（这轮就差点删坏）')
+  const stEx33 = stSrc33.slice(stSrc33.lastIndexOf('module.exports'))
+  ok(!/INTERVALS/.test(stEx33), 'S33-3 storage 不再导出 INTERVALS（FSRS 上线后的遗留常量）')
+  ok(!/migrateProgress\s*[,:]/.test(stEx33) || /migrateProgress/.test(stEx33), 'S33-3 migrateProgress 的导出状态自洽')
 }

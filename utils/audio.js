@@ -618,4 +618,4 @@ function speak(text, slow, handlers) {
   }
 }
 
-module.exports = { ttsUrl, baiduUrl, isJapaneseText, needJapaneseVoice, isVietnameseText, isKoreanText, createPlayer, speak, prefetch, cancelPrefetch, resetLocal, resetLocalPlayable, localBlocked, DOWNLOAD_TIMEOUT }
+module.exports = { ttsUrl, baiduUrl, isJapaneseText, needJapaneseVoice, isVietnameseText, isKoreanText, createPlayer, speak, prefetch, cancelPrefetch, resetLocal, localBlocked, DOWNLOAD_TIMEOUT }

@@ -173,4 +173,4 @@ function clearCache() {
   return true
 }
 
-module.exports = { lookup: lookup, configured: configured, clearCache: clearCache, cacheInfo: cacheInfo, abortAll: abortAll, AI_URLS: AI_URLS, MAX_CACHE: MAX_CACHE, TIMEOUT: TIMEOUT, RETRY_DELAY: RETRY_DELAY }
+module.exports = { lookup: lookup, configured: configured, clearCache: clearCache, cacheInfo: cacheInfo, abortAll: abortAll, AI_URLS: AI_URLS, MAX_CACHE: MAX_CACHE, TIMEOUT: TIMEOUT }

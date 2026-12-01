@@ -154,6 +154,4 @@ function buildSentenceItems(picked, pool, prog, rnd) {
   })
 }
 
-module.exports = {
-  pickWords, buildItems, pickSentences, buildSentenceItems, shuffle, CHOICE_RATE, HEAR_RATE
-}
+module.exports = { pickWords, buildItems, pickSentences, buildSentenceItems, shuffle, HEAR_RATE }

@@ -71,6 +71,18 @@ function writeSeen(ids) {
   }
 }
 
+// 第三十三轮 S33-1：清掉这个档案的徽章痕迹（已见 / 差一点 / 解锁故事），
+// 回到「一枚都还没见过」。清空学习数据时调用，否则清完进度还会看到一堆已解锁的徽章。
+function reset() {
+  try { wx.removeStorageSync(seenKey()) } catch (e) { /* 删不掉就下次再删 */ }
+  try { wx.removeStorageSync(nearKey()) } catch (e) { /* 同上 */ }
+  try { wx.removeStorageSync(storyKey()) } catch (e) { /* 同上 */ }
+  _seenCache = null
+  _seenKey = ''
+  _snapCache = null
+  _snapKey = ''
+}
+
 // 档案切换 / 数据导入后作废内存缓存（snapshot 与 seen 都跟档案走）
 function invalidate() {
   _snapCache = null
@@ -288,4 +300,4 @@ function importData(v) {
   return true
 }
 
-module.exports = { check, snapshot, storyOf, invalidate, KEY, STORY_KEY, NEAR_KEY, NEAR_GAP, nearMiss, exportData, importData }
+module.exports = { check, snapshot, storyOf, invalidate, reset, KEY, STORY_KEY, exportData, importData }

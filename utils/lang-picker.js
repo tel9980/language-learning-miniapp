@@ -54,4 +54,4 @@ function pick(done) {
   })
 }
 
-module.exports = { pick: pick, labels: labels, LANG_KEYS: LANG_KEYS }
+module.exports = { pick: pick, LANG_KEYS: LANG_KEYS }

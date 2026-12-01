@@ -191,4 +191,4 @@ function importAll(payload, mode) {
   return { ok: true, count: count, mode: mode }
 }
 
-module.exports = { exportAll, importAll, FORMAT, VERSION, PROFILE_KEYS }
+module.exports = { exportAll, importAll, VERSION }

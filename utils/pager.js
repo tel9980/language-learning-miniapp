@@ -39,4 +39,4 @@ function create(pageSize) {
   }
 }
 
-module.exports = { create, DEFAULT_PAGE_SIZE }
+module.exports = { create }

@@ -72,4 +72,4 @@ function calendar(daily, speakingDaily, n) {
   return out
 }
 
-module.exports = { DEFS, compute, calendar, starJar }
+module.exports = { compute, calendar, starJar }

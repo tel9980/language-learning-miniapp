@@ -784,6 +784,40 @@ Page({
     this.copyText(text, '诊断信息已复制。发给开发者就能定位问题，不含任何学习内容与个人信息。')
   },
 
+  // 第三十三轮 S33-1：清空这个档案的学习数据（进度/统计/句子/口语记录/徽章）。
+  // 两道确认：第一道讲清「清什么、留什么、建议先备份」，第二道才是真的不可逆操作。
+  // 不清设置与主题 —— 想重来的是学习内容，不是字号和每日目标。
+  resetData() {
+    const that = this
+    wx.showModal({
+      title: '清空学习数据？',
+      content: '会清空这个档案的学习进度、统计、句子与口语记录、徽章。设置、素材和录音会保留。建议先「导出进度」备份一份。',
+      confirmText: '继续',
+      cancelText: '先去导出',
+      success(res) {
+        if (!res.confirm) return
+        wx.showModal({
+          title: '确定清空？',
+          content: '清空后无法恢复（除非你有备份）。',
+          confirmText: '清空',
+          confirmColor: '#C93A3A',
+          success(r2) {
+            if (!r2.confirm) return
+            try {
+              require('../../utils/reset-data').resetAll({ withRecordings: false })
+            } catch (e) {
+              logger.warn('[stats] 清空学习数据失败', e && e.message)
+              wx.showToast({ title: '清空失败，再试一次', icon: 'none' })
+              return
+            }
+            wx.showToast({ title: '已清空', icon: 'success' })
+            that.refresh()
+          }
+        })
+      }
+    })
+  },
+
   importProgress() {
     const that = this
     wx.showActionSheet({

@@ -61,4 +61,4 @@ function nameOf(delim) {
   return '整行'
 }
 
-module.exports = { sniff, split, parse, lines, nameOf, SAMPLE, CANDIDATES }
+module.exports = { sniff, split, parse, lines, nameOf }

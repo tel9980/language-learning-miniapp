@@ -166,7 +166,4 @@ function reset() {
   _pendingStep = 0 // S22-24：切档案时清掉挂起弹窗，免得跨档案冒出来
 }
 
-module.exports = {
-  start: start, stop: stop, reset: reset, touch: touch,
-  REST_TEXT: REST_TEXT, elapsedSeconds: elapsedSeconds, IDLE_MS: IDLE_MS
-}
+module.exports = { start: start, stop: stop, reset: reset, touch: touch, elapsedSeconds: elapsedSeconds, IDLE_MS: IDLE_MS }

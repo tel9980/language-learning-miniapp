@@ -90,11 +90,4 @@ function artOf(item, isKid) {
   return forSentence(item.word || item.text, true)
 }
 
-module.exports = {
-  CATEGORY_ART: CATEGORY_ART,
-  WORD_ART: WORD_ART,
-  FALLBACK: FALLBACK,
-  forWord: forWord,
-  forSentence: forSentence,
-  artOf: artOf
-}
+module.exports = { CATEGORY_ART: CATEGORY_ART, forWord: forWord, forSentence: forSentence, artOf: artOf }

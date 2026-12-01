@@ -16,7 +16,6 @@ const KEY_CUSTOM   = 'lp_custom_items_v1' // 用户自建跟读素材
 const KEY_THEME    = 'lp_theme_v1'      // 无障碍主题状态（字号/深色）
 
 // 复习间隔（天）：level 0..5，level 越高间隔越长
-const INTERVALS = [0, 1, 2, 4, 7, 15, 30]
 
 function todayKey(d) {
   const t = d || new Date()
@@ -585,6 +584,28 @@ function getProgress() { return clone(loadProgress()) }
 // 学习页计时器里还会再来一遍）。判定「有没有练过 / 什么质量」这类只读场景用这个，
 // 千万别拿返回值去改 —— 改了也不会落盘，缓存和磁盘会悄悄分叉。
 function progressPeek() { return loadProgress() }
+// 第三十三轮 S33-1：清空「这个档案学过的所有东西」——进度、统计、每日。
+// 设置与主题不在这里：用户想重来的是学习内容，不是字号和深色。
+// 分片必须真的删 key（writeProgressAll 会逐片 removeStorageSync），只清内存的话
+// 下次启动 loadProgress 又把老分片读回来，表现为「清了个寂寞」。
+function resetLearningData() {
+  writeProgressAll({})
+  const st = defaults().stats
+  st.firstDay = todayKey()
+  write(KEY_STATS, st)
+  write(KEY_DAILY, {})
+  // 「早就认识」那批词记在 settings.knownIds 里（不是进度表），
+  // 不清的话清空之后它们照样被跳过，用户会以为「没清干净」。
+  try {
+    const s = getSettings()
+    if (s && s.knownIds && s.knownIds.length) {
+      s.knownIds = []
+      write(KEY_SETTINGS, s)
+    }
+  } catch (e) { logger.warn('[storage] 清空 knownIds 失败', e && e.message) }
+  return true
+}
+
 function getStats() { return read(KEY_STATS, defaults().stats) }
 function getDaily() { return read(KEY_DAILY, {}) }
 
@@ -1123,20 +1144,18 @@ function importData(data) {
 }
 
 module.exports = {
-  DUE_BATCH: DUE_BATCH,
-  init, todayKey, getSettings, setLang, getCurrentLang, setDailyGoal,
-  setFeedbackEnabled, setFeedbackSound, getFeedbackSound, setGuideSeen, setLearnCat, setImportScene, getImportScene, setAiEvalAgreed, getVoiceprintAgreed, setVoiceprintAgreed, getTheme, setFontScale, setDarkMode,
-  addPracticeSeconds, getPracticeSeconds, getGuardianAgreed, setGuardianAgreed, getKidAiUnlocked, setKidAiUnlocked, kidRestSeen, markKidRestSeen, getFirstTipClosed, setFirstTipClosed, getKidPrivacySeen, setKidPrivacySeen, getPracticeDayCount,
-  getLastBackupAt, setLastBackupAt, getBackupTipAt, setBackupTipAt,
-  getComebackFor, getComebackTipAt, setComebackSeen,
-  getRoundLast, setRoundLast,
-  getCustomItems, addCustomItems, removeCustomItem, clearCustomItems, CUSTOM_MAX,
-  getProgress, getStats, getDaily, getDueWords, getNewWords, getToday,
-  review, quizAnswer, getMasteredCount, INTERVALS, clearLapse, setProgressItem, shardRebuildCount,
-  markKnown, getKnownIds, restoreKnown, KNOWN_AHEAD_DAYS,
-  exportData, importData, migrateProgress, invalidate, flush,
-  todayProgress, newWordTarget, getLeechWords, LEECH_LAPSES: fsrs.LEECH_LAPSES,
-  peek, progressPeek, retryPending, enqueueHint: _enqueueHint, FLUSH_DELAY, flushAll, PROGRESS_SHARDS, writeProgressAll,
-  // S31-2：句子复习 / 口语页打卡用（它们不写统计表，但练习要算）
-  touchStreak: touchStreak
+  DUE_BATCH: DUE_BATCH, init, todayKey, getSettings, setLang, getCurrentLang,
+  setDailyGoal, resetLearningData, setFeedbackEnabled, setFeedbackSound, setGuideSeen, setLearnCat,
+  setImportScene, getImportScene, setAiEvalAgreed, getVoiceprintAgreed, setVoiceprintAgreed, getTheme,
+  setFontScale, setDarkMode, addPracticeSeconds, getPracticeSeconds, setGuardianAgreed, getKidAiUnlocked,
+  setKidAiUnlocked, kidRestSeen, markKidRestSeen, getFirstTipClosed, setFirstTipClosed, getKidPrivacySeen,
+  setKidPrivacySeen, getPracticeDayCount, getLastBackupAt, setLastBackupAt, getBackupTipAt, setBackupTipAt,
+  getComebackFor, getComebackTipAt, setComebackSeen, getRoundLast, setRoundLast, getCustomItems,
+  addCustomItems, removeCustomItem, clearCustomItems, CUSTOM_MAX, getProgress, getStats,
+  getDaily, getDueWords, getNewWords, getToday, review, quizAnswer,
+  getMasteredCount, clearLapse, setProgressItem, shardRebuildCount, markKnown, getKnownIds,
+  restoreKnown, exportData, importData, migrateProgress, invalidate, flush,
+  todayProgress, newWordTarget, getLeechWords, LEECH_LAPSES: fsrs.LEECH_LAPSES, peek, progressPeek,
+  retryPending, enqueueHint: _enqueueHint, FLUSH_DELAY, flushAll, PROGRESS_SHARDS, writeProgressAll,
+  touchStreak: touchStreak,
 }

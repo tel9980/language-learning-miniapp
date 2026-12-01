@@ -73,4 +73,4 @@ function check(lines, progress, reviews) {
   }
 }
 
-module.exports = { SCENE_MISSIONS, missionFor, check }
+module.exports = { missionFor, check }

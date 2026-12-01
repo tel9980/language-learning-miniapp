@@ -67,4 +67,4 @@ function apply(dark) {
 // 测试用：清掉缓存，让下一次 apply 真的发调用
 function reset() { _applied = null }
 
-module.exports = { apply, applyNav, reset, DARK_BG, LIGHT_BG, DARK_ON, LIGHT_ON, DARK_NAV, LIGHT_NAV }
+module.exports = { apply, applyNav, reset, DARK_BG, LIGHT_BG, DARK_NAV }

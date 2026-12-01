@@ -185,4 +185,4 @@ function toPlain(tokens) {
   return list.map(function (t) { return { text: ja ? t : t + ' ' } })
 }
 
-module.exports = { tokenize, wordTimings, weightOf, createHighlighter, toView, toPlain, hasKana, isJapaneseish }
+module.exports = { tokenize, wordTimings, weightOf, createHighlighter, toView, toPlain, isJapaneseish }

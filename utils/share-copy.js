@@ -74,7 +74,4 @@ function inviteSentence(opts) {
   return '我在练' + name + '这句：' + text + (cn ? '（' + cn + '）' : '') + '｜来试试？'
 }
 
-module.exports = {
-  title: title, invite: invite, inviteSentence: inviteSentence,
-  spokenOf: spokenOf, SPOKEN: SPOKEN, clip: clip
-}
+module.exports = { title: title, invite: invite, inviteSentence: inviteSentence, spokenOf: spokenOf, clip: clip }

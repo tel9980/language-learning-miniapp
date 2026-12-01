@@ -62,4 +62,4 @@ function select(items, progress, levels, minCount) {
   return { level: target, items: out }
 }
 
-module.exports = { LEVELS, levelAt, nextLevel, currentLevel, targetLevel, select }
+module.exports = { LEVELS, targetLevel, select }

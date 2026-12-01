@@ -89,4 +89,4 @@ function takeIntent(page) {
 // 兼容：不带意图的普通跳转
 function to(url) { go(url, null) }
 
-module.exports = { go, to, takeIntent, ttlOf, isTabPage, TAB_PAGES, INTENT_KEY, INTENT_TTL, INTENT_TTL_LONG }
+module.exports = { go, to, takeIntent, ttlOf, isTabPage, INTENT_KEY, INTENT_TTL }

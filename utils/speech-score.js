@@ -332,21 +332,4 @@ function tts(text, lang, cb) {
   }
 }
 
-module.exports = {
-  MAX_CONTENT_WORDS,
-  releaseAll,
-  isSupported,
-  canEvaluate,
-  canEvaluateText,
-  supportsLang,
-  countWords,
-  normalizeText,
-  similarity,
-  scoreOf,
-  wrongWordsOf,
-  LOW_PHONE,
-  createEvaluator,
-  createRecognizer,
-  canTts,
-  tts
-}
+module.exports = { releaseAll, isSupported, canEvaluate, canEvaluateText, supportsLang, countWords, normalizeText, similarity, scoreOf, wrongWordsOf, LOW_PHONE, createEvaluator, createRecognizer, canTts, tts }

@@ -53,6 +53,8 @@
 .data-btn:last-child { margin-right: 0; }
 .data-btn.export { background: var(--brand-ink); color: #fff; }
 .data-btn.import { background: #EDF1FF; color: var(--brand-ink); }
+/* S33-1：清空是不可逆操作，单独一档颜色，别和导出/导入长得一样 */
+.data-btn.danger { background: #FFF0F0; color: var(--bad); }
 
 /* 打卡日历 */
 .cal-grid { display: flex; flex-wrap: wrap; gap: 12rpx; }
@@ -131,6 +133,7 @@
 /* 深色模式（第十八轮） */
 .theme-dark .level-track { background: #333C50; }
 .theme-dark .data-btn.import { background: #2A3350; }
+.theme-dark .data-btn.danger { background: #3A2124; color: #FF9A9A; }
 .theme-dark .legend-dot.none { background: #3B455C; }
 .theme-dark .badge-item.unlocked { background: #3A3327; }
 
