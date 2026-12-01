@@ -10,6 +10,7 @@ Page({
   data: {
     text: '',
     scene: '我的素材',
+    sceneChips: [],      // S24-31：我的素材里用过的场景，点一下就填回去
     count: 0,
     preview: [],
     mine: [],            // 已保存的自建素材（可单条删除）
@@ -17,7 +18,16 @@ Page({
     dictBusy: false      // 开口导入：录音中 / 正在整理（第二十三轮 R23-3）
   },
 
-  onShow() { this.syncTheme(); this.refreshMine() },
+  onShow() {
+    this.syncTheme()
+    this.refreshMine()
+    // S24-31：恢复上次用的场景。只在用户还没输入过（text 为空）时回填，
+    // 免得从别页回来把正在编辑的场景改掉。
+    if (!this._sceneTouched) {
+      const last = storage.getImportScene()
+      if (last && last !== this.data.scene) this.setData({ scene: last })
+    }
+  },
   // 定时器登记（第十一轮）：导入成功后 600ms 弹结果窗
   later(fn, ms) { return pageTimers.later(this, fn, ms) },
   onHide() {
@@ -32,7 +42,24 @@ Page({
   onUnload() { this.onHide() },
 
   refreshMine() {
-    this.setData({ mine: storage.getCustomItems(storage.getCurrentLang()) })
+    const mine = storage.getCustomItems(storage.getCurrentLang())
+    // S24-31：把「我的素材」里用过的场景去重做成快捷标签 —— 老用户不用记自己上次怎么写的
+    const seen = {}
+    const sceneChips = []
+    mine.forEach(function (it) {
+      const sc = it && it.scene
+      if (!sc || seen[sc]) return
+      seen[sc] = true
+      sceneChips.push(sc)
+    })
+    this.setData({ mine: mine, sceneChips: sceneChips.slice(0, 6) })
+  },
+  pickScene(e) {
+    const v = e.currentTarget.dataset.scene
+    if (!v) return
+    this._sceneTouched = true
+    this.setData({ scene: v })
+    storage.setImportScene(v)
   },
 
   // ---------- 开口导入（第二十三轮 R23-3）----------
@@ -164,7 +191,11 @@ Page({
   },
 
   onTextInput(e) { this.updatePreview(e.detail.value) },
-  onSceneInput(e) { this.setData({ scene: e.detail.value }) },
+  onSceneInput(e) {
+    this._sceneTouched = true
+    this.setData({ scene: e.detail.value })
+    storage.setImportScene(e.detail.value)
+  },
 
   updatePreview(text) {
     // 每行一句；支持「英文|中文」格式

@@ -1,5 +1,6 @@
 const theme = require('../../utils/theme')
 const nav = require('../../utils/nav')
+const langPicker = require('../../utils/lang-picker')
 const storage = require('../../utils/storage')
 const speaking = require('../../utils/speaking')
 const profile = require('../../utils/profile')
@@ -196,27 +197,10 @@ Page({
   closeComeback() {
     this.setData({ showComeback: false })
   },
-  // 语言切换（第二十轮）：原来点一下循环到下一种语言 —— 不知道自己会切到哪，
-  // 从韩语想回英语得连点三次，中间还会闪三次首页。改成四选一，当前项打勾。
+  // 语言切换：第二十轮改成四选一 ActionSheet，第二十四轮 S24-32 把逻辑收进
+  // utils/lang-picker，首页/学习页/查词页共用一份（三处的文案与打勾规则不能再各写一套）。
   switchLang() {
-    const langs = LANG_KEYS
-    const cur = this.data.lang
-    const items = langs.map(function (k) {
-      const m = getLangMeta(k)
-      return (k === cur ? '✓ ' : '') + m.flag + ' ' + m.name
-    })
-    const that = this
-    wx.showActionSheet({
-      itemList: items,
-      success(res) {
-        const next = langs[res.tapIndex]
-        if (!next || next === cur) return
-        storage.setLang(next)
-        wx.showToast({ title: '已切换到 ' + getLangMeta(next).name, icon: 'none' })
-        that.refresh()
-      },
-      fail() {}
-    })
+    langPicker.pick()
   },
   // 首页也能转发：带上打卡天数，比干巴巴的「一个学外语的小程序」更容易被点开。
   // 语种名要跟着当前语种走——学日语的用户分享出去写「练英语口语」，
@@ -243,6 +227,7 @@ Page({
   goSearch() { nav.go('/pages/search/search') },
   goWrong() { nav.go('/pages/wrong/wrong') },
   goRecordings() { nav.go('/pages/recordings/recordings') },
+  goImport() { nav.go('/pages/import/import') },
   goProfiles() { nav.go('/pages/profiles/profiles') },
   goFamily() { nav.go('/pages/family/family') },
   goFamilyRecordings() { nav.go('/pages/family-recordings/family-recordings') },

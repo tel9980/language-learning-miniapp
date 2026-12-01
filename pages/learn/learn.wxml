@@ -25,6 +25,9 @@
         <view class="word {{longWord ? 'long' : ''}}">{{current.word}}</view>
         <view class="phonetic" wx:if="{{current.phonetic}}">{{current.phonetic}}</view>
         <view class="tap-hint">点击卡片查看释义 👆</view>
+        <!-- S24-30：滑动手势一直存在（learn.js 的 onTouch* 里），但页面上从没说过，
+             用户不知道「滑一下能翻面、翻面后右滑记得左滑忘了」 -->
+        <view class="swipe-hint">也可以左右滑：滑一下翻面，翻面后右滑「记得」· 左滑「忘了」</view>
       </view>
       <view class="face back">
         <view class="word-small">{{current.word}}</view>
@@ -91,10 +94,15 @@
     </view>
   </view>
 
-  <view class="progress-line" wx:if="{{current}}">{{index+1}} / {{queueLen}} · {{langName}}{{catValue?' · '+catValue:''}}</view>
+  <view class="progress-line" wx:if="{{current}}">
+    {{index+1}} / {{queueLen}} ·
+    <!-- S24-32：语种名原来只是文字，想换语言得退回首页 -->
+    <text class="lang-tap" bindtap="switchLang" aria-role="button" aria-label="切换语言">{{langName}} ›</text>
+    {{catValue?' · '+catValue:''}}
+  </view>
 
   <!-- 误点「早就认识」的后悔药：标错了能一键退回来 -->
-  <view hover-class="tap-hover" class="known-undo" wx:if="{{mode==='new' && knownCount>0}}" catchtap="restoreKnown">
+  <view hover-class="tap-hover" class="known-undo" wx:if="{{mode==='new' && knownCount>0}}" catchtap="restoreKnown" aria-role="button" aria-label="撤销刚才的「会了」">
     已标记认识的词 {{knownCount}} 个 · 点这里恢复
   </view>
 </view>

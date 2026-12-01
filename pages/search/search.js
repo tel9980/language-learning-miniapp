@@ -9,6 +9,7 @@ const nav = require('../../utils/nav')
 const audio = require('../../utils/audio')
 const aiLookup = require('../../utils/ai-lookup')
 const kidMode = require('../../utils/kid-mode')
+const langPicker = require('../../utils/lang-picker')
 
 // 句子/对话台词/自建素材各显示多少条（词库那边有「加载更多」，这两栏够看就行）
 const SEC_LIMIT = 20
@@ -18,6 +19,11 @@ const SEC_LIMIT = 20
 const _firstLangMeta = getLangMeta(storage.getCurrentLang())
 
 Page({
+  // S24-32：切语种（共用 utils/lang-picker，切完重建当前页 —— 词库/分类/队列全变）
+  switchLang() {
+    langPicker.pick()
+  },
+
   behaviors: [theme],
   data: {
     keyword: '',

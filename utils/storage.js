@@ -511,6 +511,10 @@ function setVoiceprintAgreed(v) {
   write(KEY_SETTINGS, s)
 }
 function setLearnCat(cat) { const s = getSettings(); s.learnCat = cat || ''; write(KEY_SETTINGS, s) }
+// S24-31：导入页的场景（如「旅行用语」）每次进页都被重置成「我的素材」，
+// 连着录几批同一场景时每次都要重打一遍。记在设置里，按档案隔离。
+function setImportScene(v) { const s = getSettings(); s.importScene = String(v || ''); write(KEY_SETTINGS, s) }
+function getImportScene() { const s = getSettings(); return s.importScene || '' }
 
 // 无障碍主题
 function getTheme() { return read(KEY_THEME, defaults().theme) }
@@ -1015,7 +1019,7 @@ function importData(data) {
 
 module.exports = {
   init, todayKey, getSettings, setLang, getCurrentLang, setDailyGoal,
-  setFeedbackEnabled, setFeedbackSound, getFeedbackSound, setGuideSeen, setLearnCat, setAiEvalAgreed, getVoiceprintAgreed, setVoiceprintAgreed, getTheme, setFontScale, setDarkMode,
+  setFeedbackEnabled, setFeedbackSound, getFeedbackSound, setGuideSeen, setLearnCat, setImportScene, getImportScene, setAiEvalAgreed, getVoiceprintAgreed, setVoiceprintAgreed, getTheme, setFontScale, setDarkMode,
   addPracticeSeconds, getPracticeSeconds, getGuardianAgreed, setGuardianAgreed, getKidAiUnlocked, setKidAiUnlocked, kidRestSeen, markKidRestSeen, getFirstTipClosed, setFirstTipClosed, getKidPrivacySeen, setKidPrivacySeen, getPracticeDayCount,
   getLastBackupAt, setLastBackupAt, getBackupTipAt, setBackupTipAt,
   getComebackFor, getComebackTipAt, setComebackSeen,

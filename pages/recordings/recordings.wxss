@@ -54,3 +54,6 @@
 .theme-dark .count { background: #2A3350; }
 .theme-dark .score-badge { background: #22362E; }
 .theme-dark .btn-play { background: #2A3350; }
+
+/* S24-28 空态出口 */
+.empty-btn { margin-top: 24rpx; }

@@ -184,3 +184,6 @@
 .theme-dark .history-chip { background: #2A3350; }
 .theme-dark .ai-save { background: #2A3350; }
 .theme-dark .ai-save.done { background: #22362E; }
+
+/* S24-32 语种名可点 */
+.lang-tap { color: var(--brand-ink); }

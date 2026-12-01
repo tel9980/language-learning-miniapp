@@ -182,6 +182,15 @@
       </view>
       <view class="arrow">›</view>
     </view>
+    <!-- S24-26：导入自己的素材原来藏在口语页里，首页没有入口，等于只有知道路的人能用 -->
+    <view class="entry card" hover-class="tap-hover" bindtap="goImport" aria-role="button">
+      <view class="entry-icon import">📥</view>
+      <view class="entry-body">
+        <view class="entry-title">导入素材</view>
+        <view class="muted">贴自己的单词表 / 句子，或说完再导入</view>
+      </view>
+      <view class="arrow">›</view>
+    </view>
   </view>
 
   <view class="family-section">

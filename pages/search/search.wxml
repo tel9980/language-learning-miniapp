@@ -12,14 +12,15 @@
   </view>
 
   <view class="history-row" wx:if="{{historyList.length > 0 && !keyword}}">
-    <view class="history-head"><text class="muted">最近搜索</text><text class="clear-history" bindtap="clearHistory">清空</text></view>
+    <view class="history-head"><text class="muted">最近搜索</text><text class="clear-history" bindtap="clearHistory" aria-role="button" aria-label="清空搜索历史">清空</text></view>
     <view class="history-chips">
       <view class="history-chip" wx:for="{{historyList}}" wx:key="*this" data-kw="{{item}}" bindtap="searchHistory" aria-role="button">{{item}}</view>
     </view>
   </view>
 
   <view class="filter-row">
-    <view class="filter-label">{{langName}} · 分类</view>
+    <!-- S24-32：语种名可点，不用退回首页换语言 -->
+    <view class="filter-label"><text class="lang-tap" bindtap="switchLang" aria-role="button" aria-label="切换语言">{{langName}} ›</text> · 分类</view>
     <picker bindchange="onCatChange" value="{{catIndex}}" range="{{categories}}">
       <view class="filter-picker">{{categories[catIndex]}} ▾</view>
     </picker>
@@ -35,7 +36,7 @@
           <text class="word-phonetic">{{item.phonetic}}</text>
         </view>
         <view class="play-btn" data-word="{{item.word}}" data-id="{{item.id}}" catchtap="playWord" aria-role="button">🔊</view>
-        <view class="fav-btn {{favIds.indexOf(item.id) >= 0 ? 'on' : ''}}" data-id="{{item.id}}" catchtap="toggleFav">{{favIds.indexOf(item.id) >= 0 ? '⭐' : '☆'}}</view>
+        <view class="fav-btn {{favIds.indexOf(item.id) >= 0 ? 'on' : ''}}" data-id="{{item.id}}" catchtap="toggleFav" aria-role="button" aria-label="{{favIds.indexOf(item.id) >= 0 ? '取消收藏' : '收藏'}}">{{favIds.indexOf(item.id) >= 0 ? '⭐' : '☆'}}</view>
       </view>
       <view class="word-meaning">{{item.meaning}}</view>
       <view class="word-cat">{{item.category}}</view>

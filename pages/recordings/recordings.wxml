@@ -63,5 +63,7 @@
     <view class="empty-icon">🎙️</view>
     <view class="title">还没有录音</view>
     <view class="muted">去口语练习页录音后，会自动保存在这里</view>
+    <!-- S24-28：空态原来是三行死文字，读完还得自己找路 -->
+    <button class="btn-primary empty-btn" bindtap="goSpeak">🎤 去录第一条</button>
   </view>
 </view>

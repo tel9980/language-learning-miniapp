@@ -68,6 +68,8 @@
     <view class="empty-tip">这个语种的词库还没导进来，或者当前范围的词都学完了。先去学几个新词，再回来测验。</view>
     <button class="btn-primary empty-btn" bindtap="goLearn">去学新词</button>
     <button class="btn-ghost empty-btn" bindtap="goStats">查看统计</button>
+    <!-- S24-26：文案说「词库还没导进来」，可页面上根本没有导入入口（全项目只有口语页一处） -->
+    <button class="btn-ghost empty-btn" bindtap="goImport">📥 导入自己的素材</button>
   </view>
 
   <!-- 结果页 -->

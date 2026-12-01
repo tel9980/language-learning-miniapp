@@ -46,3 +46,15 @@
 .theme-dark .mine-clear { color: #FF8A8A; border-color: #6B3A3A; }
 .theme-dark .mine-clear:active { background: #3E2A2A; }
 .theme-dark .mine-item { border-bottom-color: #2A3242; }
+
+/* S24-31 用过的场景标签 */
+.scene-chips { display: flex; flex-wrap: wrap; margin-top: 12rpx; }
+.scene-chip {
+  margin: 0 12rpx 12rpx 0;
+  padding: 8rpx 20rpx;
+  border-radius: 999rpx;
+  background: #EEF1FB;
+  color: var(--brand-ink);
+  font-size: calc(24rpx * var(--fs, 1) * var(--kid, 1));
+}
+.theme-dark .scene-chip { background: #2A3350; color: #AFC0FF; }

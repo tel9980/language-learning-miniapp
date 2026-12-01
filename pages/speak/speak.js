@@ -382,7 +382,10 @@ Page({
   },
 
   switchTrack(e) {
-    const track = e.currentTarget.dataset.track
+    this._setTrack(e.currentTarget.dataset.track)
+  },
+  _setTrack(track) {
+    if (!track) return
     this.stopAll()
     this.setData({ track, sceneIndex: 0, rolePlay: false, revealed: false, trainMode: false, trainResult: null }, () => {
       this.refreshScenes()
@@ -1252,7 +1255,15 @@ Page({
     const lang = storage.getCurrentLang()
     const list = speaking.getFocusItems(this.allItems(lang))
     if (!list.length) {
-      wx.showToast({ title: '还没有重点条目，练习时点「再练练」加入', icon: 'none' })
+      // S24-27：原来是不可点的 toast，读完不知道下一步做什么。
+      // 重点队列的来源是「再练练」，所以这里直接把用户送到能产生重点条目的地方。
+      wx.showModal({
+        title: '还没有重点条目',
+        content: '练习时点「再练练」，那句就会进这里重点复练。要现在去练几条吗？',
+        confirmText: '去练',
+        cancelText: '知道了',
+        success: (res) => { if (res.confirm) this._setTrack('word') }
+      })
       return
     }
     this.stopAll()
@@ -1272,7 +1283,14 @@ Page({
       return p && p.dueAt && p.dueAt <= now
     })
     if (!due.length) {
-      wx.showToast({ title: '还没有到期的句子，先随口练几句', icon: 'none' })
+      // S24-27：到期句子来自句子/对话轨道的复习记录，空的时候直接把人送过去
+      wx.showModal({
+        title: '还没有到期的句子',
+        content: '句子练过一次就会排进复习计划，到期后会出现在这里。要现在去练几句吗？',
+        confirmText: '去练句子',
+        cancelText: '知道了',
+        success: (res) => { if (res.confirm) this._setTrack('sentence') }
+      })
       return
     }
     this.stopAll()

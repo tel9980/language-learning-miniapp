@@ -5132,4 +5132,121 @@ async function runRound24Tests() {
   ok(/clearCelebrate/.test(wrongSrc24d), 'S24-25：清零瞬间要有庆祝态')
   ok(/clearCelebrate/.test(wrongWxml24d), 'S24-25：庆祝卡要渲染')
   ok(/doneCount\s*>=\s*3/.test(wrongSrc24d), 'S24-25：至少清了 3 个才值得庆祝')
+
+  // ================= 第五批 S24-26 ~ S24-33（便捷出口） =================
+  // 新增文件还没建时 R24 会抛 ENOENT 把整轮测试带走，这里用「读不到就当空」的版本
+  const R24s = function (f) { try { return R24(f) } catch (e) { return '' } }
+  // ---- S24-26 导入入口 ----
+  ok(/goImport/.test(quizWxml24d), 'S24-26：测验空态要能直接去导入（文案指着导入却没有入口）')
+  ok(/goImport\(/.test(R24('pages/quiz/quiz.js')), 'S24-26：测验页要有 goImport')
+  ok(/goImport/.test(R24('pages/index/index.wxml')), 'S24-26：首页入口列表要有导入卡')
+  ok(/goImport\(/.test(R24('pages/index/index.js')), 'S24-26：首页要有 goImport')
+
+  // ---- S24-27 空队列给可点出口 ----
+  const speakSrc24e = R24('pages/speak/speak.js')
+  ok(/title: '还没有重点条目'/.test(speakSrc24e), 'S24-27：重点队列空了要弹可点出口，不是一句 toast')
+  ok(/title: '还没有到期的句子'/.test(speakSrc24e), 'S24-27：到期句子空了同样给出口')
+  ok(!/showToast\(\{ title: '还没有重点条目'/.test(speakSrc24e), 'S24-27：原来那句 toast 要去掉')
+
+  // ---- S24-28 录音空态 ----
+  const recWxml24e = R24('pages/recordings/recordings.wxml')
+  ok(/goSpeak/.test(recWxml24e), 'S24-28：录音空态要有「去录第一条」')
+  ok(/goSpeak\(/.test(R24('pages/recordings/recordings.js')), 'S24-28：录音页要有 goSpeak')
+
+  // ---- S24-29 输入校验失败不丢输入 ----
+  const promptSrc24e = R24('utils/prompt.js')
+  ok(/function askNumber\(/.test(promptSrc24e) && /retry|attempt|reopen/i.test(promptSrc24e),
+    'S24-29：校验失败要能重开一次（带着刚才输入）')
+  ;(function () {
+    const modals29 = []
+    const realModal29 = global.wx.showModal
+    const realToast29 = global.wx.showToast
+    global.wx.showToast = function () {}
+    let n29 = 0
+    global.wx.showModal = function (o) {
+      modals29.push({ placeholderText: o.placeholderText, editable: o.editable })
+      n29 += 1
+      // 第一次给一个非法值，第二次给合法值
+      o.success({ confirm: true, content: n29 === 1 ? '999' : '30' })
+    }
+    let got29 = 0
+    try {
+      delete require.cache[require.resolve('../utils/prompt')]
+      const prompt29 = require('../utils/prompt')
+      prompt29.askNumber({ min: 5, max: 50, done: function (v) { got29 = v } })
+    } finally {
+      global.wx.showModal = realModal29
+      global.wx.showToast = realToast29
+    }
+    eq(modals29.length, 2, 'S24-29：非法值要重开一次弹窗，不是关掉就丢')
+    ok(!!(modals29[1] && modals29[1].placeholderText === '999'),
+      'S24-29：重开时把上次输入填回去')
+    eq(got29, 30, 'S24-29：第二次合法值照常回调')
+  })()
+
+  // ---- S24-30 滑动手势有提示 ----
+  const learnWxml24e = R24('pages/learn/learn.wxml')
+  ok(/swipe-hint/.test(learnWxml24e), 'S24-30：学习页要告诉用户能左右滑')
+  ok(/滑/.test(learnWxml24e), 'S24-30：提示文案要说清滑动能干什么')
+
+  // ---- S24-31 导入页记住上次场景 ----
+  ok(/getImportScene/.test(R24('pages/import/import.js')), 'S24-31：导入页要恢复上次场景')
+  ok(/setImportScene/.test(R24('utils/storage.js')) && /getImportScene/.test(R24('utils/storage.js')),
+    'S24-31：场景要能存下来')
+  ;(function () {
+    const st31 = require('../utils/storage')
+    if (typeof st31.setImportScene === 'function' && typeof st31.getImportScene === 'function') {
+      st31.setImportScene('旅行')
+      eq(st31.getImportScene(), '旅行', 'S24-31：存进去能读出来')
+    } else {
+      ok(false, 'S24-31：setImportScene / getImportScene 还没实现')
+    }
+  })()
+
+  // ---- S24-32 切语种入口 ----
+  ok(/function pick\(/.test(R24s('utils/lang-picker.js')), 'S24-32：切语种逻辑要收进 utils/lang-picker')
+  ok(/langPicker/.test(R24('pages/index/index.js')), 'S24-32：首页改用共用入口')
+  ok(/bindtap="switchLang"/.test(learnWxml24e), 'S24-32：学习页语种可点')
+  ok(/bindtap="switchLang"/.test(R24('pages/search/search.wxml')), 'S24-32：查词页语种可点')
+  ok(/switchLang\(/.test(R24('pages/learn/learn.js')) && /switchLang\(/.test(R24('pages/search/search.js')),
+    'S24-32：两页都要有 switchLang')
+  ;(function () {
+    const realSheet32 = global.wx.showActionSheet
+    const realToast32 = global.wx.showToast
+    global.wx.showToast = function () {}
+    let picked32 = -1
+    global.wx.showActionSheet = function (o) {
+      // 选一个「不是当前语种」的
+      const cur32 = require('../utils/storage').getCurrentLang()
+      const keys32 = require('../utils/lang').LANG_KEYS
+      picked32 = keys32.filter(function (k) { return k !== cur32 })[0]
+      const idx = keys32.indexOf(picked32)
+      o.success({ tapIndex: idx })
+    }
+    try {
+      let lp32 = null
+      try {
+        delete require.cache[require.resolve('../utils/lang-picker')]
+        lp32 = require('../utils/lang-picker')
+      } catch (e) { lp32 = null }
+      if (lp32 && typeof lp32.pick === 'function') lp32.pick()
+      else ok(false, 'S24-32：lang-picker 还没实现')
+    } finally {
+      global.wx.showActionSheet = realSheet32
+      global.wx.showToast = realToast32
+    }
+    eq(require('../utils/storage').getCurrentLang(), picked32, 'S24-32：选完真的换了语种')
+  })()
+
+  // ---- S24-33 裸 emoji 补无障碍角色 ----
+  const wrongWxml24e = R24('pages/wrong/wrong.wxml')
+  const searchWxml24e = R24('pages/search/search.wxml')
+  ok(/playWord[^>]*aria-role="button"|aria-role="button"[^>]*playWord/.test(wrongWxml24e.replace(/\n/g, ' ')),
+    'S24-33：错词本 🔊 要有按钮角色')
+  ok(/clear-history[^>]*aria-role="button"/.test(searchWxml24e), 'S24-33：清空历史要有按钮角色')
+  // 注意：这两个标签的属性里本身带 `>=`（wx:if 比较），所以不能用 [^>]* 跨过属性
+  ok(/fav-btn[\s\S]{0,240}aria-role="button"/.test(searchWxml24e) &&
+    /fav-btn[\s\S]{0,300}aria-label="\{\{/.test(searchWxml24e),
+    'S24-33：收藏星要说明「收藏/取消收藏」')
+  ok(/known-undo[\s\S]{0,160}aria-role="button"/.test(learnWxml24e), 'S24-33：撤销「会了」要有按钮角色')
 }

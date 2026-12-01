@@ -124,3 +124,8 @@
 .kid-art { display: flex; flex-direction: column; align-items: center; margin-top: 40rpx; }
 .kid-art-emoji { width: 200rpx; height: 200rpx; border-radius: 48rpx; background: rgba(255,255,255,0.18); display: flex; align-items: center; justify-content: center; font-size: calc(108rpx * var(--fs, 1) * var(--kid, 1)); }
 .kid-art-hint { font-size: calc(24rpx * var(--fs, 1) * var(--kid, 1)); color: #FFFFFF; opacity: 0.92; margin-top: 14rpx; }
+
+/* S24-30 滑动手势提示（纯文案，不加新底色，避免和卡片抢注意力） */
+.swipe-hint { margin-top: 8rpx; font-size: calc(22rpx * var(--fs, 1) * var(--kid, 1)); color: #6B7688; line-height: 1.5; text-align: center; }
+/* S24-32 语种名可点 */
+.lang-tap { color: var(--brand-ink); }

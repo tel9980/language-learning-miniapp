@@ -263,6 +263,8 @@ Page({
     this._speakIfHear()
   },
   goStats() { wx.switchTab({ url: '/pages/stats/stats' }) },
+  // S24-26：空态的文案一直指着「导入」，但导入入口只有口语页有 —— 这里补上
+  goImport() { nav.go('/pages/import/import') },
   goLearn() { wx.switchTab({ url: '/pages/learn/learn' }) },
   onShareAppMessage() {
     const st = storage.getStats() || {}

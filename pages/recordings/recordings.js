@@ -3,6 +3,9 @@ const recordings = require('../../utils/recordings')
 const audioCtx = require('../../utils/audio-ctx')
 
 Page({
+  // S24-28：空态直接给出口（口语页是 tab 页，用 switchTab）
+  goSpeak() { wx.switchTab({ url: '/pages/speak/speak' }) },
+
   behaviors: [theme],
   data: { list: [], playingId: '', groups: [], compareId: '' },
   _player: null,

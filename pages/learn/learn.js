@@ -13,12 +13,18 @@ const pageTimers = require('../../utils/page-timers')
 const badges = require('../../utils/badges')
 const textFit = require('../../utils/text-fit')
 const kidArt = require('../../utils/kid-illustration')
+const langPicker = require('../../utils/lang-picker')
 
 // 首帧语言名（第十轮）：初始 data 原来写死 langName: '英语'，onShow 才覆盖，
 // 学日语的用户每次进页面都会先闪一下「英语」。这里在模块加载时就按当前语种算好。
 const _firstLangMeta = getLangMeta(storage.getCurrentLang())
 
 Page({
+  // S24-32：切语种（共用 utils/lang-picker，切完重建当前页 —— 词库/分类/队列全变）
+  switchLang() {
+    langPicker.pick()
+  },
+
   behaviors: [theme],
   data: {
     mode: 'due', dueCount: 0, current: null, longWord: false, flipped: false,
