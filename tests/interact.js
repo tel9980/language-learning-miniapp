@@ -36,6 +36,27 @@ function boot(opts) {
     // 真机上 saveFile 会「移动」临时文件；桩里让它成功，好走完「存进录音墙」这条路
     w.saveFile = function (o) { if (o && o.success) o.success({ savedFilePath: 'wxfile://saved/' + Date.now() + '.mp3' }) }
   }
+  // 第三十八轮：对练要打 Worker（/translate），桩里给了 wx.request 才能把
+  // 「点话筒 → 上传 → 拿到译文 → 显示 → 记进历史」整条路走完
+  if (opts && opts.ai) {
+    const ai = opts.ai
+    ai.calls = ai.calls || []
+    w.request = function (o) {
+      ai.calls.push({ url: o.url, data: o.data })
+      // 异步回调：真机也不会同步回来，同步回调会把「先 setData 再等」的顺序掩盖掉
+      setTimeout(function () {
+        if (ai.fail) { if (o.fail) o.fail({ errMsg: 'request:fail timeout' }); return }
+        if (o.success) o.success({ statusCode: 200, data: ai.data })
+      }, 5)
+      return { abort: function () {}, onProgressUpdate: function () {} }
+    }
+    // readBase64 走 getFileSystemManager().readFile(encoding:'base64')
+    w.getFileSystemManager = function () {
+      return {
+        readFile: function (o) { if (o && o.success) o.success({ data: 'AAAA' }) }
+      }
+    }
+  }
   w.showModal = function (o) { calls.modal.push(o) }
   w.showToast = function (o) { calls.toast.push(o) }
   ;['navigateTo', 'switchTab', 'reLaunch', 'redirectTo', 'navigateBack'].forEach(function (k) {
@@ -290,6 +311,86 @@ async function main() {
     env.restore()
   } catch (e) {
     problems.push('场景 7（导入页）自身出错: ' + e.message)
+  }
+
+
+  // ── 场景 8：对练（点话筒 → 上传 → 译文 → 记历史 → 再来一轮 → 失败文案）──────
+  try {
+    const ai = { data: { ok: true, text: '你好', translation: 'hello there', note: '见面打招呼' } }
+    const env = boot({ record: true, ai: ai })
+    const storage = require('../utils/storage')
+    storage.setLang('en')
+    storage.setVoiceprintAgreed(true)      // 没同意声纹的话点了只会弹授权页
+    const speak = loadPage('pages/speak/speak')
+    speak.toggleTrain()
+    check(speak.data.trainMode === true, '对练：点「对练」进得去（trainMode=true）')
+    check(!!speak.data.persona, '对练：给了一个人设（' + speak.data.persona + '）')
+    speak.trainTap()
+    check(env.rec && env.rec.started === 1, '对练：点话筒真的开始录音（recorder.start ×1）')
+    check(speak.data.trainRecording === true, '对练：界面进入「正在听你说」')
+    speak.trainTap()                        // 再点一次 = 说完了
+    check(env.rec.stopped === 1, '对练：再点一次真的停止录音（recorder.stop ×1）')
+    await new Promise(function (r) { setTimeout(r, 80) })
+    check(speak.data.trainBusy === false, '对练：等到回复后 busy 收起（不是一直转圈）')
+    check(!!speak.data.trainResult && speak.data.trainResult.translation === 'hello there',
+      '对练：把译文显示出来了（' + JSON.stringify(speak.data.trainResult) + '）')
+    check((speak.data.trainHistory || []).length === 1, '对练：这一轮记进了历史（1 条）')
+    check(ai.calls.length === 1 && /\/translate$/.test(ai.calls[0].url || ''),
+      '对练：请求真的打到 Worker 的 /translate')
+    check(ai.calls[0].data && ai.calls[0].data.to === 'en', '对练：请求里带了目标语种 to=en')
+
+    // 第二轮：历史要跟着走（多轮对练靠它）
+    speak.trainTap(); speak.trainTap()
+    await new Promise(function (r) { setTimeout(r, 80) })
+    check((speak.data.trainHistory || []).length === 2, '对练：第二轮后历史两条')
+    check((ai.calls[1].data.history || []).length === 1, '对练：第二轮请求里带上了上一轮历史（1 条）')
+
+    // 额度用完：要把 Worker 的错误码翻成人话，而不是「出错了」
+    ai.data = { ok: false, error: 'rate-limited' }
+    speak.trainTap(); speak.trainTap()
+    await new Promise(function (r) { setTimeout(r, 80) })
+    check(/对练次数用完/.test(speak.data.trainErr || ''),
+      '对练：额度用完给出人话（trainErr=' + speak.data.trainErr + '）')
+    check(speak.data.trainBusy === false, '对练：失败后 busy 也要收起')
+
+    // 播放上一句 AI 译文（重听）
+    speak.playTrain()
+    await new Promise(function (r) { setTimeout(r, 20) })
+    check(true, '对练：点「再听一遍」不报错')
+    env.restore()
+  } catch (e) {
+    problems.push('场景 8（对练）自身出错: ' + e.message)
+  }
+
+  // ── 场景 9：A-B 复读（开了要真循环，关了要真停）─────────────────────────
+  try {
+    const env = boot({})
+    const storage = require('../utils/storage')
+    storage.setLang('en')
+    const speak = loadPage('pages/speak/speak')
+    if (!speak.data.current) speak.data.current = { id: 'en_001', word: 'even' }
+    // 把播放器换成可编程的：能拿到 onEnded 回调，才能模拟「这一遍放完了」
+    const audioMod = require('../utils/audio')
+    let handlers = null
+    let plays = 0
+    audioMod.speak = function (text, slow, h) { plays += 1; handlers = h; return { destroy: function () {} } }
+    speak.toggleAB()
+    check(speak.data.abLoop === true && speak.data.abCount === 0, '复读：开启后 abLoop=true、计数归零')
+    check(plays === 1, '复读：开启时立刻慢速播一遍（plays=' + plays + '）')
+    check(!!handlers, '复读：拿到播放回调')
+    if (handlers && handlers.onEnded) handlers.onEnded()
+    check(speak.data.abCount === 1, '复读：放完一遍计数 +1（abCount=' + speak.data.abCount + '）')
+    check(speak._abPlaying === false, '复读：一遍放完先把「正在循环」标记清掉，避免重播时重复计数')
+    await new Promise(function (r) { setTimeout(r, 500) })
+    check(plays >= 2, '复读：400ms 后自动重播下一遍（plays=' + plays + '）')
+    check(speak._abPlaying === true, '复读：重播进来的这一遍又被认成「循环中的一次」')
+    speak.toggleAB()
+    check(speak.data.abLoop === false, '复读：关掉后 abLoop=false')
+    check(/已关闭复读/.test(env.calls.toast.map(function (t) { return t.title || '' }).join(' ')),
+      '复读：关掉时给了一句提示')
+    env.restore()
+  } catch (e) {
+    problems.push('场景 9（A-B 复读）自身出错: ' + e.message)
   }
 
   if (process.env.INTERACT_VERBOSE) steps.forEach(function (s) { console.log(s) })

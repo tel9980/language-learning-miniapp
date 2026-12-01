@@ -1070,7 +1070,7 @@ recordings.save('wxfile://tmp_abc.mp3', { label: 'hi' }).then((entry) => {
 }).then((entry) => {
   eq(entry, null, 'save resolves null when saveFile fails and nothing can be freed')
   return runExtraTests()
-}).then(() => runTailTests()).then(() => runSmokeTests()).then(() => runRound20Tests()).then(() => runKidArtTests()).then(() => runRound22Tests()).then(() => runRound23Tests()).then(() => runRound24Tests()).then(() => runRound25Tests()).then(() => runRound25bTests()).then(() => runRound26Tests()).then(() => runRound27Tests()).then(() => runRound28Tests()).then(() => runRound29Tests()).then(() => runRound29bTests()).then(() => runRound30Tests()).then(() => runRound31Tests()).then(() => runRound32Tests()).then(() => runRound33Tests()).then(() => runRound34Tests()).then(() => runRound35Tests()).then(() => runRound36Tests()).then(() => runRound37Tests()).then(() => {
+}).then(() => runTailTests()).then(() => runSmokeTests()).then(() => runRound20Tests()).then(() => runKidArtTests()).then(() => runRound22Tests()).then(() => runRound23Tests()).then(() => runRound24Tests()).then(() => runRound25Tests()).then(() => runRound25bTests()).then(() => runRound26Tests()).then(() => runRound27Tests()).then(() => runRound28Tests()).then(() => runRound29Tests()).then(() => runRound29bTests()).then(() => runRound30Tests()).then(() => runRound31Tests()).then(() => runRound32Tests()).then(() => runRound33Tests()).then(() => runRound34Tests()).then(() => runRound35Tests()).then(() => runRound36Tests()).then(() => runRound37Tests()).then(() => runRound38Tests()).then(() => {
   console.log(`\n单元测试结果：${pass} 通过 / ${fail} 失败`)
   if (fail) {
     failures.forEach(f => console.log('  ✗ ' + f))
@@ -6475,4 +6475,47 @@ async function runRound37Tests() {
   eq(code37, 0, 'S37-4 交互脚本正常退出')
   eq(probs37.length, 0, 'S37-4 七个交互场景全部通过（失败：' + probs37.join(' | ') + '）')
   ok(Number(steps37) >= 55, 'S37-4 交互脚本跑了 ' + steps37 + ' 步（≥55）')
+}
+
+// ===== 第三十八轮：对练与 A-B 复读进交互脚本，修掉 A-B 不循环 =====
+async function runRound38Tests() {
+  const fs38 = require('fs')
+  const cp38 = require('child_process')
+  const R38 = function (p) { return fs38.readFileSync(__dirname + '/../' + p, 'utf8') }
+  const speak38 = R38('pages/speak/speak.js')
+  const inter38 = R38('tests/interact.js')
+
+  // 1) A-B 复读：全文件只有把它置 false 的地方，没有置 true 的 —— 于是 onEnded 的条件永远不成立
+  ok(/if \(this\.data\.abLoop\) this\._abPlaying = true/.test(speak38),
+    'S38-1 播放入口按「是否开着复读」置位 _abPlaying（否则 onEnded 判断永远为假）')
+  ok(/if \(that\._abPlaying && that\.data\.abLoop\)/.test(speak38),
+    'S38-1 onEnded 的判断还在（复读靠它续上）')
+  ok(/setData\(\{ abCount: that\.data\.abCount \+ 1 \}\)/.test(speak38),
+    'S38-1 onEnded 里会累加 abCount')
+
+  // 2) 交互脚本覆盖到对练与复读
+  ok(/\.toggleTrain\(\)/.test(inter38) && /\.trainTap\(\)/.test(inter38),
+    'S38-2 对练：真的点了「进对练」和话筒')
+  ok(/rate-limited/.test(inter38) && /对练次数用完/.test(inter38),
+    'S38-2 对练：额度用完后要翻成人话，不能只显示「出错了」')
+  ok(/data\.history/.test(inter38), 'S38-2 对练：第二轮请求要带上历史（多轮对练靠它）')
+  ok(/\.toggleAB\(\)/.test(inter38) && /abCount === 1/.test(inter38),
+    'S38-2 复读：开启 / 放完一遍计数 +1 / 自动重播都点到')
+
+  // 3) 真跑一遍：九个场景
+  let out38 = ''
+  let code38 = 0
+  try {
+    out38 = cp38.execFileSync(process.execPath, [__dirname + '/interact.js'], { encoding: 'utf8', timeout: 240000 })
+  } catch (e) {
+    code38 = 1
+    out38 = String((e && e.stdout) || '')
+  }
+  const line38 = out38.split('\n').filter(function (l) { return l.indexOf('__PROBLEMS__') === 0 })[0] || ''
+  const steps38 = (out38.split('\n').filter(function (l) { return l.indexOf('__STEPS__') === 0 })[0] || '').replace('__STEPS__', '')
+  let probs38 = []
+  try { probs38 = JSON.parse(line38.slice('__PROBLEMS__'.length)) } catch (e) { probs38 = ['解析失败'] }
+  eq(code38, 0, 'S38-3 交互脚本正常退出')
+  eq(probs38.length, 0, 'S38-3 九个交互场景全部通过（失败：' + probs38.join(' | ') + '）')
+  ok(Number(steps38) >= 78, 'S38-3 交互脚本跑了 ' + steps38 + ' 步（≥78）')
 }

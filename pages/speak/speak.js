@@ -469,6 +469,12 @@ Page({
     // 高亮控制器先建好（不启动），等音频真正出声再 start。
     // 原来点下去就 start，网络源第一次要点下载，字幕会自己先跑完、声音后到，
     // 弱网下（甚至等到 8 秒看门狗）尤其明显。
+    // 第三十八轮修：A-B 复读从来没真循环过 —— onEnded 里判断的是
+    // `if (that._abPlaying && that.data.abLoop)`，但全文件只有把它置 false 的地方，
+    // 没有一处置 true，于是「开了复读」也只是慢速播一遍就结束。
+    // 这里按「这次播放是否属于循环」决定：开着复读就算循环中的一次。
+    // 注意必须放在 stopAudio() 之后（stopAudio 会把它清成 false）。
+    if (this.data.abLoop) this._abPlaying = true
     if (this._highlighter) this._highlighter.destroy()
     this._highlighter = karaoke.createHighlighter({
       tokens: tokens,

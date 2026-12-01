@@ -1089,6 +1089,25 @@ node tools/check-contrast.js  # 文字对比度：浅色/深色各一遍，低�
 
 详见 `优化方案-第三十七轮.md`。
 
+## 第三十八轮（2026-12-01）：对练与 A-B 复读进脚本 —— 又抓到一个「从来没生效」的开关
+
+**真 bug：A-B 复读从上线起就没真循环过。** `pages/speak/speak.js` 的续播逻辑在 `onEnded` 里判断 `if (that._abPlaying && that.data.abLoop)`，而全文件搜 `_abPlaying` 只有 `= false`（`stopAudio`、`playStd/playSlow/playExample`、`toggleAB`），**没有一处置 `true`** → 分支永远不执行：`abCount` 恒为 0，播完一遍就停。用户看到的提示「A-B 复读已开：慢速循环」只兑现了前半句。
+
+修法：`playText()` 里 `if (this.data.abLoop) this._abPlaying = true`（必须放在 `stopAudio()` 之后，它会清成 false），一遍放完先清标记再累加，避免重播时重复计数。
+
+**为什么一直没被发现**：界面反馈看起来全对 —— 点开会播、会提示、会慢速，只有「放着不动听第二遍」才露馅。单测/冒烟都不播音频。
+
+两条新链路（交互脚本 7 → **9 场景 / 84 步断言**）：
+
+1. **对练（AI 对话）**：桩提供 `wx.request`（异步回调，同步会掩盖「先 setData 再等」的顺序）与 `wx.getFileSystemManager().readFile`。断言：进对练 + 人设 → 点话筒真调 `recorder.start` → 再点真调 `stop` → 译文显示 + busy 收起 → 请求打到 `/translate` 且 `to` 跟语种 → **第二轮请求带上上一轮历史**（多轮对练靠它）→ 额度用完（`rate-limited`）翻成「今天的对练次数用完了」这种人话 → 重听不报错。
+2. **A-B 复读**：把播放器换成可编程桩，手动触发 `onEnded` → 断言 `abCount` +1、400ms 后自动重播、关掉后 `abLoop=false` 并给提示。
+
+负测试：去掉那行置位 → 三条断言同时红（`abCount=0`、`plays=1`），说明咬住的正是「循环没发生」。
+
+门禁：单测 2321 → **2331 / 0**；交互 9 场景 84 步 0 问题；冒烟 7×17 0 问题；主包 1174KB；字号 / 对比度 / 导出全过。
+
+详见 `优化方案-第三十八轮.md`。
+
 ## 在线词库更新（已启用，走备案域名）
 
 词库默认内置在包里，但**在线更新通道已经开好**：素材放到
