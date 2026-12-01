@@ -253,5 +253,10 @@ Page({
 
   clear() {
     this.setData({ text: '', count: 0, preview: [] })
-  }
+  },
+  // 第二十五轮 S25-2：右上角「···」里的「转发」只认 onShareAppMessage ——
+  // 以前这个页面没写，转发入口是灰的，用户想分享时没有任何出口。
+  onShareAppMessage() {
+    return { title: '把你的单词表导进「语伴」，一行一个词就能练', path: '/pages/import/import' }
+  },
 })

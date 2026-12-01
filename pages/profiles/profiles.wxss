@@ -9,12 +9,12 @@
 .tag { font-size: calc(20rpx * var(--fs, 1) * var(--kid, 1)); color: var(--brand-ink); background: #EEF2FF; border-radius: 8rpx; padding: 2rpx 10rpx; margin-left: 12rpx; }
 .tag.mode { color: var(--ink-2); background: #F2F4F9; }
 .actions { display: flex; flex-direction: column; gap: 8rpx; margin-left: 12rpx; }
-.mini-btn { font-size: calc(20rpx * var(--fs, 1) * var(--kid, 1)); color: var(--brand-ink); border: 1rpx solid #C9D4FF; border-radius: 8rpx; padding: 4rpx 12rpx; text-align: center; }
+.mini-btn { font-size: calc(20rpx * var(--fs, 1) * var(--kid, 1)); color: var(--brand-ink); border: 1rpx solid #C9D4FF; border-radius: 8rpx; padding: 4rpx 12rpx; text-align: center; display: inline-flex; align-items: center; justify-content: center; min-height: 64rpx; }
 .mini-btn.danger { color: var(--bad); border-color: #FFC9CB; }
 /* 模式 chip：三个并排，谁都能一眼看清「这个人现在是哪种模式」 */
 .profile { flex-wrap: wrap; }
 .mode-row { display: flex; gap: 12rpx; width: 100%; margin-top: 18rpx; padding-top: 18rpx; border-top: 1rpx solid #F0F3FA; }
-.mode-chip { flex: 1; text-align: center; font-size: calc(22rpx * var(--fs, 1) * var(--kid, 1)); color: #5A6474; background: #F4F6FC; border-radius: 999rpx; padding: 10rpx 0; }
+.mode-chip { flex: 1; text-align: center; font-size: calc(22rpx * var(--fs, 1) * var(--kid, 1)); color: #5A6474; background: #F4F6FC; border-radius: 999rpx; padding: 10rpx 0; display: inline-flex; align-items: center; justify-content: center; min-height: 64rpx; }
 .mode-chip.on { color: #fff; background: var(--brand-ink); font-weight: 600; }
 .profile.current .mode-chip.on { background: var(--brand-ink); }
 .theme-dark .mode-row { border-top-color: #333C50; }

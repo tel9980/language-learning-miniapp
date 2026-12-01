@@ -14,7 +14,7 @@
 .score { font-size: calc(36rpx * var(--fs, 1) * var(--kid, 1)); font-weight: 700; color: var(--brand-ink); }
 /* S22-23：排行榜行内 👏/💬 互动位 */
 .social { display: flex; flex-direction: column; gap: 8rpx; margin-left: 12rpx; }
-.social-btn { font-size: calc(24rpx * var(--fs, 1) * var(--kid, 1)); color: var(--ink-2); background: #F3F5FB; border-radius: 999rpx; padding: 8rpx 14rpx; white-space: nowrap; }
+.social-btn { font-size: calc(24rpx * var(--fs, 1) * var(--kid, 1)); color: var(--ink-2); background: #F3F5FB; border-radius: 999rpx; padding: 8rpx 14rpx; white-space: nowrap; display: inline-flex; align-items: center; justify-content: center; min-height: 64rpx; }
 .social-btn.cheer:active { background: #FFEDCC; color: #995F00; }
 .social-btn.chat:active { background: #E8EEFF; color: var(--brand-ink); }
 .theme-dark .social-btn { background: #2E3648; color: #9AA3B5; }

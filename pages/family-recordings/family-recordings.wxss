@@ -21,7 +21,7 @@
 .cmt-name { font-size: calc(24rpx * var(--fs, 1) * var(--kid, 1)); font-weight: 600; color: var(--brand-ink); }
 .cmt-time { font-size: calc(20rpx * var(--fs, 1) * var(--kid, 1)); color: var(--ink-3); }
 .cmt-text { font-size: calc(26rpx * var(--fs, 1) * var(--kid, 1)); color: #1F2430; line-height: 1.6; margin-top: 2rpx; word-break: break-word; }
-.cmt-del { flex: none; font-size: calc(22rpx * var(--fs, 1) * var(--kid, 1)); color: var(--bad); padding: 2rpx 14rpx; border: 1rpx solid #F3C9C9; border-radius: 999rpx; }
+.cmt-del { flex: none; font-size: calc(22rpx * var(--fs, 1) * var(--kid, 1)); color: var(--bad); padding: 2rpx 14rpx; border: 1rpx solid #F3C9C9; border-radius: 999rpx; display: inline-flex; align-items: center; justify-content: center; min-height: 64rpx; }
 .cmt-del:active { background: #FFF0F0; }
 .cmt-add { display: inline-block; margin-top: 10rpx; font-size: calc(24rpx * var(--fs, 1) * var(--kid, 1)); color: var(--brand-ink); padding: 10rpx 22rpx; border: 1rpx dashed #C7D3F5; border-radius: 999rpx; }
 .cmt-add:active { background: #EEF2FF; }

@@ -322,5 +322,10 @@ Page({
     try { aiLookup.abortAll() } catch (e) {}
     if (this._debounce) { clearTimeout(this._debounce); this._debounce = null }
     if (this._player) { this._player.destroy(); this._player = null }
-  }
+  },
+  // 第二十五轮 S25-2：右上角「···」里的「转发」只认 onShareAppMessage ——
+  // 以前这个页面没写，转发入口是灰的，用户想分享时没有任何出口。
+  onShareAppMessage() {
+    return { title: '查词、听发音、看例句，还能收藏进自己的词表', path: '/pages/search/search' }
+  },
 })

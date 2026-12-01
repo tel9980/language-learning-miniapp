@@ -41,5 +41,10 @@ Page({
     const time = e.detail.value
     const r = read(); r.time = time; write(r)
     this.setData({ time })
-  }
+  },
+  // 第二十五轮 S25-2：右上角「···」里的「转发」只认 onShareAppMessage ——
+  // 以前这个页面没写，转发入口是灰的，用户想分享时没有任何出口。
+  onShareAppMessage() {
+    return { title: '每天 5 分钟，到点提醒你练两句外语', path: '/pages/reminder/reminder' }
+  },
 })

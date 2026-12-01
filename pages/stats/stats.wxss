@@ -34,7 +34,7 @@
 .level-track { flex: 1; height: 18rpx; background: #EEF1FB; border-radius: 999rpx; overflow: hidden; }
 .level-fill { height: 100%; border-radius: 999rpx; transition: width 0.3s; }
 .level-count { width: 50rpx; text-align: right; font-size: calc(24rpx * var(--fs, 1) * var(--kid, 1)); color: var(--ink-2); }
-.goal-edit { font-size: calc(24rpx * var(--fs, 1) * var(--kid, 1)); color: var(--brand-ink); }
+.goal-edit { font-size: calc(24rpx * var(--fs, 1) * var(--kid, 1)); color: var(--brand-ink); display: inline-flex; align-items: center; justify-content: center; min-height: 64rpx; padding: 0 12rpx; }
 .data-btns { display: flex; margin-top: 24rpx; }
 .data-btn {
   flex: 1;

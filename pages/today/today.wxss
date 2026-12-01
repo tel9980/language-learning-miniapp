@@ -70,7 +70,7 @@
 .undo-btn { font-size: calc(27rpx * var(--fs, 1) * var(--kid, 1)); color: #FFD166; font-weight: 700; padding: 8rpx 16rpx; background: #4A3A1C; border-radius: 8rpx; }
 .theme-dark .undo-btn { background: #5A4722; }
 .theme-dark .undo-bar { background: #3A4356; }
-.item-known { font-size: calc(24rpx * var(--fs, 1) * var(--kid, 1)); color: var(--ok); background: #E8F8F0; border-radius: 999rpx; padding: 8rpx 18rpx; margin-left: 8rpx; white-space: nowrap; }
+.item-known { font-size: calc(24rpx * var(--fs, 1) * var(--kid, 1)); color: var(--ok); background: #E8F8F0; border-radius: 999rpx; padding: 8rpx 18rpx; margin-left: 8rpx; white-space: nowrap; display: inline-flex; align-items: center; justify-content: center; min-height: 64rpx; }
 .item-known:active { background: #D5F0E3; }
 .theme-dark .item-known { color: #4ADE9B; background: #1B3329; }
 

@@ -182,5 +182,10 @@ Page({
       this._audio.destroy()
       this._audio = null
     }
-  }
+  },
+  // 第二十五轮 S25-2：右上角「···」里的「转发」只认 onShareAppMessage ——
+  // 以前这个页面没写，转发入口是灰的，用户想分享时没有任何出口。
+  onShareAppMessage() {
+    return { title: '背单词总会忘？我用「语伴」把错词反复练到记住', path: '/pages/wrong/wrong' }
+  },
 })

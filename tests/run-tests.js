@@ -1070,7 +1070,7 @@ recordings.save('wxfile://tmp_abc.mp3', { label: 'hi' }).then((entry) => {
 }).then((entry) => {
   eq(entry, null, 'save resolves null when saveFile fails and nothing can be freed')
   return runExtraTests()
-}).then(() => runTailTests()).then(() => runSmokeTests()).then(() => runRound20Tests()).then(() => runKidArtTests()).then(() => runRound22Tests()).then(() => runRound23Tests()).then(() => runRound24Tests()).then(() => {
+}).then(() => runTailTests()).then(() => runSmokeTests()).then(() => runRound20Tests()).then(() => runKidArtTests()).then(() => runRound22Tests()).then(() => runRound23Tests()).then(() => runRound24Tests()).then(() => runRound25Tests()).then(() => {
   console.log(`\n单元测试结果：${pass} 通过 / ${fail} 失败`)
   if (fail) {
     failures.forEach(f => console.log('  ✗ ' + f))
@@ -5250,4 +5250,255 @@ async function runRound24Tests() {
     /fav-btn[\s\S]{0,300}aria-label="\{\{/.test(searchWxml24e),
     'S24-33：收藏星要说明「收藏/取消收藏」')
   ok(/known-undo[\s\S]{0,160}aria-role="button"/.test(learnWxml24e), 'S24-33：撤销「会了」要有按钮角色')
+}
+
+// ===== 第二十五轮：可点区域 / 分享出口 / 无障碍门禁 / AI 重试 / speak.js 拆分 =====
+async function runRound25Tests() {
+  const fs25 = require('fs')
+  const path25 = require('path')
+  const root25 = path25.join(__dirname, '..')
+  const R25 = function (p) { return fs25.readFileSync(path25.join(root25, p), 'utf8') }
+  const R25s = function (p) { try { return R25(p) } catch (e) { return '' } }
+  const pageDirs25 = fs25.readdirSync(path25.join(root25, 'pages')).filter(function (d) {
+    try { return fs25.statSync(path25.join(root25, 'pages', d)).isDirectory() } catch (e) { return false }
+  })
+
+  // ---------- S25-1 可点区域 ≥ 24px（按最小字号档 --fs: 0.9 量） ----------
+  // 为什么这么量：这些元素的高度全靠「字号 × 行高 + padding」，用户把字号调到「小」时
+  // 热区会跟着一起缩。第二十四轮收尾时实测最小 13.9px（stats 的「修改 ✎」）。
+  const strip25 = function (s) { return String(s).replace(/\/\*[\s\S]*?\*\//g, '') }
+  const rpx25 = function (v) {
+    if (!v) return null
+    const m = String(v).match(/([\d.]+)\s*rpx/)
+    if (m) return parseFloat(m[1])
+    const p = String(v).match(/([\d.]+)px/)
+    return p ? parseFloat(p[1]) * 2 : null
+  }
+  const decl25 = function (d, prop) {
+    const m = String(d).match(new RegExp('(?:^|[;\\s])' + prop + '\\s*:\\s*([^;]+)'))
+    return m ? m[1].trim() : null
+  }
+  const pad25 = function (d) {
+    const p = decl25(d, 'padding')
+    if (p) {
+      const nums = (String(p).match(/[\d.]+rpx|[\d.]+px/g) || []).map(rpx25)
+      if (nums.length === 1) return nums[0] * 2
+      if (nums.length === 2) return nums[0] * 2
+      if (nums.length >= 4) return nums[0] + nums[2]
+    }
+    return (rpx25(decl25(d, 'padding-top')) || 0) + (rpx25(decl25(d, 'padding-bottom')) || 0)
+  }
+  const ruleMap25 = {}
+  const global25 = {}
+  ;['app.wxss'].concat(pageDirs25.map(function (d) { return 'pages/' + d + '/' + d + '.wxss' })).forEach(function (f) {
+    let src = ''
+    try { src = strip25(R25(f)) } catch (e) { return }
+    const re = /([^{}]+)\{([^{}]*)\}/g
+    let m
+    while ((m = re.exec(src))) {
+      const sel = m[1].trim()
+      if (sel.charAt(0) === '@') continue
+      const cls = sel.match(/\.([A-Za-z][\w-]*)/g) || []
+      cls.forEach(function (c) {
+        const name = c.slice(1)
+        if (f === 'app.wxss') global25[name] = (global25[name] || '') + m[2] + ';'
+        else {
+          const k = f + '|' + name
+          ruleMap25[k] = (ruleMap25[k] || '') + m[2] + ';'
+        }
+      })
+    }
+  })
+  // 一个元素可能挂多个类：字号取最大、padding 取最大、固定高度取最大（近似级联结果）
+  const measure25 = function (wxmlFile, clsTokens, tag) {
+    let fsMax = 0
+    let lhMax = 0
+    let fixed = 0
+    let padMax = 0
+    clsTokens.forEach(function (c) {
+      const d = (ruleMap25[wxmlFile + '|' + c] || '') + ';' + (global25[c] || '')
+      if (d === ';') return
+      const h = rpx25(decl25(d, 'height')) || 0
+      const mh = rpx25(decl25(d, 'min-height')) || 0
+      const fs = rpx25(decl25(d, 'font-size')) || 0
+      const lh = rpx25(decl25(d, 'line-height')) || 0
+      if (h > fixed) fixed = h
+      if (mh > fixed) fixed = mh
+      if (fs > fsMax) fsMax = fs
+      if (lh > lhMax) lhMax = lh
+      const p = pad25(d)
+      if (p > padMax) padMax = p
+    })
+    // 一个类都没给出字号/行高/高度 → 文字大小是继承来的，量不出来。
+    // <button> 例外：微信默认 18px 字号 + 2.5556 行高，就是那个 46px 的按钮。
+    if (!fsMax && !lhMax && !fixed) return tag === 'button' ? 36 * 2.5556 * 0.9 : -1
+    const fs = fsMax || 30
+    // <button> 有微信默认行高 2.5556（不写 line-height 时就是它撑起 46px 的按钮）
+    const line = lhMax || fs * (tag === 'button' ? 2.5556 : 1.4)
+    const flow = line * 0.9 + padMax
+    return Math.max(fixed, flow)
+  }
+  const smallTargets = []
+  pageDirs25.forEach(function (d) {
+    const wxml = 'pages/' + d + '/' + d + '.wxml'
+    let src = ''
+    try { src = R25(wxml) } catch (e) { return }
+    const re = /<([a-z-]+)\b([^>]*)>/g
+    let m
+    while ((m = re.exec(src))) {
+      const tag = m[1]
+      const attrs = m[2]
+      if (attrs.indexOf('bindtap') < 0 && attrs.indexOf('catchtap') < 0) continue
+      if (/catchtap="noop"/.test(attrs)) continue
+      const cm = attrs.match(/class="([^"]*)"/)
+      if (!cm) continue
+      const tokens = {}
+      const quoted = cm[1].match(/'([^']+)'/g) || []
+      quoted.forEach(function (q) { tokens[q.slice(1, -1)] = 1 })
+      cm[1].replace(/\{\{[\s\S]*?\}\}/g, ' ').split(/\s+/).forEach(function (t) { if (t) tokens[t] = 1 })
+      const est25 = measure25('pages/' + d + '/' + d + '.wxss', Object.keys(tokens), tag)
+      if (est25 < 0) continue
+      const px = est25 / 2
+      if (px < 24) {
+        const line = src.slice(0, m.index).split('\n').length
+        smallTargets.push(wxml + ':' + line + ' (' + px.toFixed(1) + 'px)')
+      }
+    }
+  })
+  eq(smallTargets.length, 0, 'S25-1 小字号档下没有小于 24px 的可点区域（WCAG 2.2 AA 2.5.8）；现在是 ' +
+    smallTargets.length + ' 个：' + smallTargets.slice(0, 20).join('、'))
+
+  // ---------- S25-2 每个页面都要有转发出口 ----------
+  const appJson25 = JSON.parse(R25('app.json'))
+  const noShare25 = []
+  appJson25.pages.forEach(function (p) {
+    const src = R25s(p + '.js')
+    if (!/onShareAppMessage\s*\(/.test(src)) noShare25.push(p)
+  })
+  eq(noShare25.length, 0, 'S25-2 17 个页面都要有 onShareAppMessage（否则右上角「···」里的转发是灰的）：' +
+    noShare25.join('、'))
+  const badShare25 = []
+  appJson25.pages.forEach(function (p) {
+    const src = R25s(p + '.js')
+    const at = src.indexOf('onShareAppMessage')
+    if (at < 0) return
+    const body = src.slice(at, at + 700)
+    if (!/title\s*:/.test(body)) badShare25.push(p + ' 没有 title')
+    if (!/path\s*:\s*'\/pages\//.test(body)) badShare25.push(p + ' 的 path 不是 /pages/ 开头')
+  })
+  eq(badShare25.length, 0, 'S25-2 转发的 title 非空、path 指向具体页面：' + badShare25.join('、'))
+
+  // ---------- S25-3 无障碍：非 button 的可点元素必须有角色 ----------
+  // 复核结论：35 个「缺 aria」的全是 <button>，按钮里有可见文字，读屏自己会念；
+  // 真正要防的是新写的 <view bindtap> 没标 aria-role（实测现在是 0 个）。
+  const ariaBad25 = []
+  pageDirs25.forEach(function (d) {
+    const wxml = 'pages/' + d + '/' + d + '.wxml'
+    let src = ''
+    try { src = R25(wxml) } catch (e) { return }
+    const re = /<([a-z-]+)\b([^>]*)>/g
+    let m
+    while ((m = re.exec(src))) {
+      const tag = m[1]
+      const attrs = m[2]
+      if (attrs.indexOf('bindtap') < 0 && attrs.indexOf('catchtap') < 0) continue
+      if (/catchtap="noop"/.test(attrs)) continue
+      if (tag === 'button') continue
+      if (attrs.indexOf('aria-role') >= 0 || attrs.indexOf('aria-label') >= 0) continue
+      ariaBad25.push(wxml + ':' + (src.slice(0, m.index).split('\n').length))
+    }
+  })
+  eq(ariaBad25.length, 0, 'S25-3 非 button 的可点元素都要标 aria-role（读屏才知道那是按钮）：' +
+    ariaBad25.slice(0, 5).join('、'))
+}
+
+// ===== 第二十五轮·第二批（S25-4 AI 重试 / S25-5 拆 speak.js）=====
+// 第二批开工时把 .then(() => runRound25bTests()) 接进链里。
+async function runRound25bTests() {
+  // ---------- S25-4 AI 查词失败要自动重试一次 ----------
+  const ai25 = require('../utils/ai-lookup')
+  ai25.clearCache()
+  const origReq25 = global.wx.request
+  eq(ai25.TIMEOUT, 8000, 'S25-4 查词超时从 12 秒降到 8 秒（两次尝试的体感好于一次干等）')
+  const calls25 = []
+  global.wx.request = function (o) {
+    calls25.push(o.url)
+    setTimeout(function () {
+      if (calls25.length === 1) o.fail({ errMsg: 'request:fail timeout' })
+      else o.success({ statusCode: 200, data: { ok: true, found: true, word: 'retryable', phonetic: '/r/', meaning: '可重试的' } })
+    }, 0)
+  }
+  let retryRes25 = null
+  ai25.lookup('retryable', 'en', function (r) { retryRes25 = r })
+  await new Promise(function (r) { setTimeout(r, 600) })
+  eq(calls25.length, 2, 'S25-4 第一次网络失败后自动再试一次（共 2 次请求）')
+  eq(retryRes25 && retryRes25.ok, true, 'S25-4 重试成功就正常返回结果')
+
+  ai25.clearCache()
+  const calls25b = []
+  global.wx.request = function (o) {
+    calls25b.push(o.url)
+    setTimeout(function () { o.fail({ errMsg: 'request:fail timeout' }) }, 0)
+  }
+  let deadRes25 = null
+  ai25.lookup('deadend', 'en', function (r) { deadRes25 = r })
+  await new Promise(function (r) { setTimeout(r, 600) })
+  eq(calls25b.length, 2, 'S25-4 两次都失败就停手（不能无限重试）')
+  eq(deadRes25 && deadRes25.ok, false, 'S25-4 两次都失败才报错')
+
+  ai25.clearCache()
+  const calls25c = []
+  global.wx.request = function (o) {
+    calls25c.push(o.url)
+    setTimeout(function () { o.success({ statusCode: 200, data: { ok: true, found: false } }) }, 0)
+  }
+  let noneRes25 = null
+  ai25.lookup('nosuchword24', 'en', function (r) { noneRes25 = r })
+  await new Promise(function (r) { setTimeout(r, 600) })
+  eq(calls25c.length, 1, 'S25-4 「词库里没这个词」不重试（不是网络问题，重试纯烧钱）')
+  eq(noneRes25 && noneRes25.found, false, 'S25-4 查不到照实返回 found=false')
+  global.wx.request = origReq25
+  ai25.clearCache()
+
+  // ---------- S25-5 speak.js 拆模块（行为不变，只搬代码） ----------
+  const score25 = R25s('utils/speak-score.js')
+  const mission25 = R25s('utils/speak-mission.js')
+  ok(score25.length > 400, 'S25-5 评分逻辑要搬进 utils/speak-score.js')
+  ok(mission25.length > 300, 'S25-5 每日任务要搬进 utils/speak-mission.js')
+  const scoreMod25 = (function () {
+    try { return require('../utils/speak-score') } catch (e) { return null }
+  })()
+  ok(scoreMod25 && typeof scoreMod25.gradeOf === 'function', 'S25-5 speak-score 导出 gradeOf')
+  ok(scoreMod25 && typeof scoreMod25.qualityOf === 'function', 'S25-5 speak-score 导出 qualityOf')
+  ok(scoreMod25 && typeof scoreMod25.bestLine === 'function', 'S25-5 speak-score 导出 bestLine')
+  ok(scoreMod25 && typeof scoreMod25.pickBest === 'function', 'S25-5 speak-score 导出 pickBest')
+  if (scoreMod25 && typeof scoreMod25.gradeOf === 'function') {
+    eq(scoreMod25.gradeOf(95), 'high', 'S25-5 95 分算高')
+    eq(scoreMod25.gradeOf(80), 'high', 'S25-5 80 分算高（边界含）')
+    eq(scoreMod25.gradeOf(70), 'mid', 'S25-5 70 分算中')
+    eq(scoreMod25.gradeOf(60), 'mid', 'S25-5 60 分算中（边界含）')
+    eq(scoreMod25.gradeOf(30), 'low', 'S25-5 30 分算低')
+    eq(scoreMod25.qualityOf(95), 5, 'S25-5 高分段对应 quality 5')
+    eq(scoreMod25.qualityOf(70), 3, 'S25-5 中分段对应 quality 3')
+    eq(scoreMod25.qualityOf(10), 0, 'S25-5 低分段对应 quality 0')
+    eq(scoreMod25.pickBest(88, 91), 91, 'S25-5 best 只涨不跌')
+    eq(scoreMod25.pickBest(91, 70), 91, 'S25-5 更低的分数不覆盖 best')
+  }
+  const missionMod25 = (function () {
+    try { return require('../utils/speak-mission') } catch (e) { return null }
+  })()
+  ok(missionMod25 && typeof missionMod25.missionOf === 'function', 'S25-5 speak-mission 导出 missionOf')
+  if (missionMod25 && typeof missionMod25.missionOf === 'function') {
+    const m25 = missionMod25.missionOf(3, 5)
+    eq(m25.percent, 60, 'S25-5 任务进度 3/5 = 60%')
+    eq(m25.left, 2, 'S25-5 还差 2 句')
+    const done25 = missionMod25.missionOf(7, 5)
+    eq(done25.percent, 100, 'S25-5 超额完成封顶 100%')
+    eq(done25.left, 0, 'S25-5 完成后 left 归零')
+  }
+  const speakSrc25 = R25('pages/speak/speak.js')
+  ok(/require\('\.\.\/\.\.\/utils\/speak-score'\)/.test(speakSrc25), 'S25-5 speak 页要 require speak-score')
+  ok(/require\('\.\.\/\.\.\/utils\/speak-mission'\)/.test(speakSrc25), 'S25-5 speak 页要 require speak-mission')
+  const speakLines25 = speakSrc25.split('\n').length
+  ok(speakLines25 < 1150, 'S25-5 speak.js 拆完要降到 1150 行以内（现在 ' + speakLines25 + ' 行）')
 }

@@ -35,5 +35,10 @@ Page({
   goComments() {
     family.markCommentsSeen()
     nav.go('/pages/family-recordings/family-recordings')
-  }
+  },
+  // 第二十五轮 S25-2：右上角「···」里的「转发」只认 onShareAppMessage ——
+  // 以前这个页面没写，转发入口是灰的，用户想分享时没有任何出口。
+  onShareAppMessage() {
+    return { title: '和家人一起练外语：谁练了、谁偷懒，一眼看到', path: '/pages/family/family' }
+  },
 })

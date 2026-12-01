@@ -165,9 +165,10 @@
   font-size: calc(23rpx * var(--fs, 1) * var(--kid, 1));
 }
 .mini-btn {
-  display: inline-block;
+  display: inline-flex; align-items: center; justify-content: center;
   margin-top: 14rpx;
   padding: 8rpx 22rpx;
+  min-height: 64rpx;
   border-radius: 999rpx;
   background: #EEF3FF;
   color: var(--brand-ink);

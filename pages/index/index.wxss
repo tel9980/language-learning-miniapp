@@ -37,7 +37,7 @@
 .profile-bar .avatar { width: 56rpx; height: 56rpx; border-radius: 50%; background: rgba(255,255,255,0.3); text-align: center; line-height: 56rpx; font-size: 32rpx; margin-right: 16rpx; }
 .profile-bar .profile-name { font-size: calc(26rpx * var(--fs, 1) * var(--kid, 1)); font-weight: 600; flex: 1; }
 .profile-bar .muted { color: rgba(255,255,255,0.8); font-size: calc(22rpx * var(--fs, 1) * var(--kid, 1)); }
-.profile-bar .switch-people { padding: 8rpx 0 8rpx 20rpx; }
+.profile-bar .switch-people { padding: 8rpx 0 8rpx 20rpx; display: inline-flex; align-items: center; justify-content: center; min-height: 64rpx; }
 .profile-bar .profile-name { padding: 8rpx 0; }
 .family-section { margin-top: 40rpx; }
 .family-section .section-label { font-size: calc(26rpx * var(--fs, 1) * var(--kid, 1)); color: var(--ink-2); font-weight: 600; margin-bottom: 16rpx; }

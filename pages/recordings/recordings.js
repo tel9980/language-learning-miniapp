@@ -134,5 +134,10 @@ Page({
         if (res.confirm) { recordings.clear(); that.refresh(); wx.showToast({ title: '已清空', icon: 'success' }) }
       }
     })
-  }
+  },
+  // 第二十五轮 S25-2：右上角「···」里的「转发」只认 onShareAppMessage ——
+  // 以前这个页面没写，转发入口是灰的，用户想分享时没有任何出口。
+  onShareAppMessage() {
+    return { title: '听听自己一个月前的外语，进步听得见', path: '/pages/recordings/recordings' }
+  },
 })

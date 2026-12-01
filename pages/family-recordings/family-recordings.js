@@ -97,5 +97,11 @@ Page({
         wx.showToast({ title: '已点评', icon: 'none' })
       }
     })
-  }
+  },
+
+  // 第二十五轮 S25-2：右上角「···」里的「转发」只认 onShareAppMessage ——
+  // 以前这个页面没写，转发入口是灰的，用户想分享时没有任何出口。
+  onShareAppMessage() {
+    return { title: '听听家人的口语练习，还能点评一句', path: '/pages/family-recordings/family-recordings' }
+  },
 })

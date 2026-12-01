@@ -64,5 +64,10 @@ Page({
         wx.showToast({ title: '录音已删除', icon: 'success' })
       }
     })
-  }
+  },
+  // 第二十五轮 S25-2：右上角「···」里的「转发」只认 onShareAppMessage ——
+  // 以前这个页面没写，转发入口是灰的，用户想分享时没有任何出口。
+  onShareAppMessage() {
+    return { title: '用声纹把一家人的口语分开记，谁练了多少一目了然', path: '/pages/voiceprint/voiceprint' }
+  },
 })

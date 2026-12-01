@@ -38,7 +38,7 @@
 }
 .word-meaning { font-size: calc(28rpx * var(--fs, 1) * var(--kid, 1)); color: #3a4252; margin-top: 10rpx; }
 .word-meta { font-size: calc(22rpx * var(--fs, 1) * var(--kid, 1)); color: var(--ink-2); margin-top: 10rpx; }
-.play { font-size: calc(28rpx * var(--fs, 1) * var(--kid, 1)); margin-left: 12rpx; }
+.play { font-size: calc(28rpx * var(--fs, 1) * var(--kid, 1)); margin-left: 12rpx; display: inline-flex; align-items: center; justify-content: center; min-width: 64rpx; min-height: 64rpx; vertical-align: middle; }
 .word-detail {
   margin-top: 14rpx;
   padding-top: 14rpx;
