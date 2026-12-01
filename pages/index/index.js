@@ -60,6 +60,19 @@ Page({
     this.syncTheme()
     storage.init()
     this.refresh()
+    this.maybeOnboard()
+  },
+  // 第四十六轮：第一次打开走一遍三页向导（语言 / 每日目标 / 谁用）。
+  // 判定在 storage 侧：老用户（练过任何东西）init 时就记成「已引导」，不会被打扰。
+  // 每次进首页最多拉一次 —— 用户点「跳过」或回来后 onShow 会再触发，
+  // 但那次 onboarded 已经是 true，自然不再拉。
+  maybeOnboard() {
+    if (this._askedOnboard) return
+    try {
+      if (storage.getOnboarded()) return
+    } catch (e) { return }
+    this._askedOnboard = true
+    wx.navigateTo({ url: '/pages/welcome/welcome' })
   },
   // 首页直接改当前档案的显示模式（儿童模式找不到入口，就因为它只在「家人档案」里）
   openMode() {

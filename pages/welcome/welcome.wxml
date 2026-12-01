@@ -1,0 +1,55 @@
+<view class="wrap {{themeClass}}">
+  <view class="brand">语伴</view>
+
+  <!-- 第一步：学哪门语言 -->
+  <block wx:if="{{step === 0}}">
+    <view class="step">第 1 步 / 共 3 步</view>
+    <view class="h1">你想学哪门语言？</view>
+    <view class="sub">随时能改，这里只是先替你选好</view>
+    <view class="lang-list">
+      <view class="lang-item {{lang === item.key ? 'on' : ''}}" wx:for="{{langs}}" wx:key="key"
+            data-key="{{item.key}}" bindtap="pickLang" aria-role="button" aria-label="选择{{item.name}}">
+        <text class="lang-flag">{{item.flag}}</text>
+        <text class="lang-name">{{item.name}}</text>
+        <text class="lang-tick" wx:if="{{lang === item.key}}">✓</text>
+      </view>
+    </view>
+  </block>
+
+  <!-- 第二步：每天几个词 -->
+  <block wx:if="{{step === 1}}">
+    <view class="step">第 2 步 / 共 3 步</view>
+    <view class="h1">每天学几个词？</view>
+    <view class="sub">选个小一点的数字更容易坚持，做不完会自动顺延，不会攒债务</view>
+    <view class="goal-list">
+      <view class="goal-item {{goal === item.n ? 'on' : ''}}" wx:for="{{goals}}" wx:key="n"
+            data-n="{{item.n}}" bindtap="pickGoal" aria-role="button" aria-label="每天{{item.n}}个词">
+        <view class="goal-n">{{item.n}} 个</view>
+        <view class="goal-tip">{{item.tip}}</view>
+      </view>
+    </view>
+  </block>
+
+  <!-- 第三步：给谁用 -->
+  <block wx:if="{{step === 2}}">
+    <view class="step">第 3 步 / 共 3 步</view>
+    <view class="h1">这个手机主要谁用？</view>
+    <view class="sub">选「孩子用」会关掉 AI 上传与陌生人排行，界面也会更简单</view>
+    <view class="mode-list">
+      <view class="mode-item {{modepick === 'adult' ? 'on' : ''}}" data-mode="adult" bindtap="pickMode" aria-role="button">
+        <view class="mode-t">我自己用</view>
+        <view class="mode-d">完整功能：AI 查词、对练、全家排行</view>
+      </view>
+      <view class="mode-item {{modepick === 'kid' ? 'on' : ''}}" data-mode="kid" bindtap="pickMode" aria-role="button">
+        <view class="mode-t">孩子用（家长设置）</view>
+        <view class="mode-d">只练适龄词，不联网、不排行、不导出</view>
+      </view>
+    </view>
+  </block>
+
+  <view class="foot">
+    <view class="btn-ghost" wx:if="{{step > 0}}" bindtap="prev" aria-role="button">上一步</view>
+    <view class="btn-ghost" wx:if="{{step === 0}}" bindtap="skip" aria-role="button">跳过</view>
+    <view class="btn-main" bindtap="next" aria-role="button">{{step === 2 ? '开始学' : '下一步'}}</view>
+  </view>
+</view>

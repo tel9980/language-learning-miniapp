@@ -1070,7 +1070,7 @@ recordings.save('wxfile://tmp_abc.mp3', { label: 'hi' }).then((entry) => {
 }).then((entry) => {
   eq(entry, null, 'save resolves null when saveFile fails and nothing can be freed')
   return runExtraTests()
-}).then(() => runTailTests()).then(() => runSmokeTests()).then(() => runRound20Tests()).then(() => runKidArtTests()).then(() => runRound22Tests()).then(() => runRound23Tests()).then(() => runRound24Tests()).then(() => runRound25Tests()).then(() => runRound25bTests()).then(() => runRound26Tests()).then(() => runRound27Tests()).then(() => runRound28Tests()).then(() => runRound29Tests()).then(() => runRound29bTests()).then(() => runRound30Tests()).then(() => runRound31Tests()).then(() => runRound32Tests()).then(() => runRound33Tests()).then(() => runRound34Tests()).then(() => runRound35Tests()).then(() => runRound36Tests()).then(() => runRound37Tests()).then(() => runRound38Tests()).then(() => runRound39Tests()).then(() => runRound40Tests()).then(() => runRound41Tests()).then(() => runRound42Tests()).then(() => runRound43Tests()).then(() => runRound44Tests()).then(() => runRound45Tests()).then(() => {
+}).then(() => runTailTests()).then(() => runSmokeTests()).then(() => runRound20Tests()).then(() => runKidArtTests()).then(() => runRound22Tests()).then(() => runRound23Tests()).then(() => runRound24Tests()).then(() => runRound25Tests()).then(() => runRound25bTests()).then(() => runRound26Tests()).then(() => runRound27Tests()).then(() => runRound28Tests()).then(() => runRound29Tests()).then(() => runRound29bTests()).then(() => runRound30Tests()).then(() => runRound31Tests()).then(() => runRound32Tests()).then(() => runRound33Tests()).then(() => runRound34Tests()).then(() => runRound35Tests()).then(() => runRound36Tests()).then(() => runRound37Tests()).then(() => runRound38Tests()).then(() => runRound39Tests()).then(() => runRound40Tests()).then(() => runRound41Tests()).then(() => runRound42Tests()).then(() => runRound43Tests()).then(() => runRound44Tests()).then(() => runRound45Tests()).then(() => runRound46Tests()).then(() => {
   console.log(`\n单元测试结果：${pass} 通过 / ${fail} 失败`)
   if (fail) {
     failures.forEach(f => console.log('  ✗ ' + f))
@@ -7082,4 +7082,113 @@ async function runRound45Tests() {
   global.wx.getFileSystemManager = save45.gfm
   global.wx.env = save45.env
   global.wx.getStorageInfoSync = save45.gsi
+}
+
+// ── 第四十六轮：首次配置向导 ──────────────────────────────────────
+// 向导的价值不在「好看」，在于把三个藏在设置页深处的选择摆到第一次打开时：
+// 学哪门语言、每天几个词、成人还是儿童。所以断言盯两件事——
+// ①写进去的是不是真设置（而不是只在页面上显示）；②老用户不能被拦一次。
+async function runRound46Tests() {
+  const fs46 = require('fs')
+  const path46 = require('path')
+  const st46 = require('../utils/storage')
+  const prof46 = require('../utils/profile')
+  const R46 = function (p) { return fs46.readFileSync(path46.join(__dirname, '..', p), 'utf8') }
+  const app46 = JSON.parse(R46('app.json'))
+
+  ok(app46.pages.indexOf('pages/welcome/welcome') >= 0, 'S46-1 欢迎页注册在 app.json 里（否则 navigateTo 会失败）')
+  const tabs46 = ((app46.tabBar && app46.tabBar.list) || []).map(function (t) { return t.pagePath })
+  ok(tabs46.indexOf('pages/welcome/welcome') < 0, 'S46-1 欢迎页不能是 tab 页（一次性向导不该占底部位置）')
+
+  ok(typeof st46.getOnboarded === 'function' && typeof st46.setOnboarded === 'function', 'S46-2 storage 提供 getOnboarded / setOnboarded')
+  eq(st46.getOnboarded(), false, 'S46-2 没走过向导时是 false')
+
+  // 迁移规则：老用户（已有学习进度）升级后不该被向导拦一次
+  const pk46 = require('../utils/progress-keys')
+  const shardKey46 = prof46.nsKey('lp_progress_v1_s' + pk46.shardIndexOf('en_001'))
+  global.wx.setStorageSync(shardKey46, JSON.stringify({ en_001: { level: 2, reps: 2, lapses: 0, ef: 2.5, dueAt: Date.now() + 86400000, intervalDays: 1 } }))
+  global.wx.setStorageSync(prof46.nsKey('lp_settings_v1'), JSON.stringify({ lang: 'en', dailyGoal: 20, feedbackEnabled: true, guideSeen: false, firstTipClosed: false }))
+  st46.invalidate()
+  st46.init()
+  eq(st46.getOnboarded(), true, 'S46-2 老用户（已有学习进度）不被向导拦一次')
+  // 前面各轮已经往进度表和统计里写过东西，它们同样构成「老用户」的证据 —— 全清干净才叫「新装」
+  st46.writeProgressAll({})
+  global.wx.removeStorageSync(prof46.nsKey('lp_stats_v1'))
+  global.wx.setStorageSync(prof46.nsKey('lp_settings_v1'), JSON.stringify({ lang: 'en', dailyGoal: 20 }))
+  st46.invalidate()
+  st46.init()
+  eq(st46.getOnboarded(), false, 'S46-2 没有任何学习记录的用户仍然要看到向导')
+
+  const w46src = R46('pages/welcome/welcome.js')
+  ok(/pickLang\(e\)/.test(w46src) && /pickGoal\(e\)/.test(w46src) && /pickMode\(e\)/.test(w46src), 'S46-3 三步各有点选方法')
+  ok(/storage\.setLang\(/.test(w46src) && /storage\.setDailyGoal\(/.test(w46src), 'S46-3 选的语言与目标写进设置（不是只改页面）')
+  ok(/profile\.setMode\(/.test(w46src), 'S46-3 模式写进当前档案')
+  ok(/storage\.setOnboarded\(true\)/.test(w46src), 'S46-3 走完 / 跳过都记「已引导」，不能每次打开都拦一遍')
+  ok(/switchTab/.test(w46src), 'S46-3 结束后落到学习页（switchTab，不是 navigateTo）')
+  ok(/onShareAppMessage/.test(w46src), 'S46-3 这一页也能转发')
+  ok(/LANGS/.test(w46src) && /GOALS/.test(w46src), 'S46-3 语言与目标都从数据表生成，没有在模板里写死四段')
+
+  const i46src = R46('pages/index/index.js')
+  ok(/maybeOnboard\(\)/.test(i46src), 'S46-4 首页 onShow 会检查要不要弹向导')
+  ok(/_askedOnboard/.test(i46src), 'S46-4 有一次性守卫（onShow 会多次触发，不能反复 navigateTo）')
+  ok(/navigateTo\(\{ url: '\/pages\/welcome\/welcome' \}\)/.test(i46src), 'S46-4 跳的是欢迎页')
+
+  const wxml46 = R46('pages/welcome/welcome.wxml')
+  ok(/step === 0/.test(wxml46) && /step === 1/.test(wxml46) && /step === 2/.test(wxml46), 'S46-5 三步用 step 切换')
+  ok(/pickLang/.test(wxml46) && /pickGoal/.test(wxml46) && /pickMode/.test(wxml46), 'S46-5 模板绑定的就是这三个方法名')
+  ok(/skip/.test(wxml46), 'S46-5 有「跳过」出口，不能逼着填完才能用')
+
+  // 走一遍：日语 → 每天 30 → 儿童
+  const saved46 = { toast: global.wx.showToast, switchTab: global.wx.switchTab, navigateTo: global.wx.navigateTo, Behavior: global.Behavior, Page: global.Page }
+  let toast46 = []
+  let jumped46 = []
+  global.wx.showToast = function (o) { toast46.push(o && o.title) }
+  global.wx.switchTab = function (o) { jumped46.push(o && o.url) }
+  global.wx.navigateTo = function (o) { jumped46.push(o && o.url) }
+  global.Behavior = function (o) { return o || {} }
+  let def46 = null
+  global.Page = function (o) { def46 = o; return o }
+  try {
+    delete require.cache[require.resolve('../pages/welcome/welcome.js')]
+    require('../pages/welcome/welcome.js')
+    const inst46 = Object.assign({}, def46)
+    inst46.data = JSON.parse(JSON.stringify(def46.data || {}))
+    inst46.setData = function (o, cb) { Object.assign(this.data, o); if (cb) cb.call(this) }
+    ;(def46.behaviors || []).forEach(function (b) {
+      Object.assign(inst46.data, b.data || {})
+      Object.assign(inst46, b.methods || {})
+    })
+    inst46.onLoad()
+    inst46.onShow()
+    eq(inst46.data.step, 0, 'S46-6 进来停在第 1 步')
+    inst46.pickLang({ currentTarget: { dataset: { key: 'ja' } } })
+    inst46.next()
+    eq(inst46.data.step, 1, 'S46-6 选完语言进第 2 步')
+    inst46.pickGoal({ currentTarget: { dataset: { n: '30' } } })
+    inst46.next()
+    eq(inst46.data.step, 2, 'S46-6 选完目标进第 3 步')
+    inst46.pickMode({ currentTarget: { dataset: { mode: 'kid' } } })
+    inst46.finish()
+    eq(st46.getSettings().lang, 'ja', 'S46-6 语言真写进设置了')
+    eq(st46.getSettings().dailyGoal, 30, 'S46-6 每日目标真写进去了（字符串要转成数字）')
+    eq(st46.getOnboarded(), true, 'S46-6 记下「已引导」')
+    eq(prof46.get(prof46.current()).mode, 'kid', 'S46-6 当前档案切成儿童模式')
+    ok(jumped46.indexOf('/pages/learn/learn') >= 0, 'S46-6 走完落到学习页')
+    // 跳过：只记「已引导」，不改用户已经选好的东西
+    st46.setLang('ko'); st46.setDailyGoal(40); st46.setOnboarded(false)
+    inst46.skip()
+    eq(st46.getOnboarded(), true, 'S46-6 跳过也算走过（否则每次打开都弹）')
+    eq(st46.getSettings().lang, 'ko', 'S46-6 跳过不改用户原来的语言')
+  } catch (e) {
+    ok(false, 'S46-6 走一遍向导：' + e.message)
+  } finally {
+    global.wx.showToast = saved46.toast
+    global.wx.switchTab = saved46.switchTab
+    global.wx.navigateTo = saved46.navigateTo
+    global.Behavior = saved46.Behavior
+    global.Page = saved46.Page
+  }
+  // 复原，别影响后面的用例
+  prof46.setMode(prof46.current(), 'adult')
+  st46.setLang('en'); st46.setDailyGoal(20); st46.setOnboarded(false)
 }

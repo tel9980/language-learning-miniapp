@@ -10,6 +10,7 @@
     "pages/wrong/wrong",
     "pages/recordings/recordings",
     "pages/import/import",
+    "pages/welcome/welcome",
     "pages/profiles/profiles",
     "pages/family/family",
     "pages/family-recordings/family-recordings",

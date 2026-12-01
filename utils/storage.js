@@ -29,7 +29,7 @@ function defaults() {
   return {
     progress: {},
     stats: { totalLearned: 0, totalReviews: 0, totalCorrect: 0, streak: 0, lastActive: '', firstDay: '' },
-    settings: { lang: 'en', dailyGoal: 20, feedbackEnabled: true, feedbackSound: true, guideSeen: false, aiEvalAgreed: false, voiceprintAgreed: false, voiceprintAgreedAt: '', guardianAgreed: false, guardianAgreedAt: '', kidAiUnlocked: false, kidAiUnlockedAt: '', kidRest: '', firstTipClosed: false, lastBackupAt: 0, backupTipAt: 0 },
+    settings: { lang: 'en', dailyGoal: 20, feedbackEnabled: true, feedbackSound: true, guideSeen: false, onboarded: false, aiEvalAgreed: false, voiceprintAgreed: false, voiceprintAgreedAt: '', guardianAgreed: false, guardianAgreedAt: '', kidAiUnlocked: false, kidAiUnlockedAt: '', kidRest: '', firstTipClosed: false, lastBackupAt: 0, backupTipAt: 0 },
     daily: {},
     custom: [],
     theme: { fontScale: 1, darkMode: false }
@@ -447,6 +447,15 @@ function init() {
   if (s.feedbackEnabled == null) { s.feedbackEnabled = true; changed = true }
   if (s.feedbackSound == null) { s.feedbackSound = true; changed = true }
   if (s.guideSeen == null) { s.guideSeen = false; changed = true }
+  // 第四十六轮：引导向导。老用户（已经练过任何东西）一律视为「引导过」——
+  // 不能因为他们升级后第一次打开就弹三页向导挡住去路。
+  if (s.onboarded == null) {
+    const trained = !!(s.guideSeen || s.firstTipClosed ||
+      Object.keys(loadProgress() || {}).length > 0 ||
+      (getStats().totalLearned || 0) > 0)
+    s.onboarded = trained
+    changed = true
+  }
   if (changed) write(KEY_SETTINGS, s)
 }
 
@@ -459,6 +468,9 @@ function setFeedbackEnabled(v) { const s = getSettings(); s.feedbackEnabled = !!
 function setFeedbackSound(v) { const s = getSettings(); s.feedbackSound = !!v; write(KEY_SETTINGS, s) }
 function getFeedbackSound() { return getSettings().feedbackSound !== false }
 function setGuideSeen(v) { const s = getSettings(); s.guideSeen = !!v; write(KEY_SETTINGS, s) }
+// 第四十六轮：首次配置向导走完了（或用户主动跳过）
+function getOnboarded() { return getSettings().onboarded === true }
+function setOnboarded(v) { const s = getSettings(); s.onboarded = !!v; write(KEY_SETTINGS, s) }
 // 首页新手提示条（第十三轮）：只在「刚开始用」的那几天出现，点一次永久关掉
 function getFirstTipClosed() { return !!getSettings().firstTipClosed }
 // 儿童模式「零上传」确认卡（第二十轮）：以前这条承诺散在三个地方（对练区脚注、
@@ -1203,7 +1215,7 @@ function importData(data) {
 
 module.exports = {
   DUE_BATCH: DUE_BATCH, init, todayKey, getSettings, setLang, getCurrentLang,
-  setDailyGoal, resetLearningData, setFeedbackEnabled, setFeedbackSound, setGuideSeen, setLearnCat,
+  setDailyGoal, resetLearningData, setFeedbackEnabled, setFeedbackSound, setGuideSeen, getOnboarded, setOnboarded, setLearnCat,
   setImportScene, getImportScene, setAiEvalAgreed, getVoiceprintAgreed, setVoiceprintAgreed, getTheme,
   setFontScale, setDarkMode, addPracticeSeconds, getPracticeSeconds, setGuardianAgreed, getKidAiUnlocked,
   setKidAiUnlocked, kidRestSeen, markKidRestSeen, getFirstTipClosed, setFirstTipClosed, getKidPrivacySeen,

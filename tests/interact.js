@@ -466,6 +466,62 @@ async function main() {
     problems.push('场景 12（时长串台）自身出错: ' + e.message)
   }
 
+  // ── 场景 13：首次配置向导（语言 → 每日目标 → 模式）──────────────────────
+  try {
+    const env = boot({ empty: true })
+    const storage = require('../utils/storage')
+    const profile = require('../utils/profile')
+    storage.setOnboarded(false)
+    storage.setLang('en')
+    storage.setDailyGoal(20)
+    const w = loadPage('pages/welcome/welcome')
+    check(w.data.step === 0, '向导：进来停在第 1 步（选语言）')
+    w.pickLang({ currentTarget: { dataset: { key: 'ja' } } })
+    w.next()
+    check(w.data.step === 1, '向导：选完语言进第 2 步（每日目标）')
+    w.pickGoal({ currentTarget: { dataset: { n: '30' } } })
+    w.next()
+    check(w.data.step === 2, '向导：选完目标进第 3 步（模式）')
+    w.pickMode({ currentTarget: { dataset: { mode: 'kid' } } })
+    w.finish()
+    check(storage.getSettings().lang === 'ja', '向导：语言真写进设置了')
+    check(storage.getSettings().dailyGoal === 30, '向导：每日目标真写进去了（' + storage.getSettings().dailyGoal + '）')
+    check(storage.getOnboarded() === true, '向导：走完记下「已引导」')
+    check(profile.get(profile.current()).mode === 'kid', '向导：当前档案切成儿童模式')
+    const jumped = env.calls.nav.filter(function (n) { return n.api === 'switchTab' && /learn/.test(n.url) })[0]
+    check(!!jumped, '向导：走完落到学习页（switchTab）')
+    env.restore()
+  } catch (e) {
+    problems.push('场景 13（首次配置向导）自身出错: ' + e.message)
+  }
+
+  // ── 场景 14：首页该不该弹向导 ─────────────────────────────────────────
+  // onShow 会多次触发，守卫必须真的生效，否则用户从子页返回一次就被弹一次。
+  try {
+    const env = boot({ empty: true })
+    const storage = require('../utils/storage')
+    storage.setOnboarded(false)
+    const index = loadPage('pages/index/index')
+    index.onShow()
+    const first = env.calls.nav.filter(function (n) { return n.api === 'navigateTo' && /welcome/.test(n.url) })
+    check(first.length === 1, '首页：没走过向导时会拉一次（' + first.length + ' 次）')
+    index.onShow()
+    const again = env.calls.nav.filter(function (n) { return n.api === 'navigateTo' && /welcome/.test(n.url) })
+    check(again.length === 1, '首页：同一次生命周期里再 onShow 不会重复弹（守卫生效）')
+    env.restore()
+
+    const env2 = boot({})
+    const storage2 = require('../utils/storage')
+    storage2.setOnboarded(true)
+    const index2 = loadPage('pages/index/index')
+    index2.onShow()
+    const none = env2.calls.nav.filter(function (n) { return /welcome/.test(n.url) })
+    check(none.length === 0, '首页：走过向导的老用户不会被拦')
+    env2.restore()
+  } catch (e) {
+    problems.push('场景 14（首页该不该弹向导）自身出错: ' + e.message)
+  }
+
   if (process.env.INTERACT_VERBOSE) steps.forEach(function (s) { console.log(s) })
 }
 
