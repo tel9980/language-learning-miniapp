@@ -144,7 +144,9 @@ Page({
 
   stopAudio() {
     if (this._player) {
-      try { this._player.stop() } catch (e) {}
+      try { this._player.stop() } catch (e) {
+        // 播放器可能已被系统回收（切页/自动释放）：停下或销毁失败不影响后续
+      }
       this._player = null
     }
   },

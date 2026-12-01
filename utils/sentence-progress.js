@@ -49,7 +49,9 @@ function persist() {
     // S22-4：失败时保留脏标记，下一次 flush 会再试；并给出一次用户提示。
     // 以前这里先清 _dirty 再写、catch 只 console.error，评分就永久丢了。
     console.error('[sentence-progress] 写入失败', e)
-    try { storage.enqueueHint() } catch (e2) {}
+    try { storage.enqueueHint() } catch (e2) {
+      // 同上：提示失败不影响脏标记，也改变不了返回值
+    }
     return 0
   }
 }

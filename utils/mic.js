@@ -26,7 +26,9 @@ function ask(next) {
         success(s) {
           const ok = !!(s && s.authSetting && s.authSetting[SCOPE] === true)
           if (!ok) {
-            try { wx.showToast({ title: '还是没打开，录音暂时用不了', icon: 'none' }) } catch (e) {}
+            try { wx.showToast({ title: '还是没打开，录音暂时用不了', icon: 'none' }) } catch (e) {
+              // toast 失败（页面已切走）不影响后续引导
+            }
           }
           if (next) next(ok)
         },
@@ -59,7 +61,9 @@ function guide(next) {
       const v = res && res.authSetting ? res.authSetting[SCOPE] : undefined
       if (v === false) { ask(next); return }
       // 权限是开的还失败：不是权限问题，说清楚别误导
-      try { wx.showToast({ title: '录音没启动成功，再点一次试试', icon: 'none' }) } catch (e) {}
+      try { wx.showToast({ title: '录音没启动成功，再点一次试试', icon: 'none' }) } catch (e) {
+        // 同上
+      }
       if (next) next(false)
     },
     fail() { if (next) next(false) }

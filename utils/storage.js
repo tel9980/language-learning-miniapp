@@ -290,7 +290,9 @@ function _enqueueHint() {
         showCancel: false
       })
     }
-  } catch (e) {}
+  } catch (e) {
+    // 连弹窗都失败（页面已卸载等）：提示发不出去就算了，写失败已记日志并进了重试队列
+  }
 }
 
 // 重试上次没写进去的 key，返回成功条数
@@ -335,7 +337,9 @@ function flush() {
 function invalidate() {
   // 换档案 / 导入 / 删档案前先把脏数据落盘，否则缓存清掉就永久丢失
   flush()
-  try { require('./sentence-progress').invalidate() } catch (e) {}
+  try { require('./sentence-progress').invalidate() } catch (e) {
+    // 句子表没有缓存可作废时不该拦住整轮 invalidate
+  }
   Object.keys(_cache).forEach(function (k) { delete _cache[k] })
   _progress = null      // 分片的合并视图一并作废，下次读会重新加载
   _byShard = null
@@ -1191,7 +1195,9 @@ function importData(data) {
     try { require('./badges').importData(data.badges) } catch (e) { logger.warn('[storage] 导入徽章数据失败', e) }
   }
   // S22-8：导入会大幅改变掌握数/口语数，徽章快照缓存必须作废，否则解锁提示对不上
-  try { require('./badges').invalidate() } catch (e) {}
+  try { require('./badges').invalidate() } catch (e) {
+    // 徽章模块不可用（极少见）时不该让导入整体失败
+  }
   return { ok: true, version: ver }
 }
 

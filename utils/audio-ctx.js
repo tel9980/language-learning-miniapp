@@ -14,7 +14,9 @@
 function create() {
   const ctx = wx.createInnerAudioContext()
   // 部分老基础库不认这个属性，赋值不生效但也不报错；包一层 try 只为极端环境
-  try { ctx.obeyMuteSwitch = false } catch (e) {}
+  try { ctx.obeyMuteSwitch = false } catch (e) {
+    // 老基础库不认这个属性：赋值不生效也不报错，包一层只为极端环境不崩
+  }
   return ctx
 }
 

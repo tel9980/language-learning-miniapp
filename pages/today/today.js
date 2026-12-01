@@ -161,7 +161,9 @@ Page({
     this.refresh()
   },
   stopPlay() {
-    if (this._player) { try { this._player.destroy() } catch (e) {} this._player = null }
+    if (this._player) { try { this._player.destroy() } catch (e) {
+      // 播放器可能已被系统回收（切页/自动释放）：停下或销毁失败不影响后续
+    } this._player = null }
   },
   onHide() { this.stopPlay(); practiceTimer.stop(); this.clearUndoTimer() },
   onUnload() { this.stopPlay(); practiceTimer.stop(); this.clearUndoTimer() },

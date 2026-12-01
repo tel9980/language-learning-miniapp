@@ -56,7 +56,9 @@ function explain(code, fallback) {
 // 请求在途登记（对齐 utils/ai-quiz.js / utils/translate.js）：离页时 abortAll 掐掉。
 const _live = new Set()
 function abortAll() {
-  _live.forEach(t => { try { t && t.abort && t.abort() } catch (e) {} })
+  _live.forEach(t => { try { t && t.abort && t.abort() } catch (e) {
+    // 同上
+  } })
   _live.clear()
 }
 

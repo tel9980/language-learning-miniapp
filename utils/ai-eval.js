@@ -69,7 +69,9 @@ const _inflight = new Map()
 // 不掐的代价是实打实的 —— 用户点完就退，这条录音仍然会上传、仍然吃掉设备当天 30 次额度里的 1 次。
 const _live = new Set()
 function abortAll() {
-  _live.forEach(function (t) { try { t && t.abort && t.abort() } catch (e) {} })
+  _live.forEach(function (t) { try { t && t.abort && t.abort() } catch (e) {
+    // 请求可能已经结束：abort 已完成的请求没有副作用
+  } })
   _live.clear()
 }
 

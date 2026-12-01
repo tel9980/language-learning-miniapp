@@ -34,7 +34,9 @@ Page({
       let stats = {}
       try {
         stats = JSON.parse(wx.getStorageSync(profile.nsKey('lp_stats_v1', p.id)) || '{}')
-      } catch (e) {}
+      } catch (e) {
+        // 某个档案的统计表坏掉 / 不存在：当 0 显示，别让档案列表整个白屏
+      }
       return Object.assign({}, p, {
         modeName: MODE_NAMES[p.mode] || '标准',
         streak: stats.streak || 0,

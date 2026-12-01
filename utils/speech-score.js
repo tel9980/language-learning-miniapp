@@ -254,7 +254,9 @@ function createEvaluator(opts) {
     stop() {
       // 不是自己开的就什么都不做：盲调 manager.stop() 会把别人正在录的那段掐掉
       if (!mine()) return
-      try { manager.stop() } catch (e) {}
+      try { manager.stop() } catch (e) {
+        // 声纹识别器可能已经收尾：再 stop 一次会抛，忽略
+      }
     }
   }
 }
@@ -304,7 +306,9 @@ function createRecognizer(opts) {
       if (stopped) return
       stopped = true
       if (!mine()) return
-      try { manager.stop() } catch (e) {}
+      try { manager.stop() } catch (e) {
+        // 同上
+      }
     }
   }
 }

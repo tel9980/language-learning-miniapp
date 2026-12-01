@@ -36,7 +36,9 @@ Page({
     // 开口导入（第二十三轮）：撕票 + 停录 + 掐请求，离页后一律不落地
     this._dictTicket = null
     this._dictBusyTicket = null
-    if (this._recManager && this.data.dictRecording) { try { this._recManager.stop() } catch (e) {} }
+    if (this._recManager && this.data.dictRecording) { try { this._recManager.stop() } catch (e) {
+      // 录音器可能已经自己停了：再 stop 一次会抛，忽略即可
+    } }
     this.setData({ dictRecording: false, dictBusy: false })
     asrImport.abortAll()
     pageTimers.clear(this)

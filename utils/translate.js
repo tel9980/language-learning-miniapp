@@ -70,7 +70,9 @@ const _inflight = new Map()
 // 在途请求（第二十轮 S4）：切后台/离开页面就掐掉，别让已经没人等的录音继续上传吃额度
 const _live = new Set()
 function abortAll() {
-  _live.forEach(function (t) { try { t && t.abort && t.abort() } catch (e) {} })
+  _live.forEach(function (t) { try { t && t.abort && t.abort() } catch (e) {
+    // 请求可能已经结束：abort 已完成的任务没有副作用
+  } })
   _live.clear()
 }
 

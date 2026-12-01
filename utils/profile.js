@@ -44,7 +44,9 @@ function list() {
 function current() {
   if (_currentCache && list().some(function (p) { return p.id === _currentCache })) return _currentCache
   let id = ''
-  try { id = wx.getStorageSync(KEY_CURRENT) } catch (e) {}
+  try { id = wx.getStorageSync(KEY_CURRENT) } catch (e) {
+    // 读不到就当作没设过，下面会落回默认档案
+  }
   if (!id || !list().some(function (p) { return p.id === id })) {
     id = DEFAULT_ID
     try { wx.setStorageSync(KEY_CURRENT, id) } catch (e) { logger.warn('[profile] 写当前档案失败', e) }
@@ -67,9 +69,15 @@ function switchTo(id) {
   // 顺序要命：invalidate() 里的 flush() 用 profile.nsKey() 取命名空间，
   // 所以必须在改 _currentCache 之前调；改完再 flush 就会把旧数据写错地方。
   try { require('./storage').invalidate() } catch (e) { logger.warn('[profile] 切档案落盘失败', e) }
-  try { require('./speaking').invalidate() } catch (e) {}
-  try { require('./practice-timer').reset() } catch (e) {}
-  try { require('./badges').invalidate() } catch (e) {}   // S22-8：徽章快照/seen 也按档案缓存
+  try { require('./speaking').invalidate() } catch (e) {
+    // storage 缓存作废是尽力而为：循环依赖早期抢不到模块也不该拦住换档案
+  }
+  try { require('./practice-timer').reset() } catch (e) {
+    // 同上（练时长计时器）
+  }
+  try { require('./badges').invalidate() } catch (e) {
+    // 同上（徽章快照）
+  }   // S22-8：徽章快照/seen 也按档案缓存
   try { wx.setStorageSync(KEY_CURRENT, id) } catch (e) { logger.warn('[profile] 写当前档案失败', e) }
   _currentCache = id
   applyMode(id)
@@ -135,8 +143,12 @@ function remove(id) {
   // 原来顺序是 删 key → 改档案列表 → 最后才 invalidate，于是 flush 把刚删掉的档案又写回来：
   // 实测删一个档案后 _store 里还剩 3 个 `@p_xxx` 的 key，而它已经不在 KEY_LIST 里，
   // 之后任何清理路径都不会再遍历到它 = 永久占 10MB 配额的孤儿数据。
-  try { require('./storage').invalidate() } catch (e) {}
-  try { require('./speaking').invalidate() } catch (e) {}
+  try { require('./storage').invalidate() } catch (e) {
+    // S24-4 的两道保险：抢不到模块时至少别把「删档案」整个搞挂
+  }
+  try { require('./speaking').invalidate() } catch (e) {
+    // 同上
+  }
   // 进度表按分片存放（见 utils/progress-keys.js），删档案时要连分片一起清，
   // 否则每次删档案都会留下 8 个分片占着 10MB 配额不放。
   const baseKeys = ['lp_progress_v1'].concat(require('./progress-keys').shardKeys()).concat([
@@ -153,7 +165,9 @@ function remove(id) {
   try {
     const recs = rawRead(nsKey('lp_recordings_v1', id), [])
     recs.forEach(function (r) { if (r.filePath) wx.removeSavedFile({ filePath: r.filePath, fail() {} }) })
-  } catch (e) {}
+  } catch (e) {
+    // 删录音物理文件失败（已被系统回收 / 权限变化）：元数据已经删了，不必让整个删除失败
+  }
   rawWrite(KEY_LIST, arr.filter(function (x) { return x.id !== id }))
   _listCache = arr.filter(function (x) { return x.id !== id })
   if (current() === id) {
@@ -162,8 +176,12 @@ function remove(id) {
     applyMode(DEFAULT_ID)
   }
   // 作废被删档案的业务数据值缓存（此时脏数据已经在上面 flush 过了）
-  try { require('./storage').invalidate() } catch (e) {}
-  try { require('./speaking').invalidate() } catch (e) {}
+  try { require('./storage').invalidate() } catch (e) {
+    // 同上（删的是当前档案时也一样）
+  }
+  try { require('./speaking').invalidate() } catch (e) {
+    // 同上
+  }
   return { ok: true }
 }
 
@@ -177,7 +195,9 @@ function nsKey(baseKey, profileId) {
 // 而首页每次 onShow 都会调 init()，等于每次回首页 10 次白读。
 const KEY_MIGRATED = 'lp_migrated_v1'
 function migrateLegacy(baseKeys) {
-  try { if (wx.getStorageSync(KEY_MIGRATED)) return false } catch (e) {}
+  try { if (wx.getStorageSync(KEY_MIGRATED)) return false } catch (e) {
+    // 读不到迁移标记就当作没迁过：迁移本身幂等，重跑一次没有副作用
+  }
   const keys = baseKeys || ['lp_progress_v1', 'lp_stats_v1', 'lp_settings_v1', 'lp_daily_v1',
     'lp_custom_items_v1', 'lp_theme_v1', 'lp_speak_records_v1', 'lp_speak_focus_v1',
     'lp_speak_daily_v1', 'lp_recordings_v1']

@@ -51,7 +51,9 @@ function elapsedSeconds() {
 
 function disarm() {
   if (_timer) {
-    try { clearTimeout(_timer) } catch (e) {}
+    try { clearTimeout(_timer) } catch (e) {
+      // clearTimeout 对已触发的定时器会抛：这里只负责把句柄复位
+    }
     _timer = null
   }
 }

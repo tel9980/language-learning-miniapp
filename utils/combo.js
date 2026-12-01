@@ -9,7 +9,9 @@ function bump(page, right) {
   page._combo = n
   // 5 的倍数给一次轻提示；shaking 靠各页的红/绿文案，不靠震动强度
   if (n > 0 && n % 5 === 0) {
-    try { wx.showToast({ title: n + ' 连对！手感正好 🔥', icon: 'none' }) } catch (e) {}
+    try { wx.showToast({ title: n + ' 连对！手感正好 🔥', icon: 'none' }) } catch (e) {
+      // toast 弹不出来（页面正在切换）不影响连对计数
+    }
   }
   return n >= 2 ? n : 0
 }

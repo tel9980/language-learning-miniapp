@@ -23,7 +23,9 @@ function getWords(lang) {
   try {
     const od = require('./online-data').getOverride()
     if (od && od.words && od.words[lang] && od.words[lang].length) return od.words[lang]
-  } catch (e) {}
+  } catch (e) {
+    // 在线覆盖读不到 / 格式不对：回落到内置词库（离线可用是底线）
+  }
   return builtin(lang)
 }
 

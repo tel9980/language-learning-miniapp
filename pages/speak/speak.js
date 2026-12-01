@@ -546,8 +546,8 @@ Page({
     this._abPlaying = false
     // 只在真的在加载时才 setData，避免每次切词都白渲染一轮
     if (this.data.audioLoading) this.setData({ audioLoading: false })
-    if (this._audioPlayer) { try { this._audioPlayer.destroy() } catch (e) {} this._audioPlayer = null }
-    if (this._compareCtx) { try { this._compareCtx.destroy() } catch (e) {} this._compareCtx = null }
+    if (this._audioPlayer) { try { this._audioPlayer.destroy() } catch (e) { /* 播放器可能已被系统回收：销毁失败不影响换卡 */ } this._audioPlayer = null }
+    if (this._compareCtx) { try { this._compareCtx.destroy() } catch (e) { /* 同上（对比播放用的上下文） */ } this._compareCtx = null }
   },
   playStd() { if (this.data.current) { this._abPlaying = false; this.playText(this.data.current.word, false, this.data.current.id) } },
   playSlow() { if (this.data.current) { this._abPlaying = false; this.playText(this.data.current.word, true, this.data.current.id) } },
@@ -650,7 +650,7 @@ Page({
         const ctx = audioCtx.create()
         that._compareCtx = ctx
         const done = function () {
-          try { ctx.destroy() } catch (e) {}
+          try { ctx.destroy() } catch (e) { /* 录完就 intent 销毁：有的基础库 destroy 会抛，忽略 */ }
           if (that._compareCtx === ctx) that._compareCtx = null
           if (then) then()
         }
@@ -979,7 +979,7 @@ Page({
     // 智聆路径：录音归插件管，stop 之后由它的 onStop 回调收尾
     if (this._evaluator) { this._evaluator.stop(); return }
     if (this._recManager && this.data.recording) {
-      try { this._recManager.stop() } catch (e) {}
+      try { this._recManager.stop() } catch (e) { /* 录音器可能已经自己停了：再 stop 一次会抛，忽略即可 */ }
       this.setData({ recording: false })
     }
     if (this._recognizer) { this._recognizer.stop() }
@@ -1017,7 +1017,7 @@ Page({
   trainTap() {
     if (this.data.trainBusy) return
     if (this.data.trainRecording) {
-      try { this._recManager.stop() } catch (e) {}
+      try { this._recManager.stop() } catch (e) { /* 录音器可能已经自己停了：再 stop 一次会抛，忽略即可 */ }
       return
     }
     // 和跟读录音同一条要求：微信审核要求先取得声纹授权，才允许开麦克风
@@ -1300,12 +1300,12 @@ Page({
   // ---------- 清理 ----------
   stopAll() {
     this.stopAudio()
-    if (this._evaluator) { try { this._evaluator.stop() } catch (e) {} this._evaluator = null }
-    if (this._recManager && this.data.recording) { try { this._recManager.stop() } catch (e) {} }
-    if (this._recognizer) { try { this._recognizer.stop() } catch (e) {} this._recognizer = null }
+    if (this._evaluator) { try { this._evaluator.stop() } catch (e) { /* 评测器可能已经收尾：再 stop 一次会抛，忽略 */ } this._evaluator = null }
+    if (this._recManager && this.data.recording) { try { this._recManager.stop() } catch (e) { /* 同上（录音器） */ } }
+    if (this._recognizer) { try { this._recognizer.stop() } catch (e) { /* 同上（识别器） */ } this._recognizer = null }
     // 影子跟读「我的录音」用的是独立 InnerAudioContext，不进 audio.js 那套池子，
     // 以前切卡/退出时没人 destroy —— 它在后台播完才释放。这里一起收掉。
-    if (this._compareCtx) { try { this._compareCtx.destroy() } catch (e) {} this._compareCtx = null }
+    if (this._compareCtx) { try { this._compareCtx.destroy() } catch (e) { /* 同上（对比播放上下文） */ } this._compareCtx = null }
     // 插件管理器是全局单例：把归属放开，别让下一个页面继承上一页的回调闭包
     speechScore.releaseAll()
     if (this.data.recording) this.setData({ recording: false })

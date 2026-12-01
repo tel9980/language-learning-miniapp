@@ -184,9 +184,15 @@ function importAll(payload, mode) {
 
   // 本模块绕过 storage/speaking 直写了 Storage，必须让两者的进程内缓存失效，
   // 同时清掉 profile 自身的 list/current 缓存，否则导入后页面可能读到旧数据。
-  try { profile.invalidate() } catch (e) {}
-  try { require('./storage').invalidate() } catch (e) {}
-  try { require('./speaking').invalidate() } catch (e) {}
+  try { profile.invalidate() } catch (e) {
+    // 缓存失效是尽力而为：失败也只影响本进程的读，数据已经落盘
+  }
+  try { require('./storage').invalidate() } catch (e) {
+    // 同上
+  }
+  try { require('./speaking').invalidate() } catch (e) {
+    // 同上
+  }
 
   return { ok: true, count: count, mode: mode }
 }

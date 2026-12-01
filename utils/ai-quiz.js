@@ -21,7 +21,9 @@ function enabled() { return /^https:/.test(ENDPOINT) }
 // 否则第 5 题才回填的旧题会覆盖新一组题。与 ai-eval/ai-lookup 同一套模式。
 const _live = new Set()
 function abortAll() {
-  _live.forEach(function (t) { try { t && t.abort && t.abort() } catch (e) {} })
+  _live.forEach(function (t) { try { t && t.abort && t.abort() } catch (e) {
+    // 同上
+  } })
   _live.clear()
 }
 

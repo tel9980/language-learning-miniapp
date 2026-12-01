@@ -19,9 +19,15 @@ function leaderboard() {
   })()
   const rows = profile.list().map(function (p) {
     let stats = {}, speakDaily = {}, speakRecords = {}
-    try { stats = JSON.parse(wx.getStorageSync(profile.nsKey('lp_stats_v1', p.id)) || '{}') } catch (e) {}
-    try { speakDaily = JSON.parse(wx.getStorageSync(profile.nsKey('lp_speak_daily_v1', p.id)) || '{}') } catch (e) {}
-    try { speakRecords = JSON.parse(wx.getStorageSync(profile.nsKey('lp_speak_records_v1', p.id)) || '{}') } catch (e) {}
+    try { stats = JSON.parse(wx.getStorageSync(profile.nsKey('lp_stats_v1', p.id)) || '{}') } catch (e) {
+      // 某个家人的统计表坏掉 / 不存在：当 0 算，别让整张排行榜崩
+    }
+    try { speakDaily = JSON.parse(wx.getStorageSync(profile.nsKey('lp_speak_daily_v1', p.id)) || '{}') } catch (e) {
+      // 同上（口语日报）
+    }
+    try { speakRecords = JSON.parse(wx.getStorageSync(profile.nsKey('lp_speak_records_v1', p.id)) || '{}') } catch (e) {
+      // 同上（口语记录）
+    }
     const sd = speakDaily[tk] || {}
     let speakTimes = 0
     Object.keys(speakRecords).forEach(function (k) { speakTimes += (speakRecords[k].times || 0) })
@@ -46,7 +52,9 @@ function familyRecordings() {
   const out = []
   profile.list().forEach(function (p) {
     let recs = []
-    try { recs = JSON.parse(wx.getStorageSync(profile.nsKey('lp_recordings_v1', p.id)) || '[]') } catch (e) {}
+    try { recs = JSON.parse(wx.getStorageSync(profile.nsKey('lp_recordings_v1', p.id)) || '[]') } catch (e) {
+      // 同上：坏掉的录音表当空列表，其他人照常显示
+    }
     recs.forEach(function (r) {
       out.push(Object.assign({}, r, {
         ownerId: p.id,
@@ -124,7 +132,9 @@ function commentCount(profileId) {
   // 跨档案统计：该档案名下所有录音的点评总数
   const comments = rawRead(KEY_COMMENTS, {})
   let recs = []
-  try { recs = JSON.parse(wx.getStorageSync(profile.nsKey('lp_recordings_v1', profileId)) || '[]') } catch (e) {}
+  try { recs = JSON.parse(wx.getStorageSync(profile.nsKey('lp_recordings_v1', profileId)) || '[]') } catch (e) {
+    // 同上：点评数统计里坏数据当 0
+  }
   let n = 0
   recs.forEach(function (r) { n += (comments[r.id] || []).length })
   return n
@@ -137,7 +147,9 @@ function unreadComments() {
   const lastSeen = seen[myId] || 0
   const myRecordingIds = {}
   let mine = []
-  try { mine = JSON.parse(wx.getStorageSync(profile.nsKey('lp_recordings_v1', myId)) || '[]') } catch (e) {}
+  try { mine = JSON.parse(wx.getStorageSync(profile.nsKey('lp_recordings_v1', myId)) || '[]') } catch (e) {
+    // 同上
+  }
   mine.forEach(function (r) { myRecordingIds[r.id] = true })
   let n = 0
   Object.keys(all).forEach(function (recId) {

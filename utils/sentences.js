@@ -50,7 +50,9 @@ function getSentences(lang, level) {
   try {
     const od = require('./online-data').getOverride()
     if (od && od.sentences && od.sentences[lang] && od.sentences[lang].length) list = od.sentences[lang]
-  } catch (e) {}
+  } catch (e) {
+    // 在线覆盖读不到 / 格式不对：回落到内置语料（离线可用是底线）
+  }
   return level ? list.filter(function (s) { return s.level === level }) : list
 }
 function getDialogues(lang, level) {
@@ -58,7 +60,9 @@ function getDialogues(lang, level) {
   try {
     const od = require('./online-data').getOverride()
     if (od && od.dialogues && od.dialogues[lang] && od.dialogues[lang].length) list = od.dialogues[lang]
-  } catch (e) {}
+  } catch (e) {
+    // 同上（对话）
+  }
   return level ? list.filter(function (d) { return d.level === level }) : list
 }
 function getLevels() { return LEVELS.slice() }

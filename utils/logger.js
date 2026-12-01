@@ -43,16 +43,22 @@ function write(level, args) {
   try {
     _recent.push(level + ' ' + line)
     if (_recent.length > RECENT_MAX) _recent.shift()
-  } catch (e) {}
+  } catch (e) {
+    // 环形缓冲自身出问题也不能把日志变成异常源
+  }
   try {
     if (typeof console !== 'undefined' && console[level]) console[level].apply(console, args)
-  } catch (e) {}
+  } catch (e) {
+    // console 被替换 / 不存在时放弃输出，但调用方不该因此失败
+  }
   const m = lm()
   if (!m) return
   try {
     const fn = m[level] || m.info
     if (typeof fn === 'function') fn.call(m, line)
-  } catch (e) {}
+  } catch (e) {
+    // 订阅回调抛错不能影响其它订阅者与写盘
+  }
 }
 
 function info() { write('info', Array.prototype.slice.call(arguments)) }

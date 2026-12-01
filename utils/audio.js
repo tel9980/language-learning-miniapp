@@ -117,7 +117,9 @@ function createPlayer(opts) {
   opts = opts || {}
   let ctx = null
   function destroy() {
-    if (ctx) { try { ctx.stop(); ctx.destroy() } catch (e) {} ctx = null }
+    if (ctx) { try { ctx.stop(); ctx.destroy() } catch (e) {
+      // 上下文可能已销毁：stop/destroy 抛错忽略，句柄随后置空
+    } ctx = null }
   }
   function play(src) {
     destroy()
@@ -127,16 +129,22 @@ function createPlayer(opts) {
     ctx.src = src
     // 本地音频只有正常语速一版，慢速用变速播放实现（网络源靠 URL 参数区分，不受影响）
     if (opts.rate && opts.rate !== 1) {
-      try { ctx.playbackRate = opts.rate } catch (e) {}
+      try { ctx.playbackRate = opts.rate } catch (e) {
+        // 个别基础库不支持变速：设不上就按原速播，不影响可用性
+      }
     }
     // 真实播放起点：逐词高亮不能从「点下去」开始计时 ——
     // 网络源第一次要点下载（几百毫秒，弱网更久），字幕会先跑完、声音后到。
     // 老基础库没有 onPlay 时退化为立即回调，行为和以前一致。
     if (opts.onPlay) {
       if (typeof ctx.onPlay === 'function') {
-        ctx.onPlay(function () { try { opts.onPlay() } catch (e) {} })
+        ctx.onPlay(function () { try { opts.onPlay() } catch (e) {
+          // 播放回调里抛错不能冒泡回音频线程：吞掉并继续
+        } })
       } else {
-        try { opts.onPlay() } catch (e) {}
+        try { opts.onPlay() } catch (e) {
+          // 同上（没有 onPlay 钩子的基础库直接调用）
+        }
       }
     }
     // 真实时长：逐词高亮按它对齐，比按字数估算准得多。
@@ -148,14 +156,18 @@ function createPlayer(opts) {
           const cur = ctx
           if (!cur || !(cur.duration > 0)) return
           const rate = opts.rate && opts.rate > 0 ? opts.rate : 1
-          try { opts.onDuration(cur.duration * 1000 / rate) } catch (e) {}
+          try { opts.onDuration(cur.duration * 1000 / rate) } catch (e) {
+            // 时长回调里抛错不能影响播放
+          }
         }, 200)
       })
     }
     ctx.play()
   }
   function stop() {
-    if (ctx) { try { ctx.stop() } catch (e) {} }
+    if (ctx) { try { ctx.stop() } catch (e) {
+      // 同上（stop）
+    } }
   }
   return { play, stop, destroy }
 }
@@ -176,7 +188,9 @@ function playRemote(url, slow, handlers, onFail) {
     if (destroyed) return
     // 换源前必须先销毁旧的：原来直接覆盖 lp，缓存播放失败 → 流播兜底这条路上
     // 每次都会多留一个 InnerAudioContext 不销毁（实测一次播放留下 2 个，全部未 destroy）。
-    if (lp && lp.destroy) { try { lp.destroy() } catch (e) {} }
+    if (lp && lp.destroy) { try { lp.destroy() } catch (e) {
+      // 复读用的独立播放器可能已经销毁：忽略
+    } }
     lp = createPlayer({
       rate: slow ? 0.75 : 1,
       onPlay() { if (handlers.onPlay) handlers.onPlay() },
@@ -293,7 +307,9 @@ function cancelPrefetch() {
     rec.done = true
     if (rec.timer) { clearTimeout(rec.timer); rec.timer = null }
     if (rec.task && typeof rec.task.abort === 'function') {
-      try { rec.task.abort() } catch (e) {}
+      try { rec.task.abort() } catch (e) {
+        // 录音任务可能已结束：abort 已完成的任务没有副作用
+      }
     }
     delete _prefetching[url]
   })

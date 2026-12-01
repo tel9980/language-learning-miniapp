@@ -51,7 +51,9 @@ function prune() {
   let dropped = 0
   while (mine.length > KEEP) {
     const old = mine.shift()
-    try { m.unlinkSync(base + '/' + old); dropped += 1 } catch (e) {}
+    try { m.unlinkSync(base + '/' + old); dropped += 1 } catch (e) {
+      // 删不掉就留着（顶多多占点空间）：清理失败不该把导出搞挂
+    }
   }
   return dropped
 }

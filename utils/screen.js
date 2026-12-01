@@ -7,12 +7,16 @@
 // 只在这两个页面开（口语、听写），其它页面不开，省电。
 function on() {
   if (typeof wx === 'undefined' || typeof wx.setKeepScreenOn !== 'function') return
-  try { wx.setKeepScreenOn({ keepScreenOn: true }) } catch (e) {}
+  try { wx.setKeepScreenOn({ keepScreenOn: true }) } catch (e) {
+    // 常亮设置失败不影响展示（部分基础库没有这个 API）
+  }
 }
 
 function off() {
   if (typeof wx === 'undefined' || typeof wx.setKeepScreenOn !== 'function') return
-  try { wx.setKeepScreenOn({ keepScreenOn: false }) } catch (e) {}
+  try { wx.setKeepScreenOn({ keepScreenOn: false }) } catch (e) {
+    // 同上
+  }
 }
 
 // 页面卸载/隐藏时一定要关，否则用户离开后手机一直亮着（很耗电，也招人烦）

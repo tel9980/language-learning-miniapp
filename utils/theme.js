@@ -21,12 +21,16 @@ module.exports = Behavior({
       else if (s <= 0.9) cls += ' theme-sm'
       if (t.darkMode) cls += ' theme-dark'
       let kid = false
-      try { kid = profile.isKid() } catch (e) {}
+      try { kid = profile.isKid() } catch (e) {
+        // 早期循环依赖阶段 profile 可能还没就绪：当作成人档案
+      }
       if (kid) cls += ' theme-kid'
       this.setData({ themeClass: cls.trim(), fontScale: s, darkMode: !!t.darkMode, isKid: kid })
       // 原生层（tabBar / 窗口背景）不吃 wxss，在这里兜一次最稳：
       // app.onLaunch 时 tabBar 可能还没建好。重复调用由 utils/chrome.js 内部去重。
-      try { require('./chrome').apply(!!t.darkMode) } catch (e) {}
+      try { require('./chrome').apply(!!t.darkMode) } catch (e) {
+        // 原生层设置失败（桌面端没有 tabBar 等）：主题类名已经生效，不影响页面渲染
+      }
     }
   }
 })

@@ -1070,7 +1070,7 @@ recordings.save('wxfile://tmp_abc.mp3', { label: 'hi' }).then((entry) => {
 }).then((entry) => {
   eq(entry, null, 'save resolves null when saveFile fails and nothing can be freed')
   return runExtraTests()
-}).then(() => runTailTests()).then(() => runSmokeTests()).then(() => runRound20Tests()).then(() => runKidArtTests()).then(() => runRound22Tests()).then(() => runRound23Tests()).then(() => runRound24Tests()).then(() => runRound25Tests()).then(() => runRound25bTests()).then(() => runRound26Tests()).then(() => runRound27Tests()).then(() => runRound28Tests()).then(() => runRound29Tests()).then(() => runRound29bTests()).then(() => runRound30Tests()).then(() => runRound31Tests()).then(() => runRound32Tests()).then(() => runRound33Tests()).then(() => runRound34Tests()).then(() => runRound35Tests()).then(() => runRound36Tests()).then(() => runRound37Tests()).then(() => runRound38Tests()).then(() => runRound39Tests()).then(() => runRound40Tests()).then(() => {
+}).then(() => runTailTests()).then(() => runSmokeTests()).then(() => runRound20Tests()).then(() => runKidArtTests()).then(() => runRound22Tests()).then(() => runRound23Tests()).then(() => runRound24Tests()).then(() => runRound25Tests()).then(() => runRound25bTests()).then(() => runRound26Tests()).then(() => runRound27Tests()).then(() => runRound28Tests()).then(() => runRound29Tests()).then(() => runRound29bTests()).then(() => runRound30Tests()).then(() => runRound31Tests()).then(() => runRound32Tests()).then(() => runRound33Tests()).then(() => runRound34Tests()).then(() => runRound35Tests()).then(() => runRound36Tests()).then(() => runRound37Tests()).then(() => runRound38Tests()).then(() => runRound39Tests()).then(() => runRound40Tests()).then(() => runRound41Tests()).then(() => {
   console.log(`\n单元测试结果：${pass} 通过 / ${fail} 失败`)
   if (fail) {
     failures.forEach(f => console.log('  ✗ ' + f))
@@ -6628,4 +6628,94 @@ async function runRound40Tests() {
   eq(code40, 0, 'S40-4 交互脚本正常退出')
   eq(probs40.length, 0, 'S40-4 十二个交互场景全部通过（失败：' + probs40.join(' | ') + '）')
   ok(Number(steps40) >= 92, 'S40-4 交互脚本跑了 ' + steps40 + ' 步（≥92）')
+}
+
+// ===== 第四十一轮：把「被吞掉的错误」梳理成一条可持续的门禁 =====
+// 为什么要有这条：catch 里什么都不写，等于把「出了事」这个事实也一起扔了。
+// 最坏的不是报错，是「看着成功、其实没存」—— 第二十四轮 S24-6 修的就是这一类，
+// 但那时只盯了 10 个写入点。这里改成对全库扫一遍，并且把「必须有注释」变成硬约束：
+// 允许你吞掉异常，但你必须写清为什么吞。
+function scanQuietCatches() {
+  const fs41 = require('fs')
+  const path41 = require('path')
+  const root41 = path41.join(__dirname, '..')
+  const rows = []
+  function walk(dir) {
+    fs41.readdirSync(dir, { withFileTypes: true }).forEach(function (d) {
+      const p = path41.join(dir, d.name)
+      if (d.isDirectory()) {
+        if (['node_modules', '.git', 'tests', 'tools', 'deploy', 'audio-src', 'images'].indexOf(d.name) >= 0) return
+        walk(p)
+        return
+      }
+      if (!/\.js$/.test(d.name)) return
+      const src = fs41.readFileSync(p, 'utf8')
+      const re = /catch\s*\((\w+)\s*\)\s*\{/g
+      let m
+      while ((m = re.exec(src))) {
+        let depth = 1
+        let j = m.index + m[0].length
+        while (j < src.length && depth > 0) {
+          if (src[j] === '{') depth += 1
+          else if (src[j] === '}') depth -= 1
+          j += 1
+        }
+        const body = src.slice(m.index + m[0].length, j - 1)
+        // 注释有两种写法：整行 // 与行内 /* */（后者常用在「一行一个 catch」的地方）
+        const hasComment = /\/\/|\/\*/.test(body)
+        const code = body
+          .replace(/\/\*[\s\S]*?\*\//g, '')
+          .split('\n').map(function (l) { return l.trim() }).filter(Boolean)
+          .filter(function (l) { return l.indexOf('//') !== 0 })
+        if (code.length === 0) {
+          rows.push({
+            file: path41.relative(root41, p).replace(/\\/g, '/'),
+            line: src.slice(0, m.index).split('\n').length,
+            hasComment: hasComment
+          })
+        }
+      }
+    })
+  }
+  walk(root41)
+  return rows
+}
+
+async function runRound41Tests() {
+  const quiet = scanQuietCatches()
+  const dumb = quiet.filter(function (r) { return !r.hasComment })
+  const list = dumb.slice(0, 8).map(function (r) { return r.file + ':' + r.line }).join('、')
+  eq(dumb.length, 0, 'S41-1 没有「既不做事也不写原因」的 catch（剩下 ' + dumb.length + ' 处：' + list + '）')
+  ok(quiet.length >= 60, 'S41-2 全库空 catch 仍有 ' + quiet.length + ' 处（都写清了为什么吞）')
+
+  // 写入失败必须能让用户知道 —— 这一类不接受「只写注释」
+  const fs41 = require('fs')
+  const R41 = function (p) { return fs41.readFileSync(__dirname + '/../' + p, 'utf8') }
+  const writers = {
+    'utils/speaking.js': 1,
+    'utils/sentence-progress.js': 1,
+    'utils/recordings.js': 1,
+    'utils/favorites.js': 1,
+    'pages/reminder/reminder.js': 1,
+    'utils/storage.js': 1
+  }
+  Object.keys(writers).forEach(function (p) {
+    const src = R41(p)
+    ok(/enqueueHint/.test(src), 'S41-3 写入失败会让用户知道（' + p + ' 里有 enqueueHint）')
+  })
+  const speak41 = R41('utils/speaking.js')
+  ok(/写失败时返回 false，让调用方保留脏标记/.test(speak41) || /脏标记/.test(speak41),
+    'S41-3 口语写入失败会保留脏标记（下次 flush 再试）')
+  const sp41 = R41('utils/sentence-progress.js')
+  ok(/脏标记移到写入成功之后再清/.test(sp41), 'S41-3 句子写入失败会保留脏标记')
+
+  // 「读坏了当没有」这一类必须有注释说明影响面
+  const fam41 = R41('utils/family.js')
+  ok((fam41.match(/当 0 (算|处理)|当空列表|当 0/g) || []).length >= 3,
+    'S41-4 家人排行榜里读坏数据的地方都注明了「当 0 / 当空列表」')
+  const prof41 = R41('utils/profile.js')
+  ok(/缓存作废是尽力而为/.test(prof41), 'S41-4 换档案时缓存作废写清了「尽力而为」')
+  ok(/至少别把「删档案」整个搞挂/.test(prof41), 'S41-4 删档案前的 invalidate 写清了为什么先做')
+  ok(/不必让整个删除失败/.test(prof41), 'S41-4 删录音文件失败为什么可以吞掉写清了')
+  ok((prof41.match(/\/\/ 同上/g) || []).length >= 4, 'S41-4 「同上」的注释没有脱离上下文单独看')
 }

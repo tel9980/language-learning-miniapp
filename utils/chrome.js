@@ -30,7 +30,9 @@ function applyNav(dark) {
     wx.setNavigationBarColor({ frontColor: '#ffffff', backgroundColor: on ? DARK_NAV : LIGHT_NAV })
   } catch (e) {
     // 导航条失败不该影响页面本身，但也不该一声不响
-    try { require('./logger').warn('[chrome] 设置导航条颜色失败', e && e.message) } catch (e2) {}
+    try { require('./logger').warn('[chrome] 设置导航条颜色失败', e && e.message) } catch (e2) {
+      // logger 自己起不来（极早期 / 模块环）时连日志也只能放弃
+    }
   }
 }
 
@@ -50,7 +52,9 @@ function apply(dark) {
         borderStyle: 'black'
       })
     } catch (e) {
-      try { require('./logger').warn('[chrome] 设置 tabBar 样式失败', e && e.message) } catch (e2) {}
+      try { require('./logger').warn('[chrome] 设置 tabBar 样式失败', e && e.message) } catch (e2) {
+        // 同上
+      }
     }
   }
   if (typeof wx.setBackgroundColor === 'function') {
@@ -59,7 +63,9 @@ function apply(dark) {
       // backgroundColorTop/Bottom 要一起给，iOS 下拉回弹露出的是这两个
       wx.setBackgroundColor({ backgroundColor: bg, backgroundColorTop: bg, backgroundColorBottom: bg })
     } catch (e) {
-      try { require('./logger').warn('[chrome] 设置窗口背景失败', e && e.message) } catch (e2) {}
+      try { require('./logger').warn('[chrome] 设置窗口背景失败', e && e.message) } catch (e2) {
+        // 同上
+      }
     }
   }
 }

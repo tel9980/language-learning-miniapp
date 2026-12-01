@@ -11,7 +11,9 @@ function isOnline() {
     const app = typeof getApp === 'function' ? getApp() : null
     if (app && typeof app.isOnline === 'function') return app.isOnline()
     if (app && app.globalData && app.globalData.online !== undefined) return !!app.globalData.online
-  } catch (e) {}
+  } catch (e) {
+    // 拿不到 globalData（极早期）就当作未知，下面回落到同步查询
+  }
   return true
 }
 

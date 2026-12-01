@@ -19,7 +19,9 @@ function vibrate(type) {
   try {
     if (type === 'heavy') wx.vibrateLong({ fail() {} })
     else wx.vibrateShort({ type: 'light', fail() {} })
-  } catch (e) {}
+  } catch (e) {
+    // 震动失败（无马达 / 被系统禁用）不影响任何逻辑
+  }
 }
 
 // 答对/流利：轻震（只震一次）+ S24-22 短音
