@@ -16,8 +16,7 @@
     <!-- 第四十八轮：原来只按「错几次」排，昨天刚错的永远压在半个月没碰的前面。这条说清今天先练哪几个 -->
     <view class="suggest-bar" wx:if="{{total > 0 && suggestLine}}">
       <text class="suggest-text">{{suggestLine}}</text>
-      <!-- 第四十九轮：光给建议不给入口，等于让用户自己一个个找 -->
-      <view hover-class="tap-hover" class="suggest-go" wx:if="{{suggestIds.length > 0}}" bindtap="startSuggested" aria-role="button" aria-label="只练今天建议的这几个词">只练这 {{suggestIds.length}} 个 ›</view>
+      <!-- 第五十轮：入口合并 —— 点「开始重练」时先问练哪一批，这里不再单独放按钮 -->
     </view>
 
     <view class="word-list">
@@ -99,6 +98,7 @@
         <view class="clear-title">错词本清零了！</view>
         <view class="clear-sub">这一轮清掉 {{doneCount}} 个，一个不剩 —— 下次打开还是空的</view>
       </view>
+      <view class="done-tomorrow" wx:if="{{tomorrowDue > 0}}">明天还有 {{tomorrowDue}} 个词到期</view>
       <button class="primary-btn" bindtap="goSpeak">去口语跟读</button>
       <button class="secondary-btn" wx:if="{{hasRemaining}}" bindtap="retrainRemaining">继续重练剩余（{{remainingCount}}）</button>
       <button class="secondary-btn" bindtap="backToList">返回错词本</button>

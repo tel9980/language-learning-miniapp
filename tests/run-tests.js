@@ -1070,7 +1070,7 @@ recordings.save('wxfile://tmp_abc.mp3', { label: 'hi' }).then((entry) => {
 }).then((entry) => {
   eq(entry, null, 'save resolves null when saveFile fails and nothing can be freed')
   return runExtraTests()
-}).then(() => runTailTests()).then(() => runSmokeTests()).then(() => runRound20Tests()).then(() => runKidArtTests()).then(() => runRound22Tests()).then(() => runRound23Tests()).then(() => runRound24Tests()).then(() => runRound25Tests()).then(() => runRound25bTests()).then(() => runRound26Tests()).then(() => runRound27Tests()).then(() => runRound28Tests()).then(() => runRound29Tests()).then(() => runRound29bTests()).then(() => runRound30Tests()).then(() => runRound31Tests()).then(() => runRound32Tests()).then(() => runRound33Tests()).then(() => runRound34Tests()).then(() => runRound35Tests()).then(() => runRound36Tests()).then(() => runRound37Tests()).then(() => runRound38Tests()).then(() => runRound39Tests()).then(() => runRound40Tests()).then(() => runRound41Tests()).then(() => runRound42Tests()).then(() => runRound43Tests()).then(() => runRound44Tests()).then(() => runRound45Tests()).then(() => runRound46Tests()).then(() => runRound47Tests()).then(() => runRound48Tests()).then(() => runRound49Tests()).then(() => {
+}).then(() => runTailTests()).then(() => runSmokeTests()).then(() => runRound20Tests()).then(() => runKidArtTests()).then(() => runRound22Tests()).then(() => runRound23Tests()).then(() => runRound24Tests()).then(() => runRound25Tests()).then(() => runRound25bTests()).then(() => runRound26Tests()).then(() => runRound27Tests()).then(() => runRound28Tests()).then(() => runRound29Tests()).then(() => runRound29bTests()).then(() => runRound30Tests()).then(() => runRound31Tests()).then(() => runRound32Tests()).then(() => runRound33Tests()).then(() => runRound34Tests()).then(() => runRound35Tests()).then(() => runRound36Tests()).then(() => runRound37Tests()).then(() => runRound38Tests()).then(() => runRound39Tests()).then(() => runRound40Tests()).then(() => runRound41Tests()).then(() => runRound42Tests()).then(() => runRound43Tests()).then(() => runRound44Tests()).then(() => runRound45Tests()).then(() => runRound46Tests()).then(() => runRound47Tests()).then(() => runRound48Tests()).then(() => runRound49Tests()).then(() => runRound50Tests()).then(() => {
   console.log(`\n单元测试结果：${pass} 通过 / ${fail} 失败`)
   if (fail) {
     failures.forEach(f => console.log('  ✗ ' + f))
@@ -7366,9 +7366,8 @@ async function runRound49Tests() {
   ok(/suggestOnly: !!this\._suggestOnly/.test(w49), 'S49-1 完成页要知道这次是不是「只练建议的」')
 
   const wl49 = R49('pages/wrong/wrong.wxml')
-  ok(/bindtap="startSuggested"/.test(wl49), 'S49-2 建议条上有入口按钮')
-  ok(/aria-label="只练今天建议的这几个词"/.test(wl49), 'S49-2 按钮有无障碍标签')
-  ok(/wx:if="\{\{suggestIds\.length > 0\}\}"/.test(wl49), 'S49-2 没有建议时不显示这个按钮')
+  // 第五十轮把建议条的独立按钮并进了「开始重练」的询问，这里改成验「入口还在、只是换了位置」
+  ok(/startSuggested\(\)/.test(w49), 'S49-2 「只练建议的」仍然是一个可调用的入口（第五十轮并入询问面板）')
   ok(/suggestOnly \? '今天该补的补完了'/.test(wl49), 'S49-2 完成页换一句更贴合的话')
 
   const st49 = require('../utils/storage')
@@ -7437,5 +7436,105 @@ async function runRound49Tests() {
     ok(false, 'S49-3/4 只练建议的：' + e.message)
   } finally {
     global.Page = savedPage49
+  }
+}
+
+// ── 第五十轮：两个入口合并成一个 ──────────────────────────────────
+// 原来并排「开始重练」（整本）和「只练这 5 个」，用户得先分辨差别再决定点哪个。
+// 现在只有一个按钮，点开先问练哪一批；完成页再补一句「明天还有 N 个到期」。
+async function runRound50Tests() {
+  const R50 = function (p) { return require('fs').readFileSync(require('path').join(__dirname, '..', p), 'utf8') }
+  const w50 = R50('pages/wrong/wrong.js')
+  ok(/title: '练哪一批？'/.test(w50), 'S50-1 点「开始重练」先问练哪一批')
+  ok(/confirmText: '今天 ' \+ suggestN \+ ' 个'/.test(w50) && /cancelText: '整本 ' \+ allN \+ ' 个'/.test(w50),
+    'S50-1 两个选项都写清数量（不是「确定 / 取消」这种没有信息量的词）')
+  ok(/if \(res\.confirm\) that\.startSuggested\(\)/.test(w50) && /else that\._startAll\(\)/.test(w50),
+    'S50-1 选「今天」进建议子集，选「整本」进全部')
+  ok(/fail\(\) \{ that\._startAll\(\) \}/.test(w50), 'S50-1 弹窗被打断（来电/切后台）也要能进复习，不能点不动')
+  ok(/_startAll\(\)/.test(w50), 'S50-1 整本入口抽成独立方法')
+  ok(/if \(suggestN > 0 && suggestN < allN\)/.test(w50), 'S50-1 建议就是全部时不再多问一句')
+
+  const wl50 = R50('pages/wrong/wrong.wxml')
+  ok(!/bindtap="startSuggested"/.test(wl50), 'S50-2 建议条上不再单独放按钮（已并入询问面板）')
+  ok(/tomorrowDue/.test(wl50), 'S50-2 完成页显示「明天还有 N 个到期」')
+  const wx50 = R50('pages/wrong/wrong.wxss')
+  ok(/\.done-tomorrow/.test(wx50), 'S50-2 这句提示有样式')
+  ok(!/\.suggest-go/.test(wx50), 'S50-2 撤掉的按钮不留死样式')
+
+  const st50 = require('../utils/storage')
+  const prof50 = require('../utils/profile')
+  const DAY50 = 24 * 3600 * 1000
+  prof50.setMode(prof50.current(), 'normal')
+  st50.setLang('en')
+  const now50 = Date.now()
+  st50.writeProgressAll({
+    en_001: { level: 1, reps: 1, lapses: 3, ef: 2.5, dueAt: now50 - 1 * DAY50, intervalDays: 1 },
+    en_002: { level: 1, reps: 1, lapses: 2, ef: 2.5, dueAt: now50 - 10 * DAY50, intervalDays: 1 },
+    en_003: { level: 1, reps: 1, lapses: 2, ef: 2.5, dueAt: now50 - 5 * DAY50, intervalDays: 1 },
+    en_004: { level: 1, reps: 1, lapses: 1, ef: 2.5, dueAt: now50 + 2 * 3600 * 1000, intervalDays: 2 },
+    en_005: { level: 1, reps: 1, lapses: 1, ef: 2.5, dueAt: now50 + 3 * 3600 * 1000, intervalDays: 2 },
+    en_006: { level: 1, reps: 1, lapses: 1, ef: 2.5, dueAt: now50 + 6 * DAY50, intervalDays: 5 },
+    en_007: { level: 1, reps: 1, lapses: 1, ef: 2.5, dueAt: now50 + 7 * DAY50, intervalDays: 6 },
+    // 这两个不在错词本里（lapses 0），专门用来验「明天还有 N 个到期」
+    en_008: { level: 2, reps: 2, lapses: 0, ef: 2.5, dueAt: now50 + 2 * 3600 * 1000, intervalDays: 2 },
+    en_009: { level: 2, reps: 2, lapses: 0, ef: 2.5, dueAt: now50 + 3 * 3600 * 1000, intervalDays: 2 }
+  })
+  let def50 = null
+  const savedPage50 = global.Page
+  const savedModal50 = global.wx.showModal
+  let modal50 = null
+  global.Page = function (o) { def50 = o; return o }
+  try {
+    delete require.cache[require.resolve('../pages/wrong/wrong.js')]
+    require('../pages/wrong/wrong.js')
+    const make50 = function () {
+      const inst = Object.assign({}, def50)
+      inst.data = JSON.parse(JSON.stringify(def50.data || {}))
+      inst.setData = function (o, cb) { Object.assign(this.data, o); if (cb) cb.call(this) }
+      ;(def50.behaviors || []).forEach(function (b) {
+        Object.assign(inst.data, b.data || {})
+        Object.assign(inst, b.methods || {})
+      })
+      inst.data.isKid = false
+      inst.onLoad({})
+      inst.onShow()
+      return inst
+    }
+    global.wx.showModal = function (o) { modal50 = o }
+    const inst = make50()
+    const allN = (inst.data.items || []).length
+    const suggestN = (inst.data.suggestIds || []).length
+    ok(allN >= 7 && suggestN === 5, 'S50-3 前置：错词 ' + allN + ' 个、建议 ' + suggestN + ' 个')
+
+    inst.startReview()
+    ok(!!modal50, 'S50-3 点「开始重练」会先弹选择面板')
+    ok(!!modal50 && /今天建议先练 5 个/.test(modal50.content || ''), 'S50-3 面板里说清「今天 5 个」')
+    ok(!!modal50 && /整本还有 7 个/.test(modal50.content || ''), 'S50-3 面板里也说清「整本 7 个」')
+    modal50.success({ confirm: true })
+    eq((inst.data.items || []).length, 5, 'S50-3 选「今天」只排 5 个')
+    eq(inst.data.mode, 'review', 'S50-3 选完直接进复习')
+    ok(inst._suggestOnly === true, 'S50-3 标记为「只练建议的」')
+
+    inst.backToList()
+    modal50 = null
+    inst.startReview()
+    modal50.success({ confirm: false })
+    eq((inst.data.items || []).length, 7, 'S50-4 选「整本」排全部 7 个')
+    ok(inst._suggestOnly === false, 'S50-4 整本不算「只练建议的」')
+
+    // 完成页：明天到期（2 小时后、3 小时后各一个）
+    inst._startAll()
+    let guard = 0
+    while (inst.data.mode === 'review' && guard++ < 20) {
+      inst.showAnswer()
+      inst.grade({ currentTarget: { dataset: { q: 3 } } })
+    }
+    eq(inst.data.mode, 'done', 'S50-4 练完进完成页')
+    eq(inst.data.tomorrowDue, 2, 'S50-4 完成页数出「明天还有 2 个到期」（24 小时内、未来的）')
+  } catch (e) {
+    ok(false, 'S50-3/4 合并入口：' + e.message)
+  } finally {
+    global.Page = savedPage50
+    global.wx.showModal = savedModal50
   }
 }

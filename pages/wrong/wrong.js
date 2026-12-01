@@ -32,6 +32,7 @@ Page({
     // 第四十八轮：今天建议先练的几个（列表顶部那条提示用）
     suggestLine: '', suggestIds: [],
     suggestOnly: false,
+    tomorrowDue: 0,
     mode: 'list', // list | review
     reviewIndex: 0,
     reviewTotal: 0,
@@ -200,10 +201,35 @@ Page({
     this.loadCurrent()
   },
 
+  // 第五十轮：两个入口合并成一个。原来「开始重练」（整本）与「只练今天这 5 个」并排，
+  // 用户得先分辨差别再决定点哪个；现在只有一个「开始重练」，点开先问练哪一批。
   startReview() {
+    if (!this.data.total) return
+    const suggestN = (this.data.suggestIds || []).length
+    const allN = this.data.total
+    if (suggestN > 0 && suggestN < allN) {
+      const that = this
+      wx.showModal({
+        title: '练哪一批？',
+        content: '今天建议先练 ' + suggestN + ' 个（逾期最久、错得最多的），整本还有 ' + allN + ' 个。',
+        confirmText: '今天 ' + suggestN + ' 个',
+        cancelText: '整本 ' + allN + ' 个',
+        success(res) {
+          if (res.confirm) that.startSuggested()
+          else that._startAll()
+        },
+        fail() { that._startAll() }
+      })
+      return
+    }
+    // 没有建议、或建议就是全部时没必要问
+    this._startAll()
+  },
+
+  _startAll() {
     this._suggestOnly = false
     if (!this.data.total) return
-    this.setData({ mode: 'review', reviewIndex: 0, doneCount: 0, showAnswer: false, clearCelebrate: false })
+    this.setData({ mode: 'review', reviewIndex: 0, doneCount: 0, showAnswer: false, clearCelebrate: false, suggestOnly: false })
     this.loadCurrent()
   },
 
@@ -254,12 +280,23 @@ Page({
     // S24-25：清掉 3 个以上、且本子一个不剩 —— 这是「清零」的时刻，值得庆祝一下。
     // 只清 1~2 个就放礼花会显得廉价，所以门槛定在 3。
     const doneCount = this.data.doneCount || (this.data.items || []).length
+    // 第五十轮：完成页给一句「明天还有 N 个到期」——让用户知道节奏，不用自己猜
+    let tomorrowDue = 0
+    try {
+      const now0 = Date.now()
+      const end0 = now0 + 24 * 3600 * 1000
+      Object.keys(prog || {}).forEach(function (id) {
+        const p = prog[id]
+        if (p && typeof p.dueAt === 'number' && p.dueAt > now0 && p.dueAt <= end0) tomorrowDue += 1
+      })
+    } catch (e) { tomorrowDue = 0 }
     const cleared = doneCount >= 3 && left === 0
     this.setData({
       mode: 'done', hasRemaining: left > 0, remainingCount: left,
       clearCelebrate: cleared,
       // 第四十九轮：只练今日建议的这几个时，完成页换一句更贴合的话
-      suggestOnly: !!this._suggestOnly
+      suggestOnly: !!this._suggestOnly,
+      tomorrowDue: tomorrowDue
     })
   },
 
