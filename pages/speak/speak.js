@@ -421,6 +421,13 @@ Page({
     const w = this._queue[this.data.index] || null
     this._recFilePath = null
     this._savePromise = null
+    // 第四十轮修：这两个时长以前不跟卡片一起复位 —— 换到下一句时，
+    // 上一句的标准音时长还留着。要是新这句的标准音取不到时长
+    // （离线、预生成音频没回报时长、播放报错），影子跟读就会拿
+    // 「上一句的标准音 3.2s」去比「这一句的录音 0.4s」，得出
+    // 「你比标准音快了 2.8s，注意别吞音」—— 数字看着很专业，其实是串台的。
+    this._stdDuration = 0
+    this._recDurationMs = 0
     this._lastScore = null
     this._lastRecognized = ''
     this._abPlaying = false

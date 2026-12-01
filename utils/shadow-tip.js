@@ -9,7 +9,10 @@ const MIN_STD = 400      // 标准音短于 0.4 秒时（单个单词），比�
 function tip(stdMs, recMs) {
   const std = stdMs || 0
   const mine = recMs || 0
-  if (!std || !mine || std < MIN_STD) return '先跟住节奏，再抠发音。'
+  // 用 > 0 判断而不是「非零」：录音时长为负数（改过系统时间、_recStartedAt 比现在大）
+  // 或 NaN 时，照样会进分支，算出来是「你比标准音快了 2.0s（2.0s / -0.0s）」——
+  // 数字看着像结论，其实是垃圾。第四十轮改成只要不是正数就当没量到。
+  if (!(std > 0) || !(mine > 0) || std < MIN_STD) return '先跟住节奏，再抠发音。'
   const diff = Math.abs(mine - std)
   const stdS = (std / 1000).toFixed(1)
   const mineS = (mine / 1000).toFixed(1)

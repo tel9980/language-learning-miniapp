@@ -1070,7 +1070,7 @@ recordings.save('wxfile://tmp_abc.mp3', { label: 'hi' }).then((entry) => {
 }).then((entry) => {
   eq(entry, null, 'save resolves null when saveFile fails and nothing can be freed')
   return runExtraTests()
-}).then(() => runTailTests()).then(() => runSmokeTests()).then(() => runRound20Tests()).then(() => runKidArtTests()).then(() => runRound22Tests()).then(() => runRound23Tests()).then(() => runRound24Tests()).then(() => runRound25Tests()).then(() => runRound25bTests()).then(() => runRound26Tests()).then(() => runRound27Tests()).then(() => runRound28Tests()).then(() => runRound29Tests()).then(() => runRound29bTests()).then(() => runRound30Tests()).then(() => runRound31Tests()).then(() => runRound32Tests()).then(() => runRound33Tests()).then(() => runRound34Tests()).then(() => runRound35Tests()).then(() => runRound36Tests()).then(() => runRound37Tests()).then(() => runRound38Tests()).then(() => runRound39Tests()).then(() => {
+}).then(() => runTailTests()).then(() => runSmokeTests()).then(() => runRound20Tests()).then(() => runKidArtTests()).then(() => runRound22Tests()).then(() => runRound23Tests()).then(() => runRound24Tests()).then(() => runRound25Tests()).then(() => runRound25bTests()).then(() => runRound26Tests()).then(() => runRound27Tests()).then(() => runRound28Tests()).then(() => runRound29Tests()).then(() => runRound29bTests()).then(() => runRound30Tests()).then(() => runRound31Tests()).then(() => runRound32Tests()).then(() => runRound33Tests()).then(() => runRound34Tests()).then(() => runRound35Tests()).then(() => runRound36Tests()).then(() => runRound37Tests()).then(() => runRound38Tests()).then(() => runRound39Tests()).then(() => runRound40Tests()).then(() => {
   console.log(`\n单元测试结果：${pass} 通过 / ${fail} 失败`)
   if (fail) {
     failures.forEach(f => console.log('  ✗ ' + f))
@@ -6579,4 +6579,53 @@ async function runRound39Tests() {
   eq(code39, 0, 'S39-4 交互脚本正常退出')
   eq(probs39.length, 0, 'S39-4 十一个交互场景全部通过（失败：' + probs39.join(' | ') + '）')
   ok(Number(steps39) >= 88, 'S39-4 交互脚本跑了 ' + steps39 + ' 步（≥88）')
+}
+
+// ===== 第四十轮：影子跟读的时长不串台 + 边界值 =====
+async function runRound40Tests() {
+  const fs40 = require('fs')
+  const cp40 = require('child_process')
+  const R40 = function (p) { return fs40.readFileSync(__dirname + '/../' + p, 'utf8') }
+  const speak40 = R40('pages/speak/speak.js')
+  const inter40 = R40('tests/interact.js')
+  const st40 = require('../utils/shadow-tip')
+
+  // 1) 换句必须把两个时长清零，否则拿上一句的标准音比这一句的录音
+  const loadBody40 = speak40.slice(speak40.indexOf('loadCurrent() {'), speak40.indexOf('loadCurrent() {') + 700)
+  ok(/this\._stdDuration = 0/.test(loadBody40), 'S40-1 loadCurrent 里把标准音时长清零')
+  ok(/this\._recDurationMs = 0/.test(loadBody40), 'S40-1 loadCurrent 里把录音时长清零')
+
+  // 2) 边界值：±15% 是「对得上」的边，跨过去才给方向性提示
+  ok(/节奏对得上/.test(st40.tip(2000, 2300)), 'S40-2 差 15.0% 仍算节奏对得上（含边界）')
+  ok(/慢了/.test(st40.tip(2000, 2302)), 'S40-2 差 15.1% 就判「慢了」，不再算对得上')
+  ok(/节奏对得上/.test(st40.tip(2000, 1700)), 'S40-2 快 15.0% 也算对得上（边界对称）')
+  ok(/快了/.test(st40.tip(2000, 1698)), 'S40-2 快 15.1% 判「快了」')
+
+  // 3) 垃圾输入不能算出「像结论」的数字（负数/NaN 以前会说「快了 2.0s」）
+  eq(st40.tip(2000, -5), '先跟住节奏，再抠发音。', 'S40-3 录音时长为负（改过系统时间）时给通用建议，不算结论')
+  eq(st40.tip(2000, NaN), '先跟住节奏，再抠发音。', 'S40-3 录音时长 NaN 时给通用建议')
+  eq(st40.tip(NaN, 2000), '先跟住节奏，再抠发音。', 'S40-3 标准音时长 NaN 时给通用建议')
+  eq(st40.tip(400, 400), '节奏对得上（标准音 0.4s / 你 0.4s），可以开始抠发音了。', 'S40-3 恰好 400ms（边界）参与比较')
+  eq(st40.tip(399, 399), '先跟住节奏，再抠发音。', 'S40-3 比 400ms 短就算太短，不比较')
+  ok(/2\.0s/.test(st40.tip(2000, 3200)) && /1\.2s/.test(st40.tip(2000, 3200)), 'S40-3 提示里两个时长与差值都带秒数')
+
+  // 4) 交互脚本里锁住「串台」这条回归
+  ok(/speak\._stdDuration === 0/.test(inter40) && /不超过|先跟住节奏/.test(inter40),
+    'S40-4 交互脚本断言了换句后时长清零、且不给串台结论')
+
+  let out40 = ''
+  let code40 = 0
+  try {
+    out40 = cp40.execFileSync(process.execPath, [__dirname + '/interact.js'], { encoding: 'utf8', timeout: 240000 })
+  } catch (e) {
+    code40 = 1
+    out40 = String((e && e.stdout) || '')
+  }
+  const line40 = out40.split('\n').filter(function (l) { return l.indexOf('__PROBLEMS__') === 0 })[0] || ''
+  const steps40 = (out40.split('\n').filter(function (l) { return l.indexOf('__STEPS__') === 0 })[0] || '').replace('__STEPS__', '')
+  let probs40 = []
+  try { probs40 = JSON.parse(line40.slice('__PROBLEMS__'.length)) } catch (e) { probs40 = ['解析失败'] }
+  eq(code40, 0, 'S40-4 交互脚本正常退出')
+  eq(probs40.length, 0, 'S40-4 十二个交互场景全部通过（失败：' + probs40.join(' | ') + '）')
+  ok(Number(steps40) >= 92, 'S40-4 交互脚本跑了 ' + steps40 + ' 步（≥92）')
 }

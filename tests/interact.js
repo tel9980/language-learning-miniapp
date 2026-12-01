@@ -446,6 +446,26 @@ async function main() {
     problems.push('场景 11（对练兜底）自身出错: ' + e.message)
   }
 
+  // ── 场景 12：换句后影子跟读的「标准音时长」不许串台 ──────────────────────
+  try {
+    const env = boot({})
+    const storage = require('../utils/storage')
+    storage.setLang('en')
+    const speak = loadPage('pages/speak/speak')
+    // 假装上一句的标准音报了 3.2 秒
+    speak._stdDuration = 3200
+    speak._recDurationMs = 400
+    check(/快了/.test(speak._shadowTip()), '串台：同一句里 3.2s vs 0.4s 会判成「快了」（前提成立）')
+    speak.next()
+    check(speak._stdDuration === 0, '串台：换到下一句时标准音时长清零（以前会留着上一句的）')
+    check(speak._recDurationMs === 0, '串台：换句时录音时长也清零')
+    check(/先跟住节奏/.test(speak._shadowTip()),
+      '串台：新这句还没量到时长时给通用建议，不会拿上一句的数字下结论（' + speak._shadowTip() + '）')
+    env.restore()
+  } catch (e) {
+    problems.push('场景 12（时长串台）自身出错: ' + e.message)
+  }
+
   if (process.env.INTERACT_VERBOSE) steps.forEach(function (s) { console.log(s) })
 }
 
