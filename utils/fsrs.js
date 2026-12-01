@@ -64,4 +64,12 @@ function dueAt(intervalDays) {
   return Date.now() + (intervalDays === 0 ? 10 * 60 * 1000 : intervalDays * DAY)
 }
 
-module.exports = { schedule, dueAt, normalize, DAY, LEECH_LAPSES }
+// 第五十三轮：档位的中文名只在这里定义一次。以前 review-facts.js 自己抄了一份表，
+// 两边一旦不同步，页面显示的就是「3 → 记得」这种错话，而且没有任何测试会发现。
+const Q_LABEL = { 0: '不记得', 1: '勉强', 3: '模糊', 5: '记得' }
+function labelOf(q) {
+  if (q == null) return ''
+  return Q_LABEL[q] || ''
+}
+
+module.exports = { schedule, dueAt, normalize, labelOf, Q_LABEL, DAY, LEECH_LAPSES }

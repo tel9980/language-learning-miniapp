@@ -4,6 +4,8 @@
 //
 // 只用进度里已经存在的字段，不新增任何存储：加历史数组会让每个词的体积翻几倍，
 // 而存储空间本来就要被录音和词库缓存挤着用（health.js 里有 70% 预警）。
+const fsrs = require('./fsrs')
+
 const DAY = 24 * 3600 * 1000
 
 // storage.review() 记的 from：哪个入口给的评分
@@ -16,8 +18,7 @@ const FROM_LABEL = {
   manual: '手动'
 }
 
-// fsrs 口径的真实档位：0 不记得 / 1 勉强 / 3 模糊 / 5 记得
-const Q_LABEL = { 0: '不记得', 1: '勉强', 3: '模糊', 5: '记得' }
+// 档位名委托给 fsrs —— 口径只能有一处（第五十三轮把这里原来抄的表删掉了）
 
 function md(ts) {
   const n = Number(ts) || 0
@@ -42,8 +43,7 @@ function fromLabel(from) {
 }
 
 function qLabel(q) {
-  if (q == null) return ''
-  return Q_LABEL[q] || ''
+  return fsrs.labelOf(q)
 }
 
 // 返回 [{ k, label, value }]，全部是可以核对的事实
@@ -83,4 +83,16 @@ function brief(p, now) {
   return list.map(function (f) { return f.label + ' ' + f.value }).join(' · ')
 }
 
-module.exports = { facts, brief, fromLabel, qLabel, md, ago, FROM_LABEL, Q_LABEL }
+// 卡片上用的短摘要：只留两个最有信息量的（上次多久前、当前间隔）。
+// 全量六条塞进学习卡会把背面挤爆，那是展开区的活。
+function short(p, now) {
+  const t = typeof now === 'number' ? now : Date.now()
+  const prog = p || {}
+  const parts = []
+  if (prog.at) parts.push('上次练 ' + ago(prog.at, t))
+  if (prog.intervalDays != null && prog.intervalDays > 0) parts.push('间隔 ' + Math.round(prog.intervalDays) + ' 天')
+  if (prog.lapses > 0) parts.push('错过 ' + prog.lapses + ' 次')
+  return parts.join(' · ')
+}
+
+module.exports = { facts, brief, short, fromLabel, qLabel, md, ago, FROM_LABEL, Q_LABEL: fsrs.Q_LABEL }

@@ -30,6 +30,22 @@ function build(stats, wrongWords, dueWords, now) {
     return { id: w.id, word: w.word }
   })
 
+  // 第五十三轮：把「接下来几天有多少」也算出来。SRS 的节奏一直藏在算法里，
+  // 用户只看到「今天练完了」，不知道明天会有几个。
+  const DAY = 24 * 3600 * 1000
+  let tomorrowN = 0
+  let dayAfterN = 0
+  ;(dueWords || []).forEach(function (w) {
+    const due = w && w.dueAt
+    if (typeof due !== 'number' || due <= t) return
+    const gap = due - t
+    if (gap <= DAY) tomorrowN += 1
+    else if (gap <= 2 * DAY) dayAfterN += 1
+  })
+  const nextLine = (tomorrowN || dayAfterN)
+    ? '接下来：明天 ' + tomorrowN + ' 个' + (dayAfterN ? ' · 后天 ' + dayAfterN + ' 个' : '')
+    : ''
+
   const line = total > 0
     ? '这一轮练了 ' + total + ' 个，记得 ' + right + ' 个（' + accuracy + '%）'
     : '这一轮没有练习记录'
@@ -42,6 +58,9 @@ function build(stats, wrongWords, dueWords, now) {
     hard: hard,
     tomorrow: tomorrow,
     tomorrowCount: list.length,
+    tomorrowN: tomorrowN,
+    dayAfterN: dayAfterN,
+    nextLine: nextLine,
     line: line
   }
 }

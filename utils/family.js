@@ -1,6 +1,7 @@
 // 家庭聚合：跨档案读取统计做排行榜；录音点评存全局 key（录音 id 全局唯一）。
 const profile = require('./profile')
 const logger = require('./logger')
+const weekly = require('./weekly')
 
 const KEY_COMMENTS = 'lp_family_comments_v1'
 const KEY_SEEN = 'lp_family_comments_seen_v1' // 每个档案上次查看录音墙的时间
@@ -169,4 +170,41 @@ function markCommentsSeen() {
   rawWrite(KEY_SEEN, seen)
 }
 
-module.exports = { leaderboard, familyRecordings, getComments, addComment, removeComment, myId, unreadComments, markCommentsSeen, cheerCount, toggleCheer, commentCount }
+// 第五十三轮：家长看某位家人的「近 7 天」（只读）。
+// 以前家长只能看到排行榜上的三个数字，想知道「孩子这周到底练了多少、正确率多少」没有入口。
+// 这里只读对方命名空间的日报表，不写、不缓存、不改任何东西 —— 关掉弹窗就什么也没发生。
+function todayKeyLocal() {
+  const t = new Date()
+  return t.getFullYear() + '-' + String(t.getMonth() + 1).padStart(2, '0') + '-' + String(t.getDate()).padStart(2, '0')
+}
+
+function memberSummary(id) {
+  const p = profile.list().filter(function (x) { return x.id === id })[0]
+  if (!p) return { ok: false, reason: 'missing' }
+  let daily = {}
+  let stats = {}
+  try { daily = JSON.parse(wx.getStorageSync(profile.nsKey('lp_daily_v1', id)) || '{}') || {} } catch (e) {
+    // 对方的日报表坏了：当空处理，别让家长看到一屏报错
+  }
+  try { stats = JSON.parse(wx.getStorageSync(profile.nsKey('lp_stats_v1', id)) || '{}') || {} } catch (e) {
+    // 同上
+  }
+  const w = weekly.summarize(daily, todayKeyLocal(), 7)
+  const has = (w.total || 0) > 0
+  const line = has
+    ? '近 7 天练了 ' + w.total + ' 次，答对 ' + w.correct + ' 次（' + w.accuracy + '%）；练了 ' + w.activeDays + ' 天，最长连着 ' + (w.streak || 0) + ' 天。'
+    : '近 7 天还没有练习记录。'
+  return {
+    ok: true,
+    id: id,
+    name: p.name,
+    total: w.total || 0,
+    correct: w.correct || 0,
+    accuracy: w.accuracy || 0,
+    activeDays: w.activeDays || 0,
+    streak: w.streak || stats.streak || 0,
+    line: line
+  }
+}
+
+module.exports = { leaderboard, memberSummary, familyRecordings, getComments, addComment, removeComment, myId, unreadComments, markCommentsSeen, cheerCount, toggleCheer, commentCount }

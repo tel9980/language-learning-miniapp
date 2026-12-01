@@ -1070,7 +1070,7 @@ recordings.save('wxfile://tmp_abc.mp3', { label: 'hi' }).then((entry) => {
 }).then((entry) => {
   eq(entry, null, 'save resolves null when saveFile fails and nothing can be freed')
   return runExtraTests()
-}).then(() => runTailTests()).then(() => runSmokeTests()).then(() => runRound20Tests()).then(() => runKidArtTests()).then(() => runRound22Tests()).then(() => runRound23Tests()).then(() => runRound24Tests()).then(() => runRound25Tests()).then(() => runRound25bTests()).then(() => runRound26Tests()).then(() => runRound27Tests()).then(() => runRound28Tests()).then(() => runRound29Tests()).then(() => runRound29bTests()).then(() => runRound30Tests()).then(() => runRound31Tests()).then(() => runRound32Tests()).then(() => runRound33Tests()).then(() => runRound34Tests()).then(() => runRound35Tests()).then(() => runRound36Tests()).then(() => runRound37Tests()).then(() => runRound38Tests()).then(() => runRound39Tests()).then(() => runRound40Tests()).then(() => runRound41Tests()).then(() => runRound42Tests()).then(() => runRound43Tests()).then(() => runRound44Tests()).then(() => runRound45Tests()).then(() => runRound46Tests()).then(() => runRound47Tests()).then(() => runRound48Tests()).then(() => runRound49Tests()).then(() => runRound50Tests()).then(() => runRound51Tests()).then(() => runRound52Tests()).then(() => {
+}).then(() => runTailTests()).then(() => runSmokeTests()).then(() => runRound20Tests()).then(() => runKidArtTests()).then(() => runRound22Tests()).then(() => runRound23Tests()).then(() => runRound24Tests()).then(() => runRound25Tests()).then(() => runRound25bTests()).then(() => runRound26Tests()).then(() => runRound27Tests()).then(() => runRound28Tests()).then(() => runRound29Tests()).then(() => runRound29bTests()).then(() => runRound30Tests()).then(() => runRound31Tests()).then(() => runRound32Tests()).then(() => runRound33Tests()).then(() => runRound34Tests()).then(() => runRound35Tests()).then(() => runRound36Tests()).then(() => runRound37Tests()).then(() => runRound38Tests()).then(() => runRound39Tests()).then(() => runRound40Tests()).then(() => runRound41Tests()).then(() => runRound42Tests()).then(() => runRound43Tests()).then(() => runRound44Tests()).then(() => runRound45Tests()).then(() => runRound46Tests()).then(() => runRound47Tests()).then(() => runRound48Tests()).then(() => runRound49Tests()).then(() => runRound50Tests()).then(() => runRound51Tests()).then(() => runRound52Tests()).then(() => runRound53Tests()).then(() => {
   console.log(`\n单元测试结果：${pass} 通过 / ${fail} 失败`)
   if (fail) {
     failures.forEach(f => console.log('  ✗ ' + f))
@@ -7729,4 +7729,77 @@ async function runRound52Tests() {
   } finally {
     global.Page = savedPage52
   }
+}
+
+// ── 第五十三轮：口径单点 + 依据上卡片 + 接下来几天 + 家长只读 ──────────
+async function runRound53Tests() {
+  const fsrs53 = require('../utils/fsrs')
+  const rf53 = require('../utils/review-facts')
+  const rs53 = require('../utils/round-summary')
+  const fam53 = require('../utils/family')
+
+  // A. 口径只有一处
+  eq(typeof fsrs53.labelOf, 'function', 'S53-1 fsrs 提供 labelOf（档位名唯一来源）')
+  eq(fsrs53.labelOf(0), '不记得', 'S53-1 labelOf(0)')
+  eq(fsrs53.labelOf(5), '记得', 'S53-1 labelOf(5)')
+  eq(fsrs53.labelOf(2), '', 'S53-1 口径里没有 2 这一档')
+  eq(rf53.qLabel(3), fsrs53.labelOf(3), 'S53-1 页面层与 fsrs 层对同一档位的说法必须一致')
+  ok(rf53.Q_LABEL === fsrs53.Q_LABEL, 'S53-1 两张表是同一个对象（不是抄了一份）')
+  const rfSrc53 = require('fs').readFileSync(require('path').join(__dirname, '..', 'utils/review-facts.js'), 'utf8')
+  ok(!/const Q_LABEL = \{/.test(rfSrc53), 'S53-1 review-facts 不再自己定义档位表（防止两边漂移）')
+
+  // B. 卡片短摘要
+  const now53 = new Date(2026, 11, 1, 12, 0, 0).getTime()
+  const D53 = 24 * 3600 * 1000
+  const sh53 = rf53.short({ at: now53 - 3 * D53, intervalDays: 4, lapses: 2, reps: 3 }, now53)
+  eq(sh53, '上次练 3 天前 · 间隔 4 天 · 错过 2 次', 'S53-2 卡片摘要三件事都说清')
+  eq(rf53.short({}, now53), '', 'S53-2 没练过的词不给摘要（不占版面）')
+  eq(rf53.short({ at: now53 - D53 }, now53), '上次练 昨天', 'S53-2 只有上次时间时也能用')
+
+  // C. 接下来几天
+  const due53 = [
+    { id: 'a', word: 'a', dueAt: now53 + 2 * 3600 * 1000 },
+    { id: 'b', word: 'b', dueAt: now53 + 5 * 3600 * 1000 },
+    { id: 'c', word: 'c', dueAt: now53 + 30 * 3600 * 1000 },
+    { id: 'd', word: 'd', dueAt: now53 - 3 * D53 }
+  ]
+  const r53 = rs53.build({ total: 5, right: 4, wrong: 1 }, [], due53, now53)
+  eq(r53.tomorrowN, 2, 'S53-3 24 小时内的算「明天」（2 个）')
+  eq(r53.dayAfterN, 1, 'S53-3 24~48 小时的算「后天」（1 个）')
+  eq(r53.nextLine, '接下来：明天 2 个 · 后天 1 个', 'S53-3 那句话说明白')
+  const r53b = rs53.build({ total: 1, right: 1, wrong: 0 }, [], [], now53)
+  eq(r53b.nextLine, '', 'S53-3 没有未来的到期词就不说这句（不写「明天 0 个」）')
+  const learnWxml53 = require('fs').readFileSync(require('path').join(__dirname, '..', 'pages/learn/learn.wxml'), 'utf8')
+  ok(/roundSummary\.nextLine/.test(learnWxml53), 'S53-3 小结卡渲染这句')
+  ok(/current\.factLine/.test(learnWxml53), 'S53-2 学习卡背面渲染摘要')
+  const learnJs53 = require('fs').readFileSync(require('path').join(__dirname, '..', 'pages/learn/learn.js'), 'utf8')
+  ok(/factLine: p\.reps \? reviewFacts\.short\(p, Date\.now\(\)\) : ''/.test(learnJs53), 'S53-2 只给复习过的词挂摘要')
+
+  // D. 家长只读
+  const prof53 = require('../utils/profile')
+  const savedCur53 = prof53.current()
+  const tmp53 = prof53.add('第五十三轮临时家人', 'normal')
+  const tk53 = (function () {
+    const t = new Date()
+    return t.getFullYear() + '-' + String(t.getMonth() + 1).padStart(2, '0') + '-' + String(t.getDate()).padStart(2, '0')
+  })()
+  global.wx.setStorageSync(prof53.nsKey('lp_daily_v1', tmp53), JSON.stringify({
+    [tk53]: { learned: 2, reviewed: 2, correct: 3, total: 4 }
+  }))
+  global.wx.setStorageSync(prof53.nsKey('lp_stats_v1', tmp53), JSON.stringify({ streak: 5 }))
+  const sum53 = fam53.memberSummary(tmp53)
+  eq(sum53.ok, true, 'S53-4 能读到某位家人的摘要')
+  eq(sum53.total, 4, 'S53-4 近 7 天练了 4 次')
+  eq(sum53.accuracy, 75, 'S53-4 正确率 75%')
+  eq(sum53.activeDays, 1, 'S53-4 练了 1 天')
+  ok(/练了 4 次/.test(sum53.line) && /75%/.test(sum53.line), 'S53-4 人话说清')
+  eq(fam53.memberSummary('p_nobody').ok, false, 'S53-4 不存在的档案不给假数据')
+  const wl53 = require('fs').readFileSync(require('path').join(__dirname, '..', 'pages/family/family.wxml'), 'utf8')
+  ok(/bindtap="showMember" data-id="\{\{item\.id\}\}"/.test(wl53) && /aria-label="看\{\{item\.name\}\}近 7 天/.test(wl53),
+    'S53-4 排行榜整行可点且有屏幕阅读器说明')
+  const fj53 = require('fs').readFileSync(require('path').join(__dirname, '..', 'pages/family/family.js'), 'utf8')
+  ok(/showMember\(e\)/.test(fj53) && /family\.memberSummary\(id\)/.test(fj53), 'S53-4 页面调用摘要')
+  ok(!/setStorageSync[\s\S]{0,80}memberSummary/.test(fj53), 'S53-4 看别人的数据不写存储（只读）')
+  prof53.switchTo(savedCur53)
+  prof53.remove(tmp53)
 }

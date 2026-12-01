@@ -8,12 +8,13 @@
     <view class="sort {{sortKey=='streak'?'active':''}}" bindtap="setSort" data-key="streak" aria-role="button">连续天数</view>
     <view class="sort {{sortKey=='learned'?'active':''}}" bindtap="setSort" data-key="learned" aria-role="button">累计学词</view>
   </view>
-  <view wx:for="{{rows}}" wx:key="id" class="row card {{item.isCurrent?'me':''}}">
+  <!-- 第五十三轮：点整行看「近 7 天」，内层互动按钮用 catchtap，不会误触 -->
+  <view wx:for="{{rows}}" wx:key="id" class="row card {{item.isCurrent?'me':''}}" bindtap="showMember" data-id="{{item.id}}" aria-role="button" aria-label="看{{item.name}}近 7 天的练习情况">
     <view class="rank {{item.rank<=3?'top':''}}">{{item.rank}}</view>
     <view class="avatar">{{item.avatar}}</view>
     <view class="info">
       <view class="name">{{item.name}} <text class="me-tag" wx:if="{{item.isCurrent}}">我</text></view>
-      <view class="muted">连续 {{item.streak}} 天 · 口语 {{item.speaks}} 次</view>
+      <view class="muted">连续 {{item.streak}} 天 · 口语 {{item.speaks}} 次 · 点这行看近 7 天</view>
     </view>
     <view class="score">{{sortKey=='todaySpeak'?item.todaySpeak:(sortKey=='streak'?item.streak:item.learned)}}</view>
     <!-- S22-23：行内互动位，点对人不对自己也能互动 -->

@@ -27,6 +27,22 @@ Page({
     rows.forEach(function (r, i) { r.rank = i + 1 })
     this.setData({ rows: this._decorate(rows), sortKey: key })
   },
+  // 第五十三轮：点家人这一行，看他的「近 7 天」（只读，不改对方数据）
+  showMember(e) {
+    const id = e.currentTarget.dataset.id
+    const s = family.memberSummary(id)
+    if (!s.ok) {
+      wx.showToast({ title: '找不到这个档案', icon: 'none' })
+      return
+    }
+    wx.showModal({
+      title: s.name + ' · 近 7 天',
+      content: s.line,
+      showCancel: false,
+      confirmText: '知道了'
+    })
+  },
+
   // S22-23：👏 给这位家人点赞，行内数字就地更新
   cheer(e) {
     const id = e.currentTarget.dataset.id

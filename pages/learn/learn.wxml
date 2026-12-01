@@ -36,6 +36,8 @@
         <view class="example">{{current.example}}</view>
         <view class="example-cn">{{current.exampleCn}}</view>
         <!-- S26-2：顽固词提示（错过 LEECH_LAPSES 次以上，调度会给一半间隔） -->
+        <!-- 第五十三轮：复习过的词，背面给一行「上次练 / 间隔 / 错过」 -->
+        <view class="fact-line" wx:if="{{current.factLine}}">{{current.factLine}}</view>
         <view class="leech-tip" wx:if="{{current.leech}}">🔥 顽固词 · 错过 {{current.lapses}} 次，这次慢一点，先把意思记牢</view>
         <view class="extra" wx:if="{{current.ex2 || current.col}}">
           <view class="col" wx:if="{{current.col}}">搭配 · {{current.col}}</view>
@@ -75,6 +77,8 @@
     <view class="round-summary" wx:if="{{roundSummary}}">
       <view class="rs-title">这一轮的小结</view>
       <view class="rs-line">{{roundSummary.line}}</view>
+          <!-- 第五十三轮：接下来两天的量（SRS 的节奏第一次被用户看见） -->
+          <view class="rs-next" wx:if="{{roundSummary.nextLine}}">{{roundSummary.nextLine}}</view>
       <view class="rs-row" wx:if="{{roundSummary.hard.length > 0}}">
         <text class="rs-label">最难</text>
         <text class="rs-chip" wx:for="{{roundSummary.hard}}" wx:key="id">{{item.word}}</text>

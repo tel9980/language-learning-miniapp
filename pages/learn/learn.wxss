@@ -148,6 +148,14 @@
   color: var(--ink-2);
   margin-bottom: 10rpx;
 }
+/* 第五十三轮：小结卡里的「接下来：明天 N 个」 */
+.rs-next {
+  margin-top: 6rpx;
+  font-size: calc(24rpx * var(--fs, 1) * var(--kid, 1));
+  color: var(--ink-2);
+}
+.theme-dark .rs-next { color: #C7CEDC; }
+
 .rs-line {
   font-size: calc(30rpx * var(--fs, 1) * var(--kid, 1));
   color: var(--ink-1, #262D3D);
@@ -211,3 +219,11 @@
 .theme-dark .rs-chip.soft { background: #23304A; color: #8FB4FF; }
 .theme-dark .rs-btn { background: #2B3448; border-color: #3A4356; color: #8FA8FF; }
 .theme-dark .rs-btn.primary { background: #4869F0; border-color: #4869F0; color: #FFFFFF; }
+
+/* 第五十三轮：学习卡背面的「上次练 / 间隔」一行 */
+.fact-line {
+  margin-top: 8rpx;
+  font-size: calc(22rpx * var(--fs, 1) * var(--kid, 1));
+  color: var(--ink-3);
+  text-align: center;
+}

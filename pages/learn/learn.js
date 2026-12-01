@@ -12,6 +12,7 @@ const comboUtil = require('../../utils/combo')
 const pageTimers = require('../../utils/page-timers')
 const badges = require('../../utils/badges')
 const textFit = require('../../utils/text-fit')
+const reviewFacts = require('../../utils/review-facts')
 const kidArt = require('../../utils/kid-illustration')
 const langPicker = require('../../utils/lang-picker')
 const roundSummary = require('../../utils/round-summary')
@@ -146,7 +147,13 @@ Page({
     const _prog = storage.progressPeek() || {}
     list = list.map(function (w) {
       const p = _prog[w.id] || {}
-      return Object.assign({}, w, { leech: !!p.leech, lapses: p.lapses || 0 })
+      // 第五十三轮：复习过的词在背面给一行「上次练 / 间隔 / 错过」——同一套事实，
+      // 让 SRS 的节奏在背单词的时候就能看见，而不是只在错词本里。
+      return Object.assign({}, w, {
+        leech: !!p.leech,
+        lapses: p.lapses || 0,
+        factLine: p.reps ? reviewFacts.short(p, Date.now()) : ''
+      })
     })
     // 队列只在页面内部流转，不进 data：400 词的队列约 60KB，
     // 每次都塞进 setData 会让切页明显发卡，页面其实只需要「当前」和「共几条」。
