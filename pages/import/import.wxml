@@ -11,6 +11,17 @@
     <view class="field-label">素材内容</view>
     <textarea class="textarea" placeholder="例如：&#10;Could you send me the report?|你能把报告发我吗？&#10;Let's schedule a call.|我们约个电话吧。" value="{{text}}" bindinput="onTextInput" auto-height />
 
+    <!-- 开口导入（第二十三轮 R23-3）：不必想好，开口就好。
+         想到什么说什么，服务器去掉口头语、拆成一行一句追加到这里，你先看一眼再点导入。
+         儿童模式不提供录音（默认零上传），所以整块 wx:if="{{!isKid}}"。 -->
+    <view class="dict-row" wx:if="{{!isKid}}">
+      <button class="dict-btn {{dictRecording ? 'recording' : ''}}" bindtap="dictTap"
+        aria-role="button" aria-label="说完再导入">
+        {{dictRecording ? '🔴 说完了，点这里' : (dictBusy ? '🧹 正在整理…' : '🎤 说完再导入')}}
+      </button>
+      <view class="dict-hint">想到什么说什么，会自动去掉「嗯、那个」并拆成一行一句；整理好的先给你看，确认再导入</view>
+    </view>
+
     <view class="hint">已输入 {{count}} 条 · 每行一句，用 | 分隔中文释义</view>
   </view>
 

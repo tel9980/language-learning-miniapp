@@ -2,6 +2,8 @@ const theme = require('../../utils/theme')
 const storage = require('../../utils/storage')
 const pageTimers = require('../../utils/page-timers')
 const nav = require('../../utils/nav')
+const mic = require('../../utils/mic')
+const asrImport = require('../../utils/asr-import')
 
 Page({
   behaviors: [theme],
@@ -10,17 +12,117 @@ Page({
     scene: '我的素材',
     count: 0,
     preview: [],
-    mine: []            // 已保存的自建素材（可单条删除）
+    mine: [],            // 已保存的自建素材（可单条删除）
+    dictRecording: false,
+    dictBusy: false      // 开口导入：录音中 / 正在整理（第二十三轮 R23-3）
   },
 
   onShow() { this.syncTheme(); this.refreshMine() },
   // 定时器登记（第十一轮）：导入成功后 600ms 弹结果窗
   later(fn, ms) { return pageTimers.later(this, fn, ms) },
-  onHide() { pageTimers.clear(this) },
-  onUnload() { pageTimers.clear(this) },
+  onHide() {
+    // 开口导入（第二十三轮）：撕票 + 停录 + 掐请求，离页后一律不落地
+    this._dictTicket = null
+    this._dictBusyTicket = null
+    if (this._recManager && this.data.dictRecording) { try { this._recManager.stop() } catch (e) {} }
+    this.setData({ dictRecording: false, dictBusy: false })
+    asrImport.abortAll()
+    pageTimers.clear(this)
+  },
+  onUnload() { this.onHide() },
 
   refreshMine() {
     this.setData({ mine: storage.getCustomItems(storage.getCurrentLang()) })
+  },
+
+  // ---------- 开口导入（第二十三轮 R23-3）----------
+  // 拦截顺序与 speak 页一致，一个都不能换：
+  //   1. 儿童模式闸（默认零上传的红线）
+  //   2. 声纹授权（审核要求「取得同意后才能采集」）
+  //   3. 麦克风权限
+  dictTap() {
+    if (this.data.dictRecording) { this.dictStop(); return }
+    if (this.data.isKid) {
+      wx.showToast({ title: '儿童版不录音，直接打字或粘贴', icon: 'none' })
+      return
+    }
+    if (this.data.dictBusy) return
+    if (!storage.getVoiceprintAgreed()) { this.askVoiceprint(); return }
+    const that = this
+    mic.check(function (ok) { if (ok) that._startDict() })
+  },
+
+  // 与 speak 页同款 modal：弹窗只做前情提示，真正的同意在协议页完成
+  askVoiceprint() {
+    wx.showModal({
+      title: '录音前需要你的同意',
+      content: '「说完再导入」会采集你的声音，用于转写和整理成素材行。详情见《声纹授权协议》，同意后才会开始录音。',
+      confirmText: '看协议',
+      cancelText: '先不用',
+      success(res) {
+        if (res.confirm) wx.navigateTo({ url: '/pages/voiceprint/voiceprint?from=record' })
+      }
+    })
+  },
+
+  _ensureRecorder() {
+    if (this._recManager) return this._recManager
+    const that = this
+    // wx.getRecorderManager() 是全局单例，speak 页的 onStop 回调此时也在注册表里；
+    // 但它的会话票是 null（我们没经过它的 _openRecSession），会整段忽略，两边不串档。
+    this._recManager = wx.getRecorderManager()
+    this._recManager.onStop(res => {
+      const ticket = that._dictTicket
+      that._dictTicket = null
+      if (!ticket) return                        // 离页/取消后的音频没人认领
+      that._dictBusyTicket = ticket              // 在途请求的归属票（onHide 置 null 即作废）
+      that.setData({ dictRecording: false, dictBusy: true })
+      that._doDictate(res && res.tempFilePath, ticket)
+    })
+    this._recManager.onError(() => {
+      that._dictTicket = null
+      that.setData({ dictRecording: false, dictBusy: false })
+      mic.guide && mic.guide()
+    })
+    return this._recManager
+  },
+
+  _startDict() {
+    this._ensureRecorder()
+    this._dictTicket = (this._dictTicket || 0) + 1
+    this.setData({ dictRecording: true })
+    // 与跟读同款参数：16kHz 单声道 mp3，60 秒封顶（≈200KB，在 DC_MAX_B64 之内）
+    this._recManager.start({ duration: 60000, format: 'mp3', sampleRate: 16000, numberOfChannels: 1 })
+  },
+
+  dictStop() {
+    if (this._recManager && this.data.dictRecording) {
+      try { this._recManager.stop() } catch (e) {
+        this._dictTicket = null
+        this.setData({ dictRecording: false })
+      }
+    }
+  },
+
+  _doDictate(filePath, ticket) {
+    const that = this
+    asrImport.dictate({ filePath: filePath, lang: storage.getCurrentLang() }).then(res => {
+      // 票还在才写回：离页（onHide 撕票 + abortAll）后的迟到响应整段忽略
+      if (that._dictBusyTicket !== ticket) return
+      that._dictBusyTicket = null
+      if (!res || !res.ok) {
+        that.setData({ dictBusy: false })
+        wx.showToast({ title: (res && res.message) || '没听清，再试一次', icon: 'none', duration: 2600 })
+        return
+      }
+      // 追加进现有 textarea：用户可以先编辑再点「导入素材」——
+      // 判重、CUSTOM_MAX 上限、S22-15「立即练习」跳转全部复用现有 save()
+      const base = String(that.data.text || '').replace(/\s+$/, '')
+      const merged = base ? base + '\n' + res.lines.join('\n') : res.lines.join('\n')
+      that.updatePreview(merged)
+      that.setData({ dictBusy: false })
+      wx.showToast({ title: `听到 ${res.lines.length} 句，确认后点「导入素材」`, icon: 'none', duration: 2600 })
+    })
   },
 
   // 以前只有「添加」没有「删除」：导入错一条就再也去不掉（storage.removeCustomItem 一直没接 UI）

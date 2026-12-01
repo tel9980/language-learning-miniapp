@@ -22,7 +22,7 @@ Worker 拿 Gemini Key 去问 Google，返回**中文释义 + 2 个例句 + 1 条
 
 | 文件 | 作用 |
 | --- | --- |
-| `worker.js` | Worker 本体（模块语法）。`GET /lookup?q=<词>&lang=en\|ja\|vi`、`POST /eval`（AI 听音）、`POST /translate`（对练，支持 persona/history 多轮）、`POST /quiz`（按当天到期词动态出题）、`GET /`（接口自查） |
+| `worker.js` | Worker 本体（模块语法）。`GET /lookup?q=<词>&lang=en\|ja\|vi`、`POST /eval`（AI 听音）、`POST /translate`（对练，支持 persona/history 多轮）、`POST /quiz`（按当天到期词动态出题）、`POST /dictate`（开口导入：说一批句子 / 粘贴长文 → 一行一句目标语言，独立额度 `dc:` 设备 20 / 网络 40，`Cache-Control: no-store`）、`GET /`（接口自查） |
 | `push.js` | 一键部署：建 KV 命名空间 → 传脚本 → 设 `GEMINI_API_KEY` → 建 CNAME + Worker 路由（幂等，可反复跑） |
 
 ## 部署

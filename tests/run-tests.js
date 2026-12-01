@@ -1070,7 +1070,7 @@ recordings.save('wxfile://tmp_abc.mp3', { label: 'hi' }).then((entry) => {
 }).then((entry) => {
   eq(entry, null, 'save resolves null when saveFile fails and nothing can be freed')
   return runExtraTests()
-}).then(() => runTailTests()).then(() => runSmokeTests()).then(() => runRound20Tests()).then(() => runKidArtTests()).then(() => runRound22Tests()).then(() => {
+}).then(() => runTailTests()).then(() => runSmokeTests()).then(() => runRound20Tests()).then(() => runKidArtTests()).then(() => runRound22Tests()).then(() => runRound23Tests()).then(() => {
   console.log(`\n单元测试结果：${pass} 通过 / ${fail} 失败`)
   if (fail) {
     failures.forEach(f => console.log('  ✗ ' + f))
@@ -4375,4 +4375,182 @@ async function runRound22Tests() {
 
   // ---- S22-19 明确不做：词库拆包（主包内拆包不省字节，且多处直接依赖字段）----
   ok(/不分包/.test(R22('优化方案-第二十二轮.md')), '方案「明确不做清单」保留不分包边界')
+}
+
+// 第二十三轮：Chatterfly 融合（开口导入 + 对练的「整理」可见化）
+async function runRound23Tests() {
+  const fs23 = require('fs')
+  const path23 = require('path')
+  const R23 = p => fs23.readFileSync(path23.join(__dirname, '..', p), 'utf8')
+
+  // ---- R23-1 方案文档：融合边界 ----
+  const plan23 = R23('优化方案-第二十三轮.md')
+  ok(/开口导入/.test(plan23), '第二十三轮方案写明「开口导入」')
+  ok(/不必想好/.test(plan23), '方案锚住 Chatterfly 的「不必想好，开口就好」')
+  ok(/端侧/.test(plan23) && /不做/.test(plan23), '方案「明确不做」挡住端侧 ASR（会顶穿 2048KB）')
+  ok(/独立「?语音翻译/.test(plan23), '方案保留「不做独立翻译入口」的类目教训')
+
+  // ---- R23-2 对练卡片把「整理」这件事显出来（Worker 早就在整理，UI 没说话）----
+  const spkWxml23 = R23('pages/speak/speak.wxml')
+  ok(/train-src/.test(spkWxml23) && /已去掉口头语/.test(spkWxml23), '对练结果写明「已去掉口头语」')
+  const srcLine23 = spkWxml23.slice(spkWxml23.indexOf('train-src'), spkWxml23.indexOf('train-src') + 240)
+  ok(/isKid/.test(srcLine23), '对练整理文案分儿童/成人两版')
+
+  // ---- R23-3 Worker：/dictate 端点 ----
+  const wk23 = R23('deploy/ai/worker.js')
+  ok(/url\.pathname === '\/dictate'/.test(wk23), 'Worker 有 /dictate 路由')
+  ok(/path: '\/dictate'/.test(wk23), 'GET / 的 endpoints 里列出 /dictate')
+  const disp23 = wk23.slice(wk23.indexOf("if (url.pathname === '/quiz')"))
+  const dAt = disp23.indexOf("url.pathname === '/dictate'")
+  ok(dAt > 0 && dAt < disp23.indexOf("url.pathname !== '/lookup'"), '/dictate 分支排在 not-found 之前')
+  ok(disp23.slice(dAt, dAt + 230).indexOf('method-not-allowed') > 0, '/dictate 只收 POST')
+  ok(/const DC_DEVICE_LIMIT = \d+/.test(wk23), '开口导入有独立额度常量（不抢 /eval /translate 的池）')
+  ok(/const DC_MAX_B64 = 400 \* 1024/.test(wk23), 'Worker 录音上限与客户端 MAX_B64 对齐')
+  ok(/takeQuota\(env, request, 'dc:'/.test(wk23), '额度前缀 dc: 独立')
+
+  const dictStart23 = wk23.indexOf('function dictatePrompt')
+  const dictRange23 = wk23.slice(dictStart23, wk23.indexOf('async function handleDictate'))
+  ok(dictStart23 > 0, 'Worker 有 dictatePrompt / askDictate / normalizeDict')
+  ok(/去掉口头语/.test(dictRange23), 'dictatePrompt 要求先去掉口头语——这就是「整理」那一步')
+  ok(/"lines"/.test(dictRange23), '要求模型只输出 lines 数组')
+  ok(dictRange23.indexOf('MODELS.length') > 0, '沿用 MODELS 多模型轮询')
+  ok(dictRange23.indexOf('temperature: 0.3') > 0, '沿用 temperature 0.3')
+  ok(dictRange23.indexOf('.slice(0, DC_MAX_LINES)') > 0, 'normalizeDict 卡句数上限')
+  ok(dictRange23.indexOf('cut(l, 120)') > 0, 'normalizeDict 卡每句长度')
+  ok(/unclear/.test(dictRange23) && /没听清/.test(dictRange23), '整理不出句子时回 unclear，不硬编')
+  const dh23 = wk23.slice(wk23.indexOf('async function handleDictate'))
+  ok(/'Cache-Control': 'no-store'/.test(dh23), '个人素材的整理结果不缓存（连 CDN 也不存）')
+  ok(/audio-too-long/.test(dh23) && /一次说一分钟以内/.test(dh23), '超长录音有明确文案')
+  ok(/开口导入/.test(dh23), '限流文案说的是「开口导入」，用户知道是哪个功能被限')
+
+  // ---- R23-3 客户端模块 utils/asr-import.js ----
+  const asr23 = require('../utils/asr-import')
+  const asrSrc23 = R23('utils/asr-import.js')
+  eq(asr23.mimeOf('a/b/c.mp3'), 'audio/mpeg', '录音后缀 → mime 映射')
+  eq(asr23.mimeOf('x.m4a'), 'audio/mp4', 'm4a 走 audio/mp4')
+  eq(asr23.mimeOf(''), 'audio/mpeg', '认不出后缀时按 mp3')
+  eq(asr23.MAX_B64, 400 * 1024, '客户端 MAX_B64 与 Worker 一致')
+  eq(asr23.MAX_TEXT, 2400, '客户端 MAX_TEXT 与 Worker 一致')
+  ok(/明天再来/.test(asr23.explain('rate-limited')), '限流错误翻成中文')
+  ok(/没听清/.test(asr23.explain('unclear')), '听不清时提示重说')
+  ok(!/require\('\.\/storage'\)/.test(asrSrc23), '开口导入模块自己不落盘（隐私边界写在代码里）')
+  ok(/x-device-id/.test(asrSrc23), '带设备号，额度按设备分摊')
+
+  const realReq23 = wx.request
+  const realFs23 = global.wx.getFileSystemManager
+  const realGetApp23 = global.getApp
+
+  // 1) 既没录音也没粘贴 → 明确失败，不能让页面以为成功了
+  let r23 = await asr23.dictate({})
+  ok(r23.ok === false && r23.error === 'empty', '空输入明确失败')
+
+  // 2) 离线时不发请求（第九轮的教训：不要让用户干等 15 秒）
+  global.getApp = function () { return { isOnline: function () { return false } } }
+  r23 = await asr23.dictate({ text: 'hello', lang: 'en' })
+  global.getApp = realGetApp23
+  ok(r23.ok === false && r23.error === 'offline', '离线直接给结论，不发请求')
+
+  // 3) 粘贴长文 → 整理成行
+  let sent23 = null
+  wx.request = function (opt) {
+    sent23 = opt
+    opt.success({ statusCode: 200, data: { ok: true, lines: ['I need to send the report today.', "Let's schedule a call."] } })
+  }
+  r23 = await asr23.dictate({ text: '我今天得把报告发出去\n我们约个电话吧', lang: 'en' })
+  wx.request = realReq23
+  ok(r23.ok === true && r23.lines.length === 2, '粘贴的中文能整理成目标语言的行')
+  ok(sent23 && sent23.method === 'POST', '走 POST')
+  ok(/\/dictate$/.test(sent23.url), '打到 /dictate')
+  eq(sent23.data.lang, 'en', '目标语种传下去了')
+  ok(sent23.data.text, '粘贴的原文传下去了')
+  ok(sent23.header['x-device-id'], '带设备号')
+
+  // 4) 429 把 Worker 的具体数字原样透出
+  wx.request = function (opt) {
+    opt.success({ statusCode: 429, data: { ok: false, error: 'rate-limited', message: '这台设备今天的开口导入次数用完了（每台每天 20 次），明天再来。' } })
+  }
+  r23 = await asr23.dictate({ text: 'hello', lang: 'en' })
+  wx.request = realReq23
+  ok(r23.ok === false && r23.error === 'rate-limited', '限流被识别')
+  ok(/开口导入/.test(r23.message) && /明天再来/.test(r23.message),
+    '限流用 Worker 给的中文文案（含具体次数与「明天再来」）')
+
+  // 5) 整理不出句子 → 透传 unclear 文案
+  wx.request = function (opt) {
+    opt.success({ statusCode: 200, data: { ok: false, error: 'unclear', message: '这段没听清，也没找到可用的句子，靠近一点再说一次' } })
+  }
+  r23 = await asr23.dictate({ text: '嗯……呃……', lang: 'en' })
+  wx.request = realReq23
+  ok(r23.ok === false && /没听清/.test(r23.message), '没有可用句子时提示重说，不塞空行')
+
+  // 6) 录音路径：base64 与 mime 传下去
+  global.wx.getFileSystemManager = function () { return { readFile(o) { o.success({ data: 'AAAAbase64' }) } } }
+  wx.request = function (opt) { sent23 = opt; opt.success({ statusCode: 200, data: { ok: true, lines: ['One sentence.'] } }) }
+  r23 = await asr23.dictate({ filePath: 'wxfile://tmp/dict.mp3', lang: 'ja' })
+  wx.request = realReq23
+  global.wx.getFileSystemManager = realFs23
+  ok(r23.ok === true, '录音能整理')
+  eq(sent23.data.audio, 'AAAAbase64', '录音 base64 传下去了')
+  eq(sent23.data.mime, 'audio/mpeg', 'mp3 后缀映射成 audio/mpeg')
+
+  // 7) 超长录音本地就拦，省一次额度
+  global.wx.getFileSystemManager = function () { return { readFile(o) { o.success({ data: 'x'.repeat(400 * 1024 + 10) }) } } }
+  let hitNet23 = false
+  wx.request = function () { hitNet23 = true }
+  r23 = await asr23.dictate({ filePath: 'wxfile://tmp/big.mp3', lang: 'en' })
+  wx.request = realReq23
+  global.wx.getFileSystemManager = realFs23
+  ok(r23.ok === false && r23.error === 'audio-too-long', '超长录音本地拦下')
+  ok(!hitNet23, '超长时不发请求')
+
+  // 8) 超长粘贴同理
+  hitNet23 = false
+  wx.request = function () { hitNet23 = true }
+  r23 = await asr23.dictate({ text: 'y'.repeat(2401), lang: 'en' })
+  wx.request = realReq23
+  ok(r23.ok === false && r23.error === 'text-too-long' && !hitNet23, '超长粘贴本地拦下')
+
+  // 9) 在途请求能被掐掉（离页不落地）
+  let aborted23 = 0
+  wx.request = function (opt) { opt.abort = function () { aborted23++ }; return opt } // 故意不回调，模拟还在途
+  asr23.dictate({ text: 'hello', lang: 'en' })
+  asr23.abortAll()
+  wx.request = realReq23
+  ok(aborted23 === 1, 'abortAll 掐掉在途请求')
+  asr23.abortAll() // 清干净，别把票留给后面的用例
+
+  // ---- 页面接线：拦截顺序与「撕票」 ----
+  const impJs23 = R23('pages/import/import.js')
+  const impXml23 = R23('pages/import/import.wxml')
+  ok(/dictTap\(\)/.test(impJs23) && /dictStop\(\)/.test(impJs23), '导入页有开始/说完两个状态的控制')
+  ok(/asrImport\.dictate\(/.test(impJs23), '页面调用开口导入模块')
+  ok(/bindtap="dictTap"/.test(impXml23), 'wxml 上挂了「说完再导入」按钮')
+  ok(/dict-row" wx:if="\{\{!isKid\}\}/.test(impXml23), '儿童模式不给录音入口（零上传红线不变）')
+  const dictBody23 = impJs23.slice(impJs23.indexOf('  dictTap() {'), impJs23.indexOf('  askVoiceprint()'))
+  ok(dictBody23.indexOf('this.data.isKid') >= 0 && dictBody23.indexOf('this.data.isKid') < dictBody23.indexOf('getVoiceprintAgreed'),
+    '儿童闸在声纹授权之前')
+  ok(dictBody23.indexOf('getVoiceprintAgreed') < dictBody23.indexOf('mic.check'),
+    '未同意声纹授权时不开录音（审核硬要求）')
+  ok(/mic\.check\(function/.test(dictBody23), '麦克风权限走 utils/mic 的引导')
+  ok(/pages\/voiceprint\/voiceprint\?from=record/.test(impJs23), '未同意时引导到同一份协议页')
+  const hideBody23 = impJs23.slice(impJs23.indexOf('  onHide()'), impJs23.indexOf('  refreshMine()'))
+  ok(/_dictTicket = null/.test(hideBody23), '离页撕掉录音票')
+  ok(/asrImport\.abortAll\(\)/.test(hideBody23), '离页掐掉在途请求')
+  ok(/_dictBusyTicket !== ticket/.test(impJs23), '迟到的响应按票作废，不写回已经离开的页面')
+  ok(/updatePreview\(merged\)/.test(impJs23), '整理结果追加进现有输入框：判重/上限/S22-15「立即练习」全部复用')
+  ok(/wx\.showToast\(\{ title: \(res && res\.message\)/.test(impJs23), '失败时把模块给的人话显示出来')
+
+  // ---- 隐私协议必须覆盖新用途 ----
+  const vp23 = R23('pages/voiceprint/voiceprint.wxml')
+  ok(/开口导入/.test(vp23), '声纹协议写明「开口导入」这一用途')
+  ok(/开口导入的那三份/.test(vp23), '协议写明开口导入的录音也不落盘、不缓存')
+  ok(/保存到我的素材」才会留下/.test(vp23), '协议写明没确认就什么都不保存')
+
+  // ---- 类目边界：不新增独立入口（对练那条驳回教训）----
+  const appJson23 = JSON.parse(R23('app.json'))
+  eq(appJson23.pages.filter(function (p) { return /dictate|asr|voice-import/i.test(p) }).length, 0,
+    '不新增独立「语音导入」页面')
+  eq((appJson23.tabBar && appJson23.tabBar.list || []).filter(function (t) {
+    return /语音|录音|导入/.test(t.text || '')
+  }).length, 0, 'tabBar 里没有语音入口')
 }

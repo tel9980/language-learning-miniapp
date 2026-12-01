@@ -192,7 +192,7 @@
       </view>
       <view class="train-err" wx:if="{{trainErr}}">{{trainErr}}</view>
       <view class="train-card" wx:if="{{trainResult}}">
-        <view class="train-src" wx:if="{{trainResult.text}}">你说：{{trainResult.text}}</view>
+        <view class="train-src" wx:if="{{trainResult.text}}">{{isKid ? '我说的是这个 👂' : '我说的（已去掉口头语）'}}：{{trainResult.text}}</view>
         <view class="train-out">{{trainResult.translation}}</view>
         <view class="train-note" wx:if="{{trainResult.note}}">💡 {{trainResult.note}}</view>
         <view hover-class="tap-hover" class="train-play" bindtap="playTrain" aria-role="button">🔊 再听一遍</view>

@@ -290,6 +290,15 @@ const QZ_DEVICE_LIMIT = 30
 const QZ_MAX_WORDS = 8
 const QZ_MAX_ITEMS = 2
 
+// 开口导入（/dictate，第二十三轮 R23-3）：说一批句子 → 整理成行 → 用户在 import 页确认后走本地导入。
+// 「整理」这一步（去口头语、拆句）写在 prompt 里——这是 Chatterfly「不必想好，开口就好」的核心，
+// 与 /translate 的 trPrompt「去掉嗯那个口头语」一脉相承。独立额度池 'dc:'，不缓存（个人素材不落 KV）。
+const DC_DAILY_LIMIT = 40
+const DC_DEVICE_LIMIT = 20
+const DC_MAX_B64 = 400 * 1024
+const DC_MAX_TEXT = 2400
+const DC_MAX_LINES = 30
+
 function trPrompt(to, scene, hint, history, persona) {
   const toName = LANG_NAME[to] || '英语'
   // 多轮对练：带人设 + 简短历史，让 AI 接得上前文（准实时一问一答，不做打断式实时语音）。
@@ -406,6 +415,110 @@ async function handleTranslate(request, env) {
   } catch (e) {
     return json({ ok: false, error: 'upstream', detail: String(e && e.message || e).slice(0, 200) }, 502)
   }
+  return json(payload, 200, { 'Cache-Control': 'no-store' })
+}
+
+// ---------- 开口导入（/dictate，第二十三轮 R23-3）----------
+// 用户在「导入我的素材」页说完一批句子（或粘贴一段长文），这里负责「整理」：
+// 去掉嗯/呃/自我纠正，把口语拆成一行一句的目标语言，回给客户端预览。
+// 与 askEval/askTranslate 同款模型轮询（404/429/503 换下一个模型），不共用它们的循环。
+function dictatePrompt(lang) {
+  const toName = LANG_NAME[lang] || '英语'
+  return [
+    '用户在学' + toName + '。下面的内容可能是：一段录音（用户一口气说了好几个想法，带口头语、重复、自我纠正），或一段已经打成文字的素材。',
+    '你的任务：先去掉口头语（嗯、呃、那个、自我纠正、重复），再把内容整理成独立短句，每句都写成' + toName + '本身（用户说的是中文也要译成' + toName + '），适合逐句跟读。',
+    '请只输出一个 JSON 对象，不要 markdown，不要任何解释文字。字段：',
+    '{',
+    '  "lines": ["句子1", "句子2"]',
+    '}',
+    '要求：每句不超过 120 字，最多 ' + DC_MAX_LINES + ' 句；只输出' + toName + '句子本身，不要编号、不要中文翻译、不要引号嵌套。',
+    '如果实在听不清或没有任何可用的句子，返回 {"lines": []}，不要编。'
+  ].join('\n')
+}
+
+async function askDictate(env, b64, mime, plain, lang) {
+  const reqParts = [{ text: dictatePrompt(lang) }]
+  if (b64) reqParts.push({ inlineData: { mimeType: mime, data: b64 } })
+  else reqParts.push({ text: '素材原文：\n' + plain })
+  let lastErr = null
+  for (let i = 0; i < MODELS.length; i++) {
+    const MODEL = MODELS[i]
+    const url = 'https://generativelanguage.googleapis.com/v1beta/models/' +
+      MODEL + ':generateContent?key=' + encodeURIComponent(env.GEMINI_API_KEY)
+    const res = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        contents: [{ parts: reqParts }],
+        generationConfig: { temperature: 0.3, responseMimeType: 'application/json' }
+      })
+    })
+    if (!res.ok) {
+      const body = await res.text()
+      lastErr = new Error('gemini ' + res.status + ': ' + body.slice(0, 160))
+      if (/ 404| 429| 503|NOT_FOUND|overloaded|high demand/i.test(' ' + res.status + ' ' + body)) continue
+      throw lastErr
+    }
+    const data = await res.json()
+    const parts = (data.candidates && data.candidates[0] && data.candidates[0].content &&
+      data.candidates[0].content.parts) || []
+    const raw = parts.map(function (p) { return p.text || '' }).join('')
+    if (!raw) { lastErr = new Error('gemini returned empty text'); continue }
+    let obj
+    try { obj = JSON.parse(raw) } catch (e) {
+      const m = raw.match(/\{[\s\S]*\}/)
+      if (!m) { lastErr = new Error('gemini returned non-json'); continue }
+      try { obj = JSON.parse(m[0]) } catch (e2) { lastErr = new Error('gemini returned bad json'); continue }
+    }
+    return normalizeDict(obj)
+  }
+  throw lastErr || new Error('no model available')
+}
+
+function normalizeDict(obj) {
+  const rawLines = Array.isArray(obj && obj.lines) ? obj.lines : []
+  const lines = rawLines
+    .map(function (l) { return String(l || '').trim() })
+    .filter(Boolean)
+    .map(function (l) { return cut(l, 120) })
+    .slice(0, DC_MAX_LINES)
+  if (!lines.length) {
+    return { ok: false, error: 'unclear', message: '这段没听清，也没找到可用的句子，靠近一点再说一次', source: 'ai' }
+  }
+  return { ok: true, lines: lines, source: 'ai' }
+}
+
+async function handleDictate(request, env) {
+  if (!env.GEMINI_API_KEY) return json({ ok: false, error: 'not-configured' }, 503)
+  let body
+  try { body = await request.json() } catch (e) { return json({ ok: false, error: 'bad-body' }, 400) }
+  const b64 = String((body && body.audio) || '')
+  const plain = String((body && body.text) || '').trim()
+  const lang = UA_OK.indexOf(body && body.lang) >= 0 ? body.lang : 'en'
+  let mime = String((body && body.mime) || 'audio/mpeg')
+  if (EVAL_MIME.indexOf(mime) < 0) mime = 'audio/mpeg'
+  if (!b64 && !plain) return json({ ok: false, error: 'empty' }, 400)
+  if (b64 && b64.length > DC_MAX_B64) return json({ ok: false, error: 'audio-too-long', message: '一次说一分钟以内的就行' }, 413)
+  if (plain.length > DC_MAX_TEXT) return json({ ok: false, error: 'text-too-long', message: '太长了，分批粘贴吧' }, 400)
+
+  const limit = await takeQuota(env, request, 'dc:', DC_DAILY_LIMIT, DC_DEVICE_LIMIT)
+  if (!limit.allowed) {
+    return json({
+      ok: false,
+      error: 'rate-limited',
+      message: limit.scope === 'device'
+        ? '这台设备今天的开口导入次数用完了（每台每天 ' + limit.limit + ' 次），明天再来。'
+        : '今天这个网络的开口导入次数用完了（同一网络每天 ' + limit.limit + ' 次），明天再来。'
+    }, 429, { 'Cache-Control': 'no-store' })
+  }
+
+  let payload
+  try {
+    payload = await askDictate(env, b64, mime, plain, lang)
+  } catch (e) {
+    return json({ ok: false, error: 'upstream', detail: String(e && e.message || e).slice(0, 200) }, 502)
+  }
+  // 个人素材：不缓存、不落 KV，响应也不让任何中间层存
   return json(payload, 200, { 'Cache-Control': 'no-store' })
 }
 
@@ -558,7 +671,8 @@ export default {
           { path: '/lookup?q=invoice&lang=en', method: 'GET', what: '查词（en / ja / vi）：释义 + 音标 + 例句' },
           { path: '/eval', method: 'POST', what: 'AI 听音：上传一段录音，返回定性反馈（不打分）' },
           { path: '/translate', method: 'POST', what: '对练：上传一段中文录音，返回目标语言怎么说（支持 history/persona 多轮）' },
-          { path: '/quiz', method: 'POST', what: '动态出题：传今天到期的词，生成语境选择题' }
+          { path: '/quiz', method: 'POST', what: '动态出题：传今天到期的词，生成语境选择题' },
+          { path: '/dictate', method: 'POST', what: '开口导入：说一批句子或粘贴长文，整理成一行一句的目标语言（不缓存）' }
         ],
         cache: !!env.AI_CACHE,
         configured: !!env.GEMINI_API_KEY
@@ -576,6 +690,10 @@ export default {
     if (url.pathname === '/quiz') {
       if (request.method !== 'POST') return json({ ok: false, error: 'method-not-allowed' }, 405)
       return handleQuiz(request, env)
+    }
+    if (url.pathname === '/dictate') {
+      if (request.method !== 'POST') return json({ ok: false, error: 'method-not-allowed' }, 405)
+      return handleDictate(request, env)
     }
     if (url.pathname !== '/lookup') {
       return json({ ok: false, error: 'not-found' }, 404)
