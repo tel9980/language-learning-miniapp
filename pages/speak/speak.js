@@ -140,7 +140,7 @@ Page({
       scoreSupported: !kid && speechScore.isSupported(storage.getCurrentLang()),
       // S22-12：「星星」改为今日星星（当天读对的句数），不是生涯总数——
       // 生涯数字在 onShow 里被权威数据覆盖，用户看不到刚得的那一颗。
-      stars: (speaking.getToday().good || 0)
+      stars: (speaking.todayPeek().good || 0)
     })
     practiceTimer.start(kid)
     // 屏幕常亮（第十一轮）：跟读时手不动，最容易息屏，一息屏录音就断
@@ -239,7 +239,7 @@ Page({
       sceneIndex: si,
       // S22-20：只要数量，不必构造整套词+句对象再 filter/sort
       focusCount: speaking.focusCount(),
-      todayCount: speaking.getToday().count
+      todayCount: speaking.todayPeek().count
     })
   },
 
@@ -1113,7 +1113,7 @@ Page({
     // 不再用内存 +1——那样下次 onShow 用今日值覆盖时会「少一颗」。
     const addUpdate = {}
     if (this.data.isKid && q >= 1) {
-      const todayGood = speaking.getToday().good || 0
+      const todayGood = speaking.todayPeek().good || 0
       addUpdate.showStar = true
       addUpdate.stars = todayGood
       this.later(() => this.setData({ showStar: false }), 1200)
@@ -1125,7 +1125,7 @@ Page({
     }
     this.setData(Object.assign({
       justRated: true,
-      todayCount: speaking.getToday().count,
+      todayCount: speaking.todayPeek().count,
       focusCount: speaking.focusCount(),
       // 没有机评/AI 时，自评也走同一个出口：等级 + 下一步做什么
       fluency: this.data.fluency || fluency.summarize({ score: this._lastScore, selfQ: q })

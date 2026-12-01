@@ -93,7 +93,7 @@ function kb(limitFilter) {
   return size / 1024
 }
 const mainKb = kb(function (r) {
-  if (/^(tools|tests|deploy|audio-src)\//.test(r)) return false
+  if (/^(\.github|tools|tests|deploy|audio-src)\//.test(r)) return false   // .github 已在 packOptions.ignore 里排除
   if (r.endsWith('.md')) return false
   if (inSub(r)) return false
   return true

@@ -89,8 +89,9 @@ Page({
     const dailyGoal = storage.getSettings().dailyGoal || 20
     const goalPercent = Math.min(100, Math.round(today.reviewed / dailyGoal * 100))
     const goalTip = goalPercent >= 100 ? '🎉 今日目标已达成，太棒了！' : `再复习 ${Math.max(0, dailyGoal - today.reviewed)} 个就完成今日目标啦`
-    const speakCount = speaking.getToday().count
-    const focusCount = speaking.getFocusWords(lang).length
+    // S24-14：只要两个数字，不用把 200 天的口语记录整表克隆、也不用构造 800 个词对象
+    const speakCount = speaking.todayPeek().count
+    const focusCount = speaking.focusCount(lang)
     app.globalData.lang = lang
     const showFirstTip = !storage.getFirstTipClosed() && storage.getPracticeDayCount() <= 3
     // 断签召回卡（S22-10）：streak 被静默重置（storage.js review()）之前，用户完全无感。

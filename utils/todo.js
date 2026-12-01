@@ -165,7 +165,8 @@ function countOnly(lang, isKid) {
     }
   })
   // 3) 口语重点
-  speaking.getFocusItems(words.concat(sentItems)).forEach(function (it) { add(it.id, 'focus') })
+  // S24-14：这里只数条数，不用构造对象也不用排序
+  speaking.focusIds(words.concat(sentItems)).forEach(function (id) { add(id, 'focus') })
   // 4) 错词
   words.forEach(function (w) {
     const p = prog[w.id]

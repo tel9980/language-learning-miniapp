@@ -41,6 +41,22 @@ function read(key, fallback) {
   }
 }
 
+// S24-14：只读一个数字时的裸读。read() 会把整张表克隆一遍（daily 有 180~200 天，
+// 每次 getToday() 就克隆 200 个对象），而调用方只是要 today.count。
+// 这个函数返回缓存本体，只允许「立刻取值、不持有引用」的用法。
+function raw(key, fallback) {
+  const k = profile.nsKey(key)
+  if (k in _cache) return _cache[k] == null ? fallback : _cache[k]
+  try {
+    const v = wx.getStorageSync(k)
+    const val = v ? JSON.parse(v) : fallback
+    _cache[k] = val
+    return val == null ? fallback : val
+  } catch (e) {
+    return fallback
+  }
+}
+
 // ---- 延迟落盘（与 utils/storage.js 同一套策略）----
 // record() 每练一条要写 records+focus+daily 三个 key，records 会随练习量增长到几十 KB，
 // 攒一批再落盘，避免每练一句就同步重写整张表。
@@ -155,6 +171,15 @@ function getToday() {
   const d = getDaily()[todayKey()] || { count: 0, good: 0 }
   return d
 }
+// S24-14：只要「今天练了几句 / 流利几句」时用这个。
+// 原来四处调用都走 getToday() → getDaily() → clone(整张 daily)（200 天 × 2 个字段）。
+// 返回一个新建的小对象，调用方随便改都不会碰到缓存。
+function todayPeek() {
+  const daily = raw(KEY_DAILY, {})
+  const d = daily[todayKey()]
+  if (!d) return { count: 0, good: 0 }
+  return { count: d.count || 0, good: d.good || 0 }
+}
 
 // 重点复练条目表（词 + 句子），按重点次数降序，带对象。
 // 传入 items 列表（单词与 getAllItems 句子的合并），按 id 匹配。
@@ -167,11 +192,37 @@ function getFocusItems(items) {
 }
 // S22-20：只要「重点条目数」时不必构造整套词+句对象再 filter/map/sort。
 // 直接读 focus 表数一下 >0 的 id，O(重点数)，不碰 allItems()。
-function focusCount() {
+// S24-14：加语种过滤 —— 首页要的是「这门语言的重点词数」，
+// 原来调 getFocusWords(lang).length，等于先构造 800 个词对象、再 filter/map/sort，
+// 只为拿一个数字（实测 0.034ms/次，每次 onShow 都跑）。
+function focusCount(lang) {
   const focus = getFocus()
   let n = 0
-  Object.keys(focus).forEach(function (id) { if (focus[id] > 0) n++ })
+  if (!lang) {
+    Object.keys(focus).forEach(function (id) { if (focus[id] > 0) n++ })
+    return n
+  }
+  const set = wordIdSet(lang)
+  Object.keys(focus).forEach(function (id) { if (focus[id] > 0 && set[id]) n++ })
   return n
+}
+// 某语种词 id 的集合（记忆化）。只用来判断「这个重点 id 是不是本语种的词」。
+const _idSets = {}
+function wordIdSet(lang) {
+  if (!_idSets[lang]) {
+    const set = {}
+    getWords(lang).forEach(function (w) { set[w.id] = 1 })
+    _idSets[lang] = set
+  }
+  return _idSets[lang]
+}
+// S24-14：今日页只要「哪些条目在重点清单里」，不需要对象、不需要排序。
+// 传入条目列表，按传入顺序回 id（原来是 getFocusItems：filter+map+sort 一整遍）。
+function focusIds(items) {
+  const focus = getFocus()
+  const out = []
+  ;(items || []).forEach(function (it) { if (it && focus[it.id] > 0) out.push(it.id) })
+  return out
 }
 // 兼容旧调用：只返回单词重点表
 function getFocusWords(lang) {
@@ -210,6 +261,6 @@ function importData(data) {
 }
 
 module.exports = {
-  record, getRecords, getFocus, getDaily, getToday, getFluencyTiers, getFocusItems, getFocusWords, focusCount,
+  record, getRecords, getFocus, getDaily, getToday, todayPeek, getFluencyTiers, getFocusItems, getFocusWords, focusCount, focusIds,
   getSummary, exportData, importData, invalidate, flush
 }

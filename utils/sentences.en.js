@@ -1,848 +1,143 @@
 // 英语口语素材：句子跟读 + 情景对话（自动拆分自 sentences.js，改内容直接改这里）
 // 每条句子：{ id, text, cn, scene, level }；每组对话：{ id, scene, level, lines: [{ id, role, text, cn }] }
 
-const sentences = [
-  {
-    "id": "s001",
-    "text": "Could you help me with this, please?",
-    "cn": "你能帮我一下吗？",
-    "scene": "日常求助",
-    "level": "A2"
-  },
-  {
-    "id": "s002",
-    "text": "I would like a cup of coffee, please.",
-    "cn": "我想要一杯咖啡。",
-    "scene": "点餐",
-    "level": "A1"
-  },
-  {
-    "id": "s003",
-    "text": "Excuse me, how can I get to the nearest station?",
-    "cn": "打扰一下，最近的车站怎么走？",
-    "scene": "问路",
-    "level": "A2"
-  },
-  {
-    "id": "s004",
-    "text": "Nice to meet you. My name is Li Ming.",
-    "cn": "很高兴认识你，我叫李明。",
-    "scene": "自我介绍",
-    "level": "A1"
-  },
-  {
-    "id": "s005",
-    "text": "I am really looking forward to the weekend.",
-    "cn": "我非常期待周末。",
-    "scene": "日常闲聊",
-    "level": "B1"
-  },
-  {
-    "id": "s006",
-    "text": "Sorry, I did not catch that. Could you say it again?",
-    "cn": "抱歉，我没听清，能再说一遍吗？",
-    "scene": "沟通澄清",
-    "level": "A2"
-  },
-  {
-    "id": "s007",
-    "text": "It is a great idea, but I have a small concern.",
-    "cn": "这是个好主意，但我有点小顾虑。",
-    "scene": "表达观点",
-    "level": "B1"
-  },
-  {
-    "id": "s008",
-    "text": "Thank you so much for your help today.",
-    "cn": "非常感谢你今天的帮助。",
-    "scene": "表达感谢",
-    "level": "A2"
-  },
-  {
-    "id": "s009",
-    "text": "I usually go jogging in the early morning.",
-    "cn": "我通常一大早去慢跑。",
-    "scene": "生活习惯",
-    "level": "A2"
-  },
-  {
-    "id": "s010",
-    "text": "Let us discuss the details after lunch.",
-    "cn": "我们午饭后讨论细节吧。",
-    "scene": "工作沟通",
-    "level": "B1"
-  },
-  {
-    "id": "s011",
-    "text": "The weather is lovely today, is not it?",
-    "cn": "今天天气真好，不是吗？",
-    "scene": "日常闲聊",
-    "level": "A2"
-  },
-  {
-    "id": "s012",
-    "text": "I am afraid I cannot make it on time.",
-    "cn": "恐怕我没法准时到了。",
-    "scene": "沟通澄清",
-    "level": "B1"
-  },
-  {
-    "id": "s013",
-    "text": "Could I have the bill, please?",
-    "cn": "可以给我账单吗？",
-    "scene": "点餐",
-    "level": "A1"
-  },
-  {
-    "id": "s014",
-    "text": "This is the best movie I have seen this year.",
-    "cn": "这是我今年看过最好的电影。",
-    "scene": "日常闲聊",
-    "level": "B1"
-  },
-  {
-    "id": "s015",
-    "text": "Can you recommend a good place to visit here?",
-    "cn": "你能推荐这里一个好玩的地方吗？",
-    "scene": "日常求助",
-    "level": "B1"
-  },
-  {
-    "id": "s016",
-    "text": "I completely understand how you feel.",
-    "cn": "我完全理解你的感受。",
-    "scene": "表达观点",
-    "level": "B1"
-  },
-  {
-    "id": "s017",
-    "text": "Please let me know if you need anything else.",
-    "cn": "如果还需要别的请告诉我。",
-    "scene": "工作沟通",
-    "level": "B1"
-  },
-  {
-    "id": "s018",
-    "text": "I would rather stay in and read a book.",
-    "cn": "我更想待在家里看书。",
-    "scene": "生活习惯",
-    "level": "B1"
-  },
-  {
-    "id": "s019",
-    "text": "Hold on a second, I will be right back.",
-    "cn": "稍等一下，我马上回来。",
-    "scene": "日常求助",
-    "level": "A2"
-  },
-  {
-    "id": "s020",
-    "text": "That sounds wonderful. Count me in!",
-    "cn": "听起来太棒了，算我一个！",
-    "scene": "日常闲聊",
-    "level": "A2"
-  },
-  {
-    "id": "s021",
-    "text": "My name is Wang Lin. Nice to meet you.",
-    "cn": "我叫王林，很高兴认识你。",
-    "scene": "自我介绍",
-    "level": "A1"
-  },
-  {
-    "id": "s022",
-    "text": "I would like to book a table for two.",
-    "cn": "我想订一张两人桌。",
-    "scene": "点餐",
-    "level": "A2"
-  },
-  {
-    "id": "s023",
-    "text": "Where is the nearest subway station?",
-    "cn": "最近的地铁站在哪里？",
-    "scene": "问路",
-    "level": "A1"
-  },
-  {
-    "id": "s024",
-    "text": "Turn left at the traffic lights.",
-    "cn": "在红绿灯处左转。",
-    "scene": "问路",
-    "level": "A1"
-  },
-  {
-    "id": "s025",
-    "text": "I get up at seven every morning.",
-    "cn": "我每天早上七点起床。",
-    "scene": "生活习惯",
-    "level": "A1"
-  },
-  {
-    "id": "s026",
-    "text": "Could you speak a little more slowly?",
-    "cn": "你能说慢一点吗？",
-    "scene": "沟通澄清",
-    "level": "A2"
-  },
-  {
-    "id": "s027",
-    "text": "I think this plan needs more time.",
-    "cn": "我觉得这个计划需要更多时间。",
-    "scene": "表达观点",
-    "level": "B1"
-  },
-  {
-    "id": "s028",
-    "text": "I really appreciate your help with this.",
-    "cn": "非常感谢你在这件事上的帮助。",
-    "scene": "表达感谢",
-    "level": "B2"
-  },
-  {
-    "id": "s029",
-    "text": "Let me get back to you on that tomorrow.",
-    "cn": "这件事我明天再答复你。",
-    "scene": "工作沟通",
-    "level": "B2"
-  },
-  {
-    "id": "s030",
-    "text": "I have been learning English for three years.",
-    "cn": "我学英语已经三年了。",
-    "scene": "自我介绍",
-    "level": "B1"
-  },
-  {
-    "id": "s031",
-    "text": "Would you mind opening the window?",
-    "cn": "你介意开一下窗吗？",
-    "scene": "日常求助",
-    "level": "B1"
-  },
-  {
-    "id": "s032",
-    "text": "The train leaves at half past eight.",
-    "cn": "火车八点半出发。",
-    "scene": "出行",
-    "level": "A1"
-  },
-  {
-    "id": "s033",
-    "text": "I am sorry, but I have to cancel our meeting.",
-    "cn": "很抱歉，我得取消我们的会议。",
-    "scene": "工作沟通",
-    "level": "B2"
-  },
-  {
-    "id": "s034",
-    "text": "This soup tastes a bit too salty to me.",
-    "cn": "我觉得这汤有点太咸了。",
-    "scene": "点餐",
-    "level": "A2"
-  },
-  {
-    "id": "s035",
-    "text": "I often listen to music while working.",
-    "cn": "我经常边工作边听音乐。",
-    "scene": "生活习惯",
-    "level": "B1"
-  },
-  {
-    "id": "s036",
-    "text": "Could you tell me where the restroom is?",
-    "cn": "你能告诉我洗手间在哪里吗？",
-    "scene": "问路",
-    "level": "A2"
-  },
-  {
-    "id": "s037",
-    "text": "That is exactly what I was thinking.",
-    "cn": "这正是我在想的。",
-    "scene": "表达观点",
-    "level": "B2"
-  },
-  {
-    "id": "s038",
-    "text": "Please feel free to ask me any questions.",
-    "cn": "有任何问题尽管问我。",
-    "scene": "工作沟通",
-    "level": "B1"
-  },
-  {
-    "id": "s039",
-    "text": "I am going to visit my grandparents this weekend.",
-    "cn": "这周末我打算去看望祖父母。",
-    "scene": "日常闲聊",
-    "level": "A2"
-  },
-  {
-    "id": "s040",
-    "text": "Thanks for letting me know. I will be there.",
-    "cn": "谢谢你告诉我，我会去的。",
-    "scene": "表达感谢",
-    "level": "B1"
-  },
-  {
-    "id": "s041",
-    "text": "Could you give me a hand with these bags?",
-    "cn": "能帮我拿一下这些包吗？",
-    "scene": "日常求助",
-    "level": "A2"
-  },
-  {
-    "id": "s042",
-    "text": "I am not feeling well today.",
-    "cn": "我今天不太舒服。",
-    "scene": "看医生",
-    "level": "A1"
-  },
-  {
-    "id": "s043",
-    "text": "You should see a doctor about that cough.",
-    "cn": "你那个咳嗽应该去看看医生。",
-    "scene": "看医生",
-    "level": "B1"
-  },
-  {
-    "id": "s044",
-    "text": "Take this medicine twice a day after meals.",
-    "cn": "这药一天两次，饭后吃。",
-    "scene": "看医生",
-    "level": "B1"
-  },
-  {
-    "id": "s045",
-    "text": "My phone battery is about to die.",
-    "cn": "我手机电池快没电了。",
-    "scene": "日常求助",
-    "level": "A2"
-  },
-  {
-    "id": "s046",
-    "text": "Can I borrow your charger for a moment?",
-    "cn": "能借你的充电器用一下吗？",
-    "scene": "日常求助",
-    "level": "A2"
-  },
-  {
-    "id": "s047",
-    "text": "I would like to check in, please.",
-    "cn": "我想办理入住。",
-    "scene": "旅行",
-    "level": "A2"
-  },
-  {
-    "id": "s048",
-    "text": "Here is my passport and booking confirmation.",
-    "cn": "这是我的护照和预订确认单。",
-    "scene": "旅行",
-    "level": "B1"
-  },
-  {
-    "id": "s049",
-    "text": "What time is check-out tomorrow?",
-    "cn": "明天几点退房？",
-    "scene": "旅行",
-    "level": "A2"
-  },
-  {
-    "id": "s050",
-    "text": "I would like to fly to Shanghai on Monday.",
-    "cn": "我想周一飞上海。",
-    "scene": "旅行",
-    "level": "A2"
-  },
-  {
-    "id": "s051",
-    "text": "Is this seat taken?",
-    "cn": "这个座位有人吗？",
-    "scene": "出行",
-    "level": "A1"
-  },
-  {
-    "id": "s052",
-    "text": "Could you keep an eye on my luggage?",
-    "cn": "能帮我看一下行李吗？",
-    "scene": "旅行",
-    "level": "B1"
-  },
-  {
-    "id": "s053",
-    "text": "I am here on business.",
-    "cn": "我是来出差的。",
-    "scene": "旅行",
-    "level": "B1"
-  },
-  {
-    "id": "s054",
-    "text": "The flight has been delayed by an hour.",
-    "cn": "航班延误了一小时。",
-    "scene": "旅行",
-    "level": "B1"
-  },
-  {
-    "id": "s055",
-    "text": "I would like a window seat, please.",
-    "cn": "我想要一个靠窗的座位。",
-    "scene": "旅行",
-    "level": "A2"
-  },
-  {
-    "id": "s056",
-    "text": "Let me introduce you to my colleague.",
-    "cn": "让我把你介绍给我的同事。",
-    "scene": "自我介绍",
-    "level": "B1"
-  },
-  {
-    "id": "s057",
-    "text": "I have heard a lot about you.",
-    "cn": "我听说过你很多事。",
-    "scene": "自我介绍",
-    "level": "B1"
-  },
-  {
-    "id": "s058",
-    "text": "We have met before, at the conference.",
-    "cn": "我们以前见过，在会议上。",
-    "scene": "自我介绍",
-    "level": "B2"
-  },
-  {
-    "id": "s059",
-    "text": "Please call me by my first name.",
-    "cn": "请直呼我的名字就好。",
-    "scene": "自我介绍",
-    "level": "B1"
-  },
-  {
-    "id": "s060",
-    "text": "It is a pleasure to work with you.",
-    "cn": "和你共事很愉快。",
-    "scene": "工作沟通",
-    "level": "B2"
-  },
-  {
-    "id": "s061",
-    "text": "Could we schedule a call for tomorrow?",
-    "cn": "我们能把电话会议定在明天吗？",
-    "scene": "工作沟通",
-    "level": "B1"
-  },
-  {
-    "id": "s062",
-    "text": "I will send you the files by email.",
-    "cn": "我会把文件通过邮件发给你。",
-    "scene": "工作沟通",
-    "level": "A2"
-  },
-  {
-    "id": "s063",
-    "text": "Can you walk me through the process?",
-    "cn": "你能带我过一遍流程吗？",
-    "scene": "工作沟通",
-    "level": "B2"
-  },
-  {
-    "id": "s064",
-    "text": "Let us take a short break.",
-    "cn": "我们休息一下吧。",
-    "scene": "工作沟通",
-    "level": "A2"
-  },
-  {
-    "id": "s065",
-    "text": "I would like to extend the deadline by a week.",
-    "cn": "我想把截止日期延长一周。",
-    "scene": "工作沟通",
-    "level": "B2"
-  },
-  {
-    "id": "s066",
-    "text": "That is not quite what I had in mind.",
-    "cn": "这和我想的不太一样。",
-    "scene": "表达观点",
-    "level": "B2"
-  },
-  {
-    "id": "s067",
-    "text": "I see your point, but I disagree.",
-    "cn": "我明白你的意思，但我不同意。",
-    "scene": "表达观点",
-    "level": "B2"
-  },
-  {
-    "id": "s068",
-    "text": "From my point of view, it is worth a try.",
-    "cn": "在我看来，值得一试。",
-    "scene": "表达观点",
-    "level": "B2"
-  },
-  {
-    "id": "s069",
-    "text": "I am not sure I follow you.",
-    "cn": "我不太确定我听懂了。",
-    "scene": "沟通澄清",
-    "level": "B1"
-  },
-  {
-    "id": "s070",
-    "text": "Could you explain that in a different way?",
-    "cn": "你能换种方式解释一下吗？",
-    "scene": "沟通澄清",
-    "level": "B1"
-  },
-  {
-    "id": "s071",
-    "text": "Let me make sure I understand correctly.",
-    "cn": "让我确认一下我理解得对不对。",
-    "scene": "沟通澄清",
-    "level": "B2"
-  },
-  {
-    "id": "s072",
-    "text": "Just to clarify, we meet at six, right?",
-    "cn": "确认一下，我们六点见面，对吧？",
-    "scene": "沟通澄清",
-    "level": "B1"
-  },
-  {
-    "id": "s073",
-    "text": "I owe you one. Thank you!",
-    "cn": "我欠你一个人情，谢谢！",
-    "scene": "表达感谢",
-    "level": "B1"
-  },
-  {
-    "id": "s074",
-    "text": "You are very welcome. It was my pleasure.",
-    "cn": "不客气，这是我的荣幸。",
-    "scene": "表达感谢",
-    "level": "B1"
-  },
-  {
-    "id": "s075",
-    "text": "I really appreciate you taking the time.",
-    "cn": "非常感谢你抽时间。",
-    "scene": "表达感谢",
-    "level": "B2"
-  },
-  {
-    "id": "s076",
-    "text": "Thanks a lot, that helped a great deal.",
-    "cn": "太感谢了，帮了大忙。",
-    "scene": "表达感谢",
-    "level": "B1"
-  },
-  {
-    "id": "s077",
-    "text": "I am sorry for the inconvenience.",
-    "cn": "很抱歉带来不便。",
-    "scene": "道歉",
-    "level": "B1"
-  },
-  {
-    "id": "s078",
-    "text": "It was my mistake, I apologize.",
-    "cn": "是我的错，我道歉。",
-    "scene": "道歉",
-    "level": "B1"
-  },
-  {
-    "id": "s079",
-    "text": "Please forgive me for being late.",
-    "cn": "请原谅我迟到了。",
-    "scene": "道歉",
-    "level": "B2"
-  },
-  {
-    "id": "s080",
-    "text": "No worries, these things happen.",
-    "cn": "没关系，这种事难免。",
-    "scene": "道歉",
-    "level": "B1"
-  },
-  {
-    "id": "s081",
-    "text": "I accept your apology. Let us move on.",
-    "cn": "我接受你的道歉，我们继续吧。",
-    "scene": "道歉",
-    "level": "B2"
-  },
-  {
-    "id": "s082",
-    "text": "How was your weekend?",
-    "cn": "你周末过得怎么样？",
-    "scene": "日常闲聊",
-    "level": "A2"
-  },
-  {
-    "id": "s083",
-    "text": "I am planning to learn a new language.",
-    "cn": "我打算学一门新语言。",
-    "scene": "日常闲聊",
-    "level": "B1"
-  },
-  {
-    "id": "s084",
-    "text": "Long time no see! How have you been?",
-    "cn": "好久不见！你还好吗？",
-    "scene": "日常闲聊",
-    "level": "B1"
-  },
-  {
-    "id": "s085",
-    "text": "I am looking forward to our trip.",
-    "cn": "我很期待我们的旅行。",
-    "scene": "日常闲聊",
-    "level": "B1"
-  },
-  {
-    "id": "s086",
-    "text": "That is really kind of you.",
-    "cn": "你真是太好了。",
-    "scene": "日常闲聊",
-    "level": "B1"
-  },
-  {
-    "id": "s087",
-    "text": "I could not agree with you more.",
-    "cn": "我完全同意你。",
-    "scene": "表达观点",
-    "level": "B2"
-  },
-  {
-    "id": "s088",
-    "text": "Let us agree to disagree on this one.",
-    "cn": "这件事我们就各持己见吧。",
-    "scene": "表达观点",
-    "level": "B2"
-  },
-  {
-    "id": "s089",
-    "text": "I try to exercise at least three times a week.",
-    "cn": "我尽量每周至少锻炼三次。",
-    "scene": "生活习惯",
-    "level": "B1"
-  },
-  {
-    "id": "s090",
-    "text": "I usually have breakfast before work.",
-    "cn": "我通常上班前吃早餐。",
-    "scene": "生活习惯",
-    "level": "A1"
-  },
-  {
-    "id": "s091",
-    "text": "I go to bed around eleven at night.",
-    "cn": "我晚上十一点左右睡觉。",
-    "scene": "生活习惯",
-    "level": "A1"
-  },
-  {
-    "id": "s092",
-    "text": "I am trying to cut down on sugar.",
-    "cn": "我在尽量减少吃糖。",
-    "scene": "生活习惯",
-    "level": "B1"
-  },
-  {
-    "id": "s093",
-    "text": "Reading helps me relax before sleep.",
-    "cn": "阅读能帮我在睡前放松。",
-    "scene": "生活习惯",
-    "level": "B1"
-  },
-  {
-    "id": "s094",
-    "text": "Can you recommend a good restaurant nearby?",
-    "cn": "你能推荐附近一家好餐厅吗？",
-    "scene": "点餐",
-    "level": "B1"
-  },
-  {
-    "id": "s095",
-    "text": "I am allergic to peanuts.",
-    "cn": "我对花生过敏。",
-    "scene": "点餐",
-    "level": "B1"
-  },
-  {
-    "id": "s096",
-    "text": "Could we get the check, please?",
-    "cn": "能给我们结账吗？",
-    "scene": "点餐",
-    "level": "A2"
-  },
-  {
-    "id": "s097",
-    "text": "This dish is not what I ordered.",
-    "cn": "这道菜不是我点的。",
-    "scene": "点餐",
-    "level": "B1"
-  },
-  {
-    "id": "s098",
-    "text": "I would like the same as him, please.",
-    "cn": "我要和他一样的，谢谢。",
-    "scene": "点餐",
-    "level": "A2"
-  },
-  {
-    "id": "s099",
-    "text": "Do you have any vegetarian options?",
-    "cn": "你们有素食选项吗？",
-    "scene": "点餐",
-    "level": "B1"
-  },
-  {
-    "id": "s100",
-    "text": "It is a bit cold in here, is not it?",
-    "cn": "这里有点冷，不是吗？",
-    "scene": "日常闲聊",
-    "level": "A2"
-  },
-  {
-    "id": "s101",
-    "text": "Could you turn down the music a little?",
-    "cn": "你能把音乐调小声点吗？",
-    "scene": "日常求助",
-    "level": "B1"
-  },
-  {
-    "id": "s102",
-    "text": "I need to use the restroom urgently.",
-    "cn": "我急需用洗手间。",
-    "scene": "日常求助",
-    "level": "A2"
-  },
-  {
-    "id": "s103",
-    "text": "Would you like some help with that?",
-    "cn": "你需要帮忙吗？",
-    "scene": "日常求助",
-    "level": "A2"
-  },
-  {
-    "id": "s104",
-    "text": "I am looking for the nearest ATM.",
-    "cn": "我在找最近的取款机。",
-    "scene": "问路",
-    "level": "A2"
-  },
-  {
-    "id": "s105",
-    "text": "It is about a ten-minute walk from here.",
-    "cn": "从这里走大约十分钟。",
-    "scene": "问路",
-    "level": "A2"
-  },
-  {
-    "id": "s106",
-    "text": "Sorry, I am a stranger here myself.",
-    "cn": "抱歉，我对这里也不熟。",
-    "scene": "问路",
-    "level": "B1"
-  },
-  {
-    "id": "s107",
-    "text": "Go straight and turn right at the corner.",
-    "cn": "直走，在拐角处右转。",
-    "scene": "问路",
-    "level": "A1"
-  },
-  {
-    "id": "s108",
-    "text": "I have been looking forward to this for weeks.",
-    "cn": "我好几周都在盼着这个。",
-    "scene": "日常闲聊",
-    "level": "B2"
-  },
-  {
-    "id": "s109",
-    "text": "That is a great question.",
-    "cn": "这是个好问题。",
-    "scene": "表达观点",
-    "level": "B1"
-  },
-  {
-    "id": "s110",
-    "text": "Let me think about it for a second.",
-    "cn": "让我想一下。",
-    "scene": "沟通澄清",
-    "level": "A2"
-  },
-  {
-    "id": "s111",
-    "text": "I will get back to you as soon as possible.",
-    "cn": "我会尽快回复你。",
-    "scene": "工作沟通",
-    "level": "B1"
-  },
-  {
-    "id": "s112",
-    "text": "Please do not hesitate to contact me.",
-    "cn": "请随时联系我。",
-    "scene": "工作沟通",
-    "level": "B2"
-  },
-  {
-    "id": "s113",
-    "text": "Could you send me the invoice for last month?",
-    "cn": "能把上个月的发票发给我吗？",
-    "scene": "财务",
-    "level": "A2"
-  },
-  {
-    "id": "s114",
-    "text": "The budget for this quarter has already been approved.",
-    "cn": "这个季度的预算已经批准了。",
-    "scene": "财务",
-    "level": "B1"
-  },
-  {
-    "id": "s115",
-    "text": "Our revenue grew by twelve percent year on year.",
-    "cn": "我们的收入同比增长了一成二。",
-    "scene": "财务",
-    "level": "B1"
-  },
-  {
-    "id": "s116",
-    "text": "Please keep the receipt in case we need to claim it back.",
-    "cn": "请保留收据，以防我们需要报销。",
-    "scene": "财务",
-    "level": "B1"
-  },
-  {
-    "id": "s117",
-    "text": "The audit report will be ready by the end of the week.",
-    "cn": "审计报告这周内能出。",
-    "scene": "财务",
-    "level": "B2"
-  },
-  {
-    "id": "s118",
-    "text": "We need to improve cash flow before the end of the quarter.",
-    "cn": "我们得在季度末前改善现金流。",
-    "scene": "财务",
-    "level": "B2"
-  },
-  {
-    "id": "s119",
-    "text": "Is this expense covered by the company?",
-    "cn": "这项费用公司报销吗？",
-    "scene": "财务",
-    "level": "A2"
-  },
-  {
-    "id": "s120",
-    "text": "They are looking for investors to raise more capital.",
-    "cn": "他们在找投资人募集更多资金。",
-    "scene": "财务",
-    "level": "B2"
-  }
+// 句子用列式编码（第二十四轮 S24-11），对话条数少、结构嵌套，仍按对象写。
+// 对外仍是 { sentences: [...], dialogues: [...] }。
+const K = ["id","text","cn","scene","level"]
+const R = [
+  ["s001","Could you help me with this, please?","你能帮我一下吗？","日常求助","A2"],
+  ["s002","I would like a cup of coffee, please.","我想要一杯咖啡。","点餐","A1"],
+  ["s003","Excuse me, how can I get to the nearest station?","打扰一下，最近的车站怎么走？","问路","A2"],
+  ["s004","Nice to meet you. My name is Li Ming.","很高兴认识你，我叫李明。","自我介绍","A1"],
+  ["s005","I am really looking forward to the weekend.","我非常期待周末。","日常闲聊","B1"],
+  ["s006","Sorry, I did not catch that. Could you say it again?","抱歉，我没听清，能再说一遍吗？","沟通澄清","A2"],
+  ["s007","It is a great idea, but I have a small concern.","这是个好主意，但我有点小顾虑。","表达观点","B1"],
+  ["s008","Thank you so much for your help today.","非常感谢你今天的帮助。","表达感谢","A2"],
+  ["s009","I usually go jogging in the early morning.","我通常一大早去慢跑。","生活习惯","A2"],
+  ["s010","Let us discuss the details after lunch.","我们午饭后讨论细节吧。","工作沟通","B1"],
+  ["s011","The weather is lovely today, is not it?","今天天气真好，不是吗？","日常闲聊","A2"],
+  ["s012","I am afraid I cannot make it on time.","恐怕我没法准时到了。","沟通澄清","B1"],
+  ["s013","Could I have the bill, please?","可以给我账单吗？","点餐","A1"],
+  ["s014","This is the best movie I have seen this year.","这是我今年看过最好的电影。","日常闲聊","B1"],
+  ["s015","Can you recommend a good place to visit here?","你能推荐这里一个好玩的地方吗？","日常求助","B1"],
+  ["s016","I completely understand how you feel.","我完全理解你的感受。","表达观点","B1"],
+  ["s017","Please let me know if you need anything else.","如果还需要别的请告诉我。","工作沟通","B1"],
+  ["s018","I would rather stay in and read a book.","我更想待在家里看书。","生活习惯","B1"],
+  ["s019","Hold on a second, I will be right back.","稍等一下，我马上回来。","日常求助","A2"],
+  ["s020","That sounds wonderful. Count me in!","听起来太棒了，算我一个！","日常闲聊","A2"],
+  ["s021","My name is Wang Lin. Nice to meet you.","我叫王林，很高兴认识你。","自我介绍","A1"],
+  ["s022","I would like to book a table for two.","我想订一张两人桌。","点餐","A2"],
+  ["s023","Where is the nearest subway station?","最近的地铁站在哪里？","问路","A1"],
+  ["s024","Turn left at the traffic lights.","在红绿灯处左转。","问路","A1"],
+  ["s025","I get up at seven every morning.","我每天早上七点起床。","生活习惯","A1"],
+  ["s026","Could you speak a little more slowly?","你能说慢一点吗？","沟通澄清","A2"],
+  ["s027","I think this plan needs more time.","我觉得这个计划需要更多时间。","表达观点","B1"],
+  ["s028","I really appreciate your help with this.","非常感谢你在这件事上的帮助。","表达感谢","B2"],
+  ["s029","Let me get back to you on that tomorrow.","这件事我明天再答复你。","工作沟通","B2"],
+  ["s030","I have been learning English for three years.","我学英语已经三年了。","自我介绍","B1"],
+  ["s031","Would you mind opening the window?","你介意开一下窗吗？","日常求助","B1"],
+  ["s032","The train leaves at half past eight.","火车八点半出发。","出行","A1"],
+  ["s033","I am sorry, but I have to cancel our meeting.","很抱歉，我得取消我们的会议。","工作沟通","B2"],
+  ["s034","This soup tastes a bit too salty to me.","我觉得这汤有点太咸了。","点餐","A2"],
+  ["s035","I often listen to music while working.","我经常边工作边听音乐。","生活习惯","B1"],
+  ["s036","Could you tell me where the restroom is?","你能告诉我洗手间在哪里吗？","问路","A2"],
+  ["s037","That is exactly what I was thinking.","这正是我在想的。","表达观点","B2"],
+  ["s038","Please feel free to ask me any questions.","有任何问题尽管问我。","工作沟通","B1"],
+  ["s039","I am going to visit my grandparents this weekend.","这周末我打算去看望祖父母。","日常闲聊","A2"],
+  ["s040","Thanks for letting me know. I will be there.","谢谢你告诉我，我会去的。","表达感谢","B1"],
+  ["s041","Could you give me a hand with these bags?","能帮我拿一下这些包吗？","日常求助","A2"],
+  ["s042","I am not feeling well today.","我今天不太舒服。","看医生","A1"],
+  ["s043","You should see a doctor about that cough.","你那个咳嗽应该去看看医生。","看医生","B1"],
+  ["s044","Take this medicine twice a day after meals.","这药一天两次，饭后吃。","看医生","B1"],
+  ["s045","My phone battery is about to die.","我手机电池快没电了。","日常求助","A2"],
+  ["s046","Can I borrow your charger for a moment?","能借你的充电器用一下吗？","日常求助","A2"],
+  ["s047","I would like to check in, please.","我想办理入住。","旅行","A2"],
+  ["s048","Here is my passport and booking confirmation.","这是我的护照和预订确认单。","旅行","B1"],
+  ["s049","What time is check-out tomorrow?","明天几点退房？","旅行","A2"],
+  ["s050","I would like to fly to Shanghai on Monday.","我想周一飞上海。","旅行","A2"],
+  ["s051","Is this seat taken?","这个座位有人吗？","出行","A1"],
+  ["s052","Could you keep an eye on my luggage?","能帮我看一下行李吗？","旅行","B1"],
+  ["s053","I am here on business.","我是来出差的。","旅行","B1"],
+  ["s054","The flight has been delayed by an hour.","航班延误了一小时。","旅行","B1"],
+  ["s055","I would like a window seat, please.","我想要一个靠窗的座位。","旅行","A2"],
+  ["s056","Let me introduce you to my colleague.","让我把你介绍给我的同事。","自我介绍","B1"],
+  ["s057","I have heard a lot about you.","我听说过你很多事。","自我介绍","B1"],
+  ["s058","We have met before, at the conference.","我们以前见过，在会议上。","自我介绍","B2"],
+  ["s059","Please call me by my first name.","请直呼我的名字就好。","自我介绍","B1"],
+  ["s060","It is a pleasure to work with you.","和你共事很愉快。","工作沟通","B2"],
+  ["s061","Could we schedule a call for tomorrow?","我们能把电话会议定在明天吗？","工作沟通","B1"],
+  ["s062","I will send you the files by email.","我会把文件通过邮件发给你。","工作沟通","A2"],
+  ["s063","Can you walk me through the process?","你能带我过一遍流程吗？","工作沟通","B2"],
+  ["s064","Let us take a short break.","我们休息一下吧。","工作沟通","A2"],
+  ["s065","I would like to extend the deadline by a week.","我想把截止日期延长一周。","工作沟通","B2"],
+  ["s066","That is not quite what I had in mind.","这和我想的不太一样。","表达观点","B2"],
+  ["s067","I see your point, but I disagree.","我明白你的意思，但我不同意。","表达观点","B2"],
+  ["s068","From my point of view, it is worth a try.","在我看来，值得一试。","表达观点","B2"],
+  ["s069","I am not sure I follow you.","我不太确定我听懂了。","沟通澄清","B1"],
+  ["s070","Could you explain that in a different way?","你能换种方式解释一下吗？","沟通澄清","B1"],
+  ["s071","Let me make sure I understand correctly.","让我确认一下我理解得对不对。","沟通澄清","B2"],
+  ["s072","Just to clarify, we meet at six, right?","确认一下，我们六点见面，对吧？","沟通澄清","B1"],
+  ["s073","I owe you one. Thank you!","我欠你一个人情，谢谢！","表达感谢","B1"],
+  ["s074","You are very welcome. It was my pleasure.","不客气，这是我的荣幸。","表达感谢","B1"],
+  ["s075","I really appreciate you taking the time.","非常感谢你抽时间。","表达感谢","B2"],
+  ["s076","Thanks a lot, that helped a great deal.","太感谢了，帮了大忙。","表达感谢","B1"],
+  ["s077","I am sorry for the inconvenience.","很抱歉带来不便。","道歉","B1"],
+  ["s078","It was my mistake, I apologize.","是我的错，我道歉。","道歉","B1"],
+  ["s079","Please forgive me for being late.","请原谅我迟到了。","道歉","B2"],
+  ["s080","No worries, these things happen.","没关系，这种事难免。","道歉","B1"],
+  ["s081","I accept your apology. Let us move on.","我接受你的道歉，我们继续吧。","道歉","B2"],
+  ["s082","How was your weekend?","你周末过得怎么样？","日常闲聊","A2"],
+  ["s083","I am planning to learn a new language.","我打算学一门新语言。","日常闲聊","B1"],
+  ["s084","Long time no see! How have you been?","好久不见！你还好吗？","日常闲聊","B1"],
+  ["s085","I am looking forward to our trip.","我很期待我们的旅行。","日常闲聊","B1"],
+  ["s086","That is really kind of you.","你真是太好了。","日常闲聊","B1"],
+  ["s087","I could not agree with you more.","我完全同意你。","表达观点","B2"],
+  ["s088","Let us agree to disagree on this one.","这件事我们就各持己见吧。","表达观点","B2"],
+  ["s089","I try to exercise at least three times a week.","我尽量每周至少锻炼三次。","生活习惯","B1"],
+  ["s090","I usually have breakfast before work.","我通常上班前吃早餐。","生活习惯","A1"],
+  ["s091","I go to bed around eleven at night.","我晚上十一点左右睡觉。","生活习惯","A1"],
+  ["s092","I am trying to cut down on sugar.","我在尽量减少吃糖。","生活习惯","B1"],
+  ["s093","Reading helps me relax before sleep.","阅读能帮我在睡前放松。","生活习惯","B1"],
+  ["s094","Can you recommend a good restaurant nearby?","你能推荐附近一家好餐厅吗？","点餐","B1"],
+  ["s095","I am allergic to peanuts.","我对花生过敏。","点餐","B1"],
+  ["s096","Could we get the check, please?","能给我们结账吗？","点餐","A2"],
+  ["s097","This dish is not what I ordered.","这道菜不是我点的。","点餐","B1"],
+  ["s098","I would like the same as him, please.","我要和他一样的，谢谢。","点餐","A2"],
+  ["s099","Do you have any vegetarian options?","你们有素食选项吗？","点餐","B1"],
+  ["s100","It is a bit cold in here, is not it?","这里有点冷，不是吗？","日常闲聊","A2"],
+  ["s101","Could you turn down the music a little?","你能把音乐调小声点吗？","日常求助","B1"],
+  ["s102","I need to use the restroom urgently.","我急需用洗手间。","日常求助","A2"],
+  ["s103","Would you like some help with that?","你需要帮忙吗？","日常求助","A2"],
+  ["s104","I am looking for the nearest ATM.","我在找最近的取款机。","问路","A2"],
+  ["s105","It is about a ten-minute walk from here.","从这里走大约十分钟。","问路","A2"],
+  ["s106","Sorry, I am a stranger here myself.","抱歉，我对这里也不熟。","问路","B1"],
+  ["s107","Go straight and turn right at the corner.","直走，在拐角处右转。","问路","A1"],
+  ["s108","I have been looking forward to this for weeks.","我好几周都在盼着这个。","日常闲聊","B2"],
+  ["s109","That is a great question.","这是个好问题。","表达观点","B1"],
+  ["s110","Let me think about it for a second.","让我想一下。","沟通澄清","A2"],
+  ["s111","I will get back to you as soon as possible.","我会尽快回复你。","工作沟通","B1"],
+  ["s112","Please do not hesitate to contact me.","请随时联系我。","工作沟通","B2"],
+  ["s113","Could you send me the invoice for last month?","能把上个月的发票发给我吗？","财务","A2"],
+  ["s114","The budget for this quarter has already been approved.","这个季度的预算已经批准了。","财务","B1"],
+  ["s115","Our revenue grew by twelve percent year on year.","我们的收入同比增长了一成二。","财务","B1"],
+  ["s116","Please keep the receipt in case we need to claim it back.","请保留收据，以防我们需要报销。","财务","B1"],
+  ["s117","The audit report will be ready by the end of the week.","审计报告这周内能出。","财务","B2"],
+  ["s118","We need to improve cash flow before the end of the quarter.","我们得在季度末前改善现金流。","财务","B2"],
+  ["s119","Is this expense covered by the company?","这项费用公司报销吗？","财务","A2"],
+  ["s120","They are looking for investors to raise more capital.","他们在找投资人募集更多资金。","财务","B2"]
 ]
+
+// 把列式数据还原成对象数组：对外与旧的 `[{ id, word, ... }]` 逐字段相等，键序也一致
+function hydrate() {
+  const n = R.length, out = new Array(n)
+  for (let i = 0; i < n; i++) {
+    const r = R[i], o = {}
+    for (let j = 0; j < K.length; j++) o[K[j]] = r[j]
+    out[i] = o
+  }
+  return out
+}
+const sentences = hydrate()
 
 const dialogues = [
   {

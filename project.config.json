@@ -21,6 +21,10 @@
       {
         "type": "folder",
         "value": "audio-src"
+      },
+      {
+        "type": "folder",
+        "value": ".github"
       }
     ]
   },

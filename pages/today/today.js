@@ -147,10 +147,9 @@ Page({
       else delete all[s.id]
       sentenceProgress.replaceAll(all)
     } else {
-      const prog = storage.getProgress()
-      if (s.word) prog[s.id] = Object.assign({}, s.word)
-      else delete prog[s.id]
-      storage.writeProgressAll(prog)
+      // S24-12：只回写这一个词所在的分片。以前是整表克隆 + 八片全写
+      // （8 次同步写、31.6KB），撤销比评一次分还贵。
+      storage.setProgressItem(s.id, s.word || null)
     }
     storage.flushAll()
     this._undoSnap = null

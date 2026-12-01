@@ -1,708 +1,123 @@
 // 越南语口语素材：句子跟读 + 情景对话（自动拆分自 sentences.js，改内容直接改这里）
 // 每条句子：{ id, text, cn, scene, level }；每组对话：{ id, scene, level, lines: [{ id, role, text, cn }] }
 
-const sentences = [
-  {
-    "id": "vs001",
-    "text": "Xin chào, tôi tên là Lý Minh.",
-    "cn": "你好，我叫李明。",
-    "scene": "自我介绍",
-    "level": "A1"
-  },
-  {
-    "id": "vs002",
-    "text": "Rất vui được gặp bạn.",
-    "cn": "很高兴认识你。",
-    "scene": "自我介绍",
-    "level": "A1"
-  },
-  {
-    "id": "vs003",
-    "text": "Tôi đến từ Trung Quốc.",
-    "cn": "我来自中国。",
-    "scene": "自我介绍",
-    "level": "A1"
-  },
-  {
-    "id": "vs004",
-    "text": "Tôi đang học tiếng Việt.",
-    "cn": "我在学越南语。",
-    "scene": "自我介绍",
-    "level": "A1"
-  },
-  {
-    "id": "vs005",
-    "text": "Tôi học tiếng Việt được ba tháng.",
-    "cn": "我学越南语三个月了。",
-    "scene": "自我介绍",
-    "level": "A2"
-  },
-  {
-    "id": "vs006",
-    "text": "Hôm nay trời đẹp quá.",
-    "cn": "今天天气真好。",
-    "scene": "日常闲聊",
-    "level": "A1"
-  },
-  {
-    "id": "vs007",
-    "text": "Cuối tuần bạn làm gì?",
-    "cn": "周末你做什么？",
-    "scene": "日常闲聊",
-    "level": "A1"
-  },
-  {
-    "id": "vs008",
-    "text": "Chúng ta đi uống cà phê nhé.",
-    "cn": "我们去喝咖啡吧。",
-    "scene": "日常闲聊",
-    "level": "A2"
-  },
-  {
-    "id": "vs009",
-    "text": "Dạo này bạn có bận không?",
-    "cn": "最近你忙吗？",
-    "scene": "日常闲聊",
-    "level": "A2"
-  },
-  {
-    "id": "vs010",
-    "text": "Hẹn gặp lại ngày mai.",
-    "cn": "明天见。",
-    "scene": "日常闲聊",
-    "level": "A1"
-  },
-  {
-    "id": "vs011",
-    "text": "Cho tôi một bát phở.",
-    "cn": "给我一碗河粉。",
-    "scene": "点餐",
-    "level": "A1"
-  },
-  {
-    "id": "vs012",
-    "text": "Cho tôi xem thực đơn.",
-    "cn": "给我看一下菜单。",
-    "scene": "点餐",
-    "level": "A1"
-  },
-  {
-    "id": "vs013",
-    "text": "Món này có cay không?",
-    "cn": "这道菜辣吗？",
-    "scene": "点餐",
-    "level": "A1"
-  },
-  {
-    "id": "vs014",
-    "text": "Làm ơn tính tiền cho tôi.",
-    "cn": "请给我结账。",
-    "scene": "点餐",
-    "level": "A2"
-  },
-  {
-    "id": "vs015",
-    "text": "Cái này bao nhiêu tiền?",
-    "cn": "这个多少钱？",
-    "scene": "购物",
-    "level": "A1"
-  },
-  {
-    "id": "vs016",
-    "text": "Đắt quá, bớt một chút được không?",
-    "cn": "太贵了，能便宜一点吗？",
-    "scene": "购物",
-    "level": "A2"
-  },
-  {
-    "id": "vs017",
-    "text": "Tôi lấy cái này.",
-    "cn": "我要这个。",
-    "scene": "购物",
-    "level": "A1"
-  },
-  {
-    "id": "vs018",
-    "text": "Có màu khác không?",
-    "cn": "有别的颜色吗？",
-    "scene": "购物",
-    "level": "A2"
-  },
-  {
-    "id": "vs019",
-    "text": "Xin lỗi, nhà ga ở đâu?",
-    "cn": "不好意思，车站在哪里？",
-    "scene": "问路",
-    "level": "A1"
-  },
-  {
-    "id": "vs020",
-    "text": "Đi thẳng rồi rẽ trái.",
-    "cn": "直走然后左转。",
-    "scene": "问路",
-    "level": "A1"
-  },
-  {
-    "id": "vs021",
-    "text": "Chỗ này cách trung tâm bao xa?",
-    "cn": "这里离市中心多远？",
-    "scene": "问路",
-    "level": "A2"
-  },
-  {
-    "id": "vs022",
-    "text": "Bạn có thể nói chậm hơn không?",
-    "cn": "你能说慢一点吗？",
-    "scene": "沟通澄清",
-    "level": "A2"
-  },
-  {
-    "id": "vs023",
-    "text": "Xin lỗi, tôi không hiểu.",
-    "cn": "抱歉，我不懂。",
-    "scene": "沟通澄清",
-    "level": "A1"
-  },
-  {
-    "id": "vs024",
-    "text": "Bạn nói lại lần nữa được không?",
-    "cn": "你能再说一遍吗？",
-    "scene": "沟通澄清",
-    "level": "A2"
-  },
-  {
-    "id": "vs025",
-    "text": "Cảm ơn bạn rất nhiều.",
-    "cn": "非常感谢你。",
-    "scene": "表达感谢",
-    "level": "A1"
-  },
-  {
-    "id": "vs026",
-    "text": "Không có gì, đó là việc nên làm.",
-    "cn": "不客气，这是应该的。",
-    "scene": "表达感谢",
-    "level": "A1"
-  },
-  {
-    "id": "vs027",
-    "text": "Theo tôi, kế hoạch này hợp lý.",
-    "cn": "我认为这个计划合理。",
-    "scene": "表达观点",
-    "level": "A2"
-  },
-  {
-    "id": "vs028",
-    "text": "Tôi nghĩ chúng ta cần thêm thời gian.",
-    "cn": "我觉得我们需要更多时间。",
-    "scene": "表达观点",
-    "level": "A2"
-  },
-  {
-    "id": "vs029",
-    "text": "Buổi sáng tôi thường chạy bộ.",
-    "cn": "早上我通常跑步。",
-    "scene": "生活习惯",
-    "level": "A2"
-  },
-  {
-    "id": "vs030",
-    "text": "Tôi dậy lúc sáu giờ mỗi ngày.",
-    "cn": "我每天六点起床。",
-    "scene": "生活习惯",
-    "level": "A1"
-  },
-  {
-    "id": "vs031",
-    "text": "Tối nào tôi cũng đọc sách.",
-    "cn": "我每晚都看书。",
-    "scene": "生活习惯",
-    "level": "A2"
-  },
-  {
-    "id": "vs032",
-    "text": "Cuộc họp bắt đầu lúc chín giờ.",
-    "cn": "会议九点开始。",
-    "scene": "工作沟通",
-    "level": "A1"
-  },
-  {
-    "id": "vs033",
-    "text": "Tôi sẽ gửi tài liệu cho bạn tối nay.",
-    "cn": "我今晚把资料发给你。",
-    "scene": "工作沟通",
-    "level": "A2"
-  },
-  {
-    "id": "vs034",
-    "text": "Ngày mai tôi xin nghỉ phép.",
-    "cn": "明天我请假。",
-    "scene": "工作沟通",
-    "level": "A2"
-  },
-  {
-    "id": "vs035",
-    "text": "Tôi muốn đặt một phòng.",
-    "cn": "我想订一间房。",
-    "scene": "出行",
-    "level": "A2"
-  },
-  {
-    "id": "vs036",
-    "text": "Chuyến bay mấy giờ khởi hành?",
-    "cn": "航班几点起飞？",
-    "scene": "出行",
-    "level": "A2"
-  },
-  {
-    "id": "vs037",
-    "text": "Cho tôi mua hai vé.",
-    "cn": "我买两张票。",
-    "scene": "出行",
-    "level": "A1"
-  },
-  {
-    "id": "vs038",
-    "text": "Mai tôi sẽ đến muộn một chút.",
-    "cn": "明天我会稍微晚到一点。",
-    "scene": "日常求助",
-    "level": "A2"
-  },
-  {
-    "id": "vs039",
-    "text": "Tôi bị sốt và đau đầu.",
-    "cn": "我发烧而且头疼。",
-    "scene": "看医生",
-    "level": "A1"
-  },
-  {
-    "id": "vs040",
-    "text": "Bạn có thể giúp tôi một chút không?",
-    "cn": "你能帮我一下吗？",
-    "scene": "日常求助",
-    "level": "A1"
-  },
-  {
-    "id": "vs041",
-    "text": "Tôi có hẹn lúc ba giờ chiều.",
-    "cn": "我下午三点有约。",
-    "scene": "时间约定",
-    "level": "A1"
-  },
-  {
-    "id": "vs042",
-    "text": "Hôm nay là thứ mấy?",
-    "cn": "今天星期几？",
-    "scene": "时间约定",
-    "level": "A2"
-  },
-  {
-    "id": "vs043",
-    "text": "Bây giờ là mấy giờ?",
-    "cn": "现在几点了？",
-    "scene": "时间约定",
-    "level": "A1"
-  },
-  {
-    "id": "vs044",
-    "text": "Tôi sẽ đến đó trong mười lăm phút.",
-    "cn": "我十五分钟后到那儿。",
-    "scene": "时间约定",
-    "level": "A2"
-  },
-  {
-    "id": "vs045",
-    "text": "Trời mưa to, nhớ mang áo mưa nhé.",
-    "cn": "雨很大，记得带雨衣。",
-    "scene": "天气",
-    "level": "A2"
-  },
-  {
-    "id": "vs046",
-    "text": "Mùa này Hà Nội thường có sương mù vào buổi sáng.",
-    "cn": "这个季节河内早上常有雾。",
-    "scene": "天气",
-    "level": "B1"
-  },
-  {
-    "id": "vs047",
-    "text": "Gia đình tôi có bốn người.",
-    "cn": "我家有四口人。",
-    "scene": "家庭",
-    "level": "A1"
-  },
-  {
-    "id": "vs048",
-    "text": "Mẹ tôi nấu ăn rất ngon.",
-    "cn": "我妈妈做饭很好吃。",
-    "scene": "家庭",
-    "level": "A2"
-  },
-  {
-    "id": "vs049",
-    "text": "Anh trai tôi đang làm việc ở Thành phố Hồ Chí Minh.",
-    "cn": "我哥哥在胡志明市工作。",
-    "scene": "家庭",
-    "level": "B1"
-  },
-  {
-    "id": "vs050",
-    "text": "Tôi bị đau bụng từ sáng.",
-    "cn": "我从早上开始肚子疼。",
-    "scene": "看医生",
-    "level": "A2"
-  },
-  {
-    "id": "vs051",
-    "text": "Bác sĩ dặn tôi uống nhiều nước.",
-    "cn": "医生嘱咐我多喝水。",
-    "scene": "看医生",
-    "level": "A2"
-  },
-  {
-    "id": "vs052",
-    "text": "Tôi cố gắng ngủ đủ tám tiếng mỗi ngày.",
-    "cn": "我尽量每天睡够八小时。",
-    "scene": "健康",
-    "level": "B1"
-  },
-  {
-    "id": "vs053",
-    "text": "Tôi không ăn được đồ cay.",
-    "cn": "我不能吃辣的。",
-    "scene": "饮食",
-    "level": "A1"
-  },
-  {
-    "id": "vs054",
-    "text": "Tôi thích uống cà phê sữa đá.",
-    "cn": "我喜欢喝冰奶咖啡。",
-    "scene": "饮食",
-    "level": "A2"
-  },
-  {
-    "id": "vs055",
-    "text": "Ở Việt Nam, bữa ăn thường có canh và rau sống.",
-    "cn": "在越南，一顿饭常有汤和生菜。",
-    "scene": "饮食",
-    "level": "B1"
-  },
-  {
-    "id": "vs056",
-    "text": "Làm ơn gọi giúp tôi một chiếc taxi.",
-    "cn": "请帮我叫一辆出租车。",
-    "scene": "交通",
-    "level": "A2"
-  },
-  {
-    "id": "vs057",
-    "text": "Xe buýt này có đi đến sân bay không?",
-    "cn": "这路公交到机场吗？",
-    "scene": "交通",
-    "level": "A1"
-  },
-  {
-    "id": "vs058",
-    "text": "Kẹt xe giờ cao điểm khiến tôi đến muộn.",
-    "cn": "高峰期堵车让我迟到了。",
-    "scene": "交通",
-    "level": "B1"
-  },
-  {
-    "id": "vs059",
-    "text": "Tôi muốn đổi một ít tiền Việt.",
-    "cn": "我想换一些越南盾。",
-    "scene": "银行",
-    "level": "A2"
-  },
-  {
-    "id": "vs060",
-    "text": "Tôi cần gửi bưu phẩm này đi Trung Quốc.",
-    "cn": "我要把这个包裹寄到中国。",
-    "scene": "邮局",
-    "level": "B1"
-  },
-  {
-    "id": "vs061",
-    "text": "Phòng này có máy lạnh không?",
-    "cn": "这间房有空调吗？",
-    "scene": "住宿",
-    "level": "A2"
-  },
-  {
-    "id": "vs062",
-    "text": "Tiền điện và tiền nước tính riêng hay gồm trong giá thuê?",
-    "cn": "水电费另算还是含在房租里？",
-    "scene": "住宿",
-    "level": "B1"
-  },
-  {
-    "id": "vs063",
-    "text": "Từ này nghĩa là gì?",
-    "cn": "这个词是什么意思？",
-    "scene": "学习",
-    "level": "A1"
-  },
-  {
-    "id": "vs064",
-    "text": "Bạn viết lại giúp tôi được không?",
-    "cn": "你能帮我写一遍吗？",
-    "scene": "学习",
-    "level": "A2"
-  },
-  {
-    "id": "vs065",
-    "text": "Tôi học tiếng Việt mỗi tối khoảng một tiếng.",
-    "cn": "我每晚学大约一小时越南语。",
-    "scene": "学习",
-    "level": "B1"
-  },
-  {
-    "id": "vs066",
-    "text": "Tôi đã nhận được email của bạn.",
-    "cn": "我收到你的邮件了。",
-    "scene": "工作沟通",
-    "level": "A2"
-  },
-  {
-    "id": "vs067",
-    "text": "Xin lỗi, tôi cần dời cuộc họp sang thứ năm.",
-    "cn": "抱歉，我需要把会议改到周四。",
-    "scene": "工作沟通",
-    "level": "B1"
-  },
-  {
-    "id": "vs068",
-    "text": "Báo cáo này cần hoàn thành trước cuối tuần.",
-    "cn": "这份报告要在周末前完成。",
-    "scene": "工作沟通",
-    "level": "B1"
-  },
-  {
-    "id": "vs069",
-    "text": "Tôi rất vui vì được gặp lại bạn.",
-    "cn": "我很高兴又见到你。",
-    "scene": "情绪表达",
-    "level": "A2"
-  },
-  {
-    "id": "vs070",
-    "text": "Tôi hơi lo về kết quả kỳ thi.",
-    "cn": "我有点担心考试结果。",
-    "scene": "情绪表达",
-    "level": "A2"
-  },
-  {
-    "id": "vs071",
-    "text": "Đừng lo, mọi chuyện sẽ ổn thôi.",
-    "cn": "别担心，一切都会好的。",
-    "scene": "情绪表达",
-    "level": "B1"
-  },
-  {
-    "id": "vs072",
-    "text": "Làm ơn giúp tôi, tôi bị mất ví rồi.",
-    "cn": "请帮我，我钱包丢了。",
-    "scene": "紧急求助",
-    "level": "A2"
-  },
-  {
-    "id": "vs073",
-    "text": "Tôi cần gọi cảnh sát, ở đây vừa bị trộm.",
-    "cn": "我需要报警，这里刚被偷了。",
-    "scene": "紧急求助",
-    "level": "B1"
-  },
-  {
-    "id": "vs074",
-    "text": "Xin lỗi vì đã để bạn chờ lâu.",
-    "cn": "抱歉让你久等了。",
-    "scene": "道歉",
-    "level": "A2"
-  },
-  {
-    "id": "vs075",
-    "text": "Cuối tuần này bạn có rảnh đi ăn tối không?",
-    "cn": "这个周末你有空去吃晚饭吗？",
-    "scene": "邀请",
-    "level": "A2"
-  },
-  {
-    "id": "vs076",
-    "text": "Tôi rất muốn mời bạn đến nhà chơi.",
-    "cn": "我很想邀请你来家里玩。",
-    "scene": "邀请",
-    "level": "B1"
-  },
-  {
-    "id": "vs077",
-    "text": "Tôi có thể trả bằng thẻ không?",
-    "cn": "我可以用卡付吗？",
-    "scene": "付款",
-    "level": "A2"
-  },
-  {
-    "id": "vs078",
-    "text": "Cho tôi xin hoá đơn.",
-    "cn": "请给我发票。",
-    "scene": "付款",
-    "level": "A1"
-  },
-  {
-    "id": "vs079",
-    "text": "Chuyển khoản hay tiền mặt đều được.",
-    "cn": "转账或现金都可以。",
-    "scene": "付款",
-    "level": "B1"
-  },
-  {
-    "id": "vs080",
-    "text": "Tôi đồng ý với ý kiến của bạn.",
-    "cn": "我同意你的意见。",
-    "scene": "表达观点",
-    "level": "A2"
-  },
-  {
-    "id": "vs081",
-    "text": "Tôi hiểu ý bạn, nhưng tôi nghĩ khác.",
-    "cn": "我明白你的意思，但我的看法不同。",
-    "scene": "表达观点",
-    "level": "B1"
-  },
-  {
-    "id": "vs082",
-    "text": "Nói chung tôi tán thành, chỉ có điều thời gian hơi gấp.",
-    "cn": "总的来说我赞成，只是时间有点紧。",
-    "scene": "表达观点",
-    "level": "B2"
-  },
-  {
-    "id": "vs083",
-    "text": "Hành lý của tôi bị thất lạc.",
-    "cn": "我的行李丢了。",
-    "scene": "机场",
-    "level": "A2"
-  },
-  {
-    "id": "vs084",
-    "text": "Tôi được mang bao nhiêu ki-lô-gam hành lý?",
-    "cn": "我可以带多少公斤行李？",
-    "scene": "机场",
-    "level": "B1"
-  },
-  {
-    "id": "vs085",
-    "text": "Món này bị nguội rồi, làm ơn đổi giúp tôi.",
-    "cn": "这道菜凉了，请帮我换一份。",
-    "scene": "点餐",
-    "level": "A2"
-  },
-  {
-    "id": "vs086",
-    "text": "Bạn chụp giúp tôi một tấm ảnh nhé.",
-    "cn": "帮我拍张照吧。",
-    "scene": "旅行",
-    "level": "A1"
-  },
-  {
-    "id": "vs087",
-    "text": "Chỗ này nổi tiếng vì cảnh hoàng hôn rất đẹp.",
-    "cn": "这里因为日落很美而闻名。",
-    "scene": "旅行",
-    "level": "B1"
-  },
-  {
-    "id": "vs088",
-    "text": "Tết Nguyên Đán là dịp sum họp gia đình.",
-    "cn": "春节是家庭团聚的日子。",
-    "scene": "节日",
-    "level": "A2"
-  },
-  {
-    "id": "vs089",
-    "text": "Vào ngày lễ, đường phố rất đông người.",
-    "cn": "节日时街上人非常多。",
-    "scene": "节日",
-    "level": "B1"
-  },
-  {
-    "id": "vs090",
-    "text": "Tôi thích màu xanh hơn.",
-    "cn": "我更喜欢蓝色（绿色）。",
-    "scene": "比较",
-    "level": "A1"
-  },
-  {
-    "id": "vs091",
-    "text": "Cái này đắt hơn nhưng chất lượng tốt hơn.",
-    "cn": "这个贵一些，但质量更好。",
-    "scene": "比较",
-    "level": "B1"
-  },
-  {
-    "id": "vs092",
-    "text": "Năm sau tôi định đi Đà Nẵng du lịch.",
-    "cn": "明年我打算去岘港旅游。",
-    "scene": "计划",
-    "level": "B1"
-  },
-  {
-    "id": "vs093",
-    "text": "Nếu có thời gian, tôi sẽ học thêm tiếng Anh.",
-    "cn": "如果有时间，我会再学英语。",
-    "scene": "计划",
-    "level": "B1"
-  },
-  {
-    "id": "vs094",
-    "text": "Hồi nhỏ tôi sống ở nông thôn.",
-    "cn": "小时候我住在农村。",
-    "scene": "回忆",
-    "level": "B1"
-  },
-  {
-    "id": "vs095",
-    "text": "Trước đây tôi chưa từng nói tiếng Việt với người bản xứ.",
-    "cn": "以前我从没跟本地人说过越南语。",
-    "scene": "回忆",
-    "level": "B2"
-  },
-  {
-    "id": "vs096",
-    "text": "Nếu bạn luyện mỗi ngày, phát âm sẽ tốt lên nhanh.",
-    "cn": "如果你每天练，发音会很快变好。",
-    "scene": "建议",
-    "level": "B2"
-  },
-  {
-    "id": "vs097",
-    "text": "Bạn nên thử cách này, có lẽ hiệu quả hơn.",
-    "cn": "你该试试这个方法，可能更有效。",
-    "scene": "建议",
-    "level": "B2"
-  },
-  {
-    "id": "vs098",
-    "text": "Cô ấy nói rằng ngày mai cô ấy sẽ đến sớm.",
-    "cn": "她说她明天会早到。",
-    "scene": "转述",
-    "level": "B2"
-  },
-  {
-    "id": "vs099",
-    "text": "Anh ấy hỏi tôi có muốn đi cùng không.",
-    "cn": "他问我愿不愿意一起去。",
-    "scene": "转述",
-    "level": "B2"
-  },
-  {
-    "id": "vs100",
-    "text": "Cảm ơn lời mời của bạn, nhưng hôm đó tôi bận mất rồi.",
-    "cn": "谢谢你的邀请，但那天我实在有事。",
-    "scene": "委婉拒绝",
-    "level": "B2"
-  }
+// 句子用列式编码（第二十四轮 S24-11），对话条数少、结构嵌套，仍按对象写。
+// 对外仍是 { sentences: [...], dialogues: [...] }。
+const K = ["id","text","cn","scene","level"]
+const R = [
+  ["vs001","Xin chào, tôi tên là Lý Minh.","你好，我叫李明。","自我介绍","A1"],
+  ["vs002","Rất vui được gặp bạn.","很高兴认识你。","自我介绍","A1"],
+  ["vs003","Tôi đến từ Trung Quốc.","我来自中国。","自我介绍","A1"],
+  ["vs004","Tôi đang học tiếng Việt.","我在学越南语。","自我介绍","A1"],
+  ["vs005","Tôi học tiếng Việt được ba tháng.","我学越南语三个月了。","自我介绍","A2"],
+  ["vs006","Hôm nay trời đẹp quá.","今天天气真好。","日常闲聊","A1"],
+  ["vs007","Cuối tuần bạn làm gì?","周末你做什么？","日常闲聊","A1"],
+  ["vs008","Chúng ta đi uống cà phê nhé.","我们去喝咖啡吧。","日常闲聊","A2"],
+  ["vs009","Dạo này bạn có bận không?","最近你忙吗？","日常闲聊","A2"],
+  ["vs010","Hẹn gặp lại ngày mai.","明天见。","日常闲聊","A1"],
+  ["vs011","Cho tôi một bát phở.","给我一碗河粉。","点餐","A1"],
+  ["vs012","Cho tôi xem thực đơn.","给我看一下菜单。","点餐","A1"],
+  ["vs013","Món này có cay không?","这道菜辣吗？","点餐","A1"],
+  ["vs014","Làm ơn tính tiền cho tôi.","请给我结账。","点餐","A2"],
+  ["vs015","Cái này bao nhiêu tiền?","这个多少钱？","购物","A1"],
+  ["vs016","Đắt quá, bớt một chút được không?","太贵了，能便宜一点吗？","购物","A2"],
+  ["vs017","Tôi lấy cái này.","我要这个。","购物","A1"],
+  ["vs018","Có màu khác không?","有别的颜色吗？","购物","A2"],
+  ["vs019","Xin lỗi, nhà ga ở đâu?","不好意思，车站在哪里？","问路","A1"],
+  ["vs020","Đi thẳng rồi rẽ trái.","直走然后左转。","问路","A1"],
+  ["vs021","Chỗ này cách trung tâm bao xa?","这里离市中心多远？","问路","A2"],
+  ["vs022","Bạn có thể nói chậm hơn không?","你能说慢一点吗？","沟通澄清","A2"],
+  ["vs023","Xin lỗi, tôi không hiểu.","抱歉，我不懂。","沟通澄清","A1"],
+  ["vs024","Bạn nói lại lần nữa được không?","你能再说一遍吗？","沟通澄清","A2"],
+  ["vs025","Cảm ơn bạn rất nhiều.","非常感谢你。","表达感谢","A1"],
+  ["vs026","Không có gì, đó là việc nên làm.","不客气，这是应该的。","表达感谢","A1"],
+  ["vs027","Theo tôi, kế hoạch này hợp lý.","我认为这个计划合理。","表达观点","A2"],
+  ["vs028","Tôi nghĩ chúng ta cần thêm thời gian.","我觉得我们需要更多时间。","表达观点","A2"],
+  ["vs029","Buổi sáng tôi thường chạy bộ.","早上我通常跑步。","生活习惯","A2"],
+  ["vs030","Tôi dậy lúc sáu giờ mỗi ngày.","我每天六点起床。","生活习惯","A1"],
+  ["vs031","Tối nào tôi cũng đọc sách.","我每晚都看书。","生活习惯","A2"],
+  ["vs032","Cuộc họp bắt đầu lúc chín giờ.","会议九点开始。","工作沟通","A1"],
+  ["vs033","Tôi sẽ gửi tài liệu cho bạn tối nay.","我今晚把资料发给你。","工作沟通","A2"],
+  ["vs034","Ngày mai tôi xin nghỉ phép.","明天我请假。","工作沟通","A2"],
+  ["vs035","Tôi muốn đặt một phòng.","我想订一间房。","出行","A2"],
+  ["vs036","Chuyến bay mấy giờ khởi hành?","航班几点起飞？","出行","A2"],
+  ["vs037","Cho tôi mua hai vé.","我买两张票。","出行","A1"],
+  ["vs038","Mai tôi sẽ đến muộn một chút.","明天我会稍微晚到一点。","日常求助","A2"],
+  ["vs039","Tôi bị sốt và đau đầu.","我发烧而且头疼。","看医生","A1"],
+  ["vs040","Bạn có thể giúp tôi một chút không?","你能帮我一下吗？","日常求助","A1"],
+  ["vs041","Tôi có hẹn lúc ba giờ chiều.","我下午三点有约。","时间约定","A1"],
+  ["vs042","Hôm nay là thứ mấy?","今天星期几？","时间约定","A2"],
+  ["vs043","Bây giờ là mấy giờ?","现在几点了？","时间约定","A1"],
+  ["vs044","Tôi sẽ đến đó trong mười lăm phút.","我十五分钟后到那儿。","时间约定","A2"],
+  ["vs045","Trời mưa to, nhớ mang áo mưa nhé.","雨很大，记得带雨衣。","天气","A2"],
+  ["vs046","Mùa này Hà Nội thường có sương mù vào buổi sáng.","这个季节河内早上常有雾。","天气","B1"],
+  ["vs047","Gia đình tôi có bốn người.","我家有四口人。","家庭","A1"],
+  ["vs048","Mẹ tôi nấu ăn rất ngon.","我妈妈做饭很好吃。","家庭","A2"],
+  ["vs049","Anh trai tôi đang làm việc ở Thành phố Hồ Chí Minh.","我哥哥在胡志明市工作。","家庭","B1"],
+  ["vs050","Tôi bị đau bụng từ sáng.","我从早上开始肚子疼。","看医生","A2"],
+  ["vs051","Bác sĩ dặn tôi uống nhiều nước.","医生嘱咐我多喝水。","看医生","A2"],
+  ["vs052","Tôi cố gắng ngủ đủ tám tiếng mỗi ngày.","我尽量每天睡够八小时。","健康","B1"],
+  ["vs053","Tôi không ăn được đồ cay.","我不能吃辣的。","饮食","A1"],
+  ["vs054","Tôi thích uống cà phê sữa đá.","我喜欢喝冰奶咖啡。","饮食","A2"],
+  ["vs055","Ở Việt Nam, bữa ăn thường có canh và rau sống.","在越南，一顿饭常有汤和生菜。","饮食","B1"],
+  ["vs056","Làm ơn gọi giúp tôi một chiếc taxi.","请帮我叫一辆出租车。","交通","A2"],
+  ["vs057","Xe buýt này có đi đến sân bay không?","这路公交到机场吗？","交通","A1"],
+  ["vs058","Kẹt xe giờ cao điểm khiến tôi đến muộn.","高峰期堵车让我迟到了。","交通","B1"],
+  ["vs059","Tôi muốn đổi một ít tiền Việt.","我想换一些越南盾。","银行","A2"],
+  ["vs060","Tôi cần gửi bưu phẩm này đi Trung Quốc.","我要把这个包裹寄到中国。","邮局","B1"],
+  ["vs061","Phòng này có máy lạnh không?","这间房有空调吗？","住宿","A2"],
+  ["vs062","Tiền điện và tiền nước tính riêng hay gồm trong giá thuê?","水电费另算还是含在房租里？","住宿","B1"],
+  ["vs063","Từ này nghĩa là gì?","这个词是什么意思？","学习","A1"],
+  ["vs064","Bạn viết lại giúp tôi được không?","你能帮我写一遍吗？","学习","A2"],
+  ["vs065","Tôi học tiếng Việt mỗi tối khoảng một tiếng.","我每晚学大约一小时越南语。","学习","B1"],
+  ["vs066","Tôi đã nhận được email của bạn.","我收到你的邮件了。","工作沟通","A2"],
+  ["vs067","Xin lỗi, tôi cần dời cuộc họp sang thứ năm.","抱歉，我需要把会议改到周四。","工作沟通","B1"],
+  ["vs068","Báo cáo này cần hoàn thành trước cuối tuần.","这份报告要在周末前完成。","工作沟通","B1"],
+  ["vs069","Tôi rất vui vì được gặp lại bạn.","我很高兴又见到你。","情绪表达","A2"],
+  ["vs070","Tôi hơi lo về kết quả kỳ thi.","我有点担心考试结果。","情绪表达","A2"],
+  ["vs071","Đừng lo, mọi chuyện sẽ ổn thôi.","别担心，一切都会好的。","情绪表达","B1"],
+  ["vs072","Làm ơn giúp tôi, tôi bị mất ví rồi.","请帮我，我钱包丢了。","紧急求助","A2"],
+  ["vs073","Tôi cần gọi cảnh sát, ở đây vừa bị trộm.","我需要报警，这里刚被偷了。","紧急求助","B1"],
+  ["vs074","Xin lỗi vì đã để bạn chờ lâu.","抱歉让你久等了。","道歉","A2"],
+  ["vs075","Cuối tuần này bạn có rảnh đi ăn tối không?","这个周末你有空去吃晚饭吗？","邀请","A2"],
+  ["vs076","Tôi rất muốn mời bạn đến nhà chơi.","我很想邀请你来家里玩。","邀请","B1"],
+  ["vs077","Tôi có thể trả bằng thẻ không?","我可以用卡付吗？","付款","A2"],
+  ["vs078","Cho tôi xin hoá đơn.","请给我发票。","付款","A1"],
+  ["vs079","Chuyển khoản hay tiền mặt đều được.","转账或现金都可以。","付款","B1"],
+  ["vs080","Tôi đồng ý với ý kiến của bạn.","我同意你的意见。","表达观点","A2"],
+  ["vs081","Tôi hiểu ý bạn, nhưng tôi nghĩ khác.","我明白你的意思，但我的看法不同。","表达观点","B1"],
+  ["vs082","Nói chung tôi tán thành, chỉ có điều thời gian hơi gấp.","总的来说我赞成，只是时间有点紧。","表达观点","B2"],
+  ["vs083","Hành lý của tôi bị thất lạc.","我的行李丢了。","机场","A2"],
+  ["vs084","Tôi được mang bao nhiêu ki-lô-gam hành lý?","我可以带多少公斤行李？","机场","B1"],
+  ["vs085","Món này bị nguội rồi, làm ơn đổi giúp tôi.","这道菜凉了，请帮我换一份。","点餐","A2"],
+  ["vs086","Bạn chụp giúp tôi một tấm ảnh nhé.","帮我拍张照吧。","旅行","A1"],
+  ["vs087","Chỗ này nổi tiếng vì cảnh hoàng hôn rất đẹp.","这里因为日落很美而闻名。","旅行","B1"],
+  ["vs088","Tết Nguyên Đán là dịp sum họp gia đình.","春节是家庭团聚的日子。","节日","A2"],
+  ["vs089","Vào ngày lễ, đường phố rất đông người.","节日时街上人非常多。","节日","B1"],
+  ["vs090","Tôi thích màu xanh hơn.","我更喜欢蓝色（绿色）。","比较","A1"],
+  ["vs091","Cái này đắt hơn nhưng chất lượng tốt hơn.","这个贵一些，但质量更好。","比较","B1"],
+  ["vs092","Năm sau tôi định đi Đà Nẵng du lịch.","明年我打算去岘港旅游。","计划","B1"],
+  ["vs093","Nếu có thời gian, tôi sẽ học thêm tiếng Anh.","如果有时间，我会再学英语。","计划","B1"],
+  ["vs094","Hồi nhỏ tôi sống ở nông thôn.","小时候我住在农村。","回忆","B1"],
+  ["vs095","Trước đây tôi chưa từng nói tiếng Việt với người bản xứ.","以前我从没跟本地人说过越南语。","回忆","B2"],
+  ["vs096","Nếu bạn luyện mỗi ngày, phát âm sẽ tốt lên nhanh.","如果你每天练，发音会很快变好。","建议","B2"],
+  ["vs097","Bạn nên thử cách này, có lẽ hiệu quả hơn.","你该试试这个方法，可能更有效。","建议","B2"],
+  ["vs098","Cô ấy nói rằng ngày mai cô ấy sẽ đến sớm.","她说她明天会早到。","转述","B2"],
+  ["vs099","Anh ấy hỏi tôi có muốn đi cùng không.","他问我愿不愿意一起去。","转述","B2"],
+  ["vs100","Cảm ơn lời mời của bạn, nhưng hôm đó tôi bận mất rồi.","谢谢你的邀请，但那天我实在有事。","委婉拒绝","B2"]
 ]
+
+// 把列式数据还原成对象数组：对外与旧的 `[{ id, word, ... }]` 逐字段相等，键序也一致
+function hydrate() {
+  const n = R.length, out = new Array(n)
+  for (let i = 0; i < n; i++) {
+    const r = R[i], o = {}
+    for (let j = 0; j < K.length; j++) o[K[j]] = r[j]
+    out[i] = o
+  }
+  return out
+}
+const sentences = hydrate()
 
 const dialogues = [
   {

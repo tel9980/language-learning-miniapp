@@ -80,7 +80,8 @@ App({
     const t = this.globalData.theme || { fontScale: 1, darkMode: false }
     const dark = !!t.darkMode
     try {
-      wx.setStorageSync('lp_theme_applied', t)
+      // S24-15：这里原来还写了一句「主题已应用」的标记键 —— 全库没有任何读取方（grep 0 命中），
+      // 每次启动白写一次同步存储。删掉。
       // 字号不是靠改根 font-size 实现的（那样对 rpx 无效，第九轮踩过这个坑）：
       // app.wxss 里有 .theme-sm / .theme-lg / .theme-xl 三档，按倍率给出各关键类的 rpx 绝对值，
       // 页面 root 挂上 themeClass 就生效。深色同理，也是 themeClass 上的 .theme-dark。

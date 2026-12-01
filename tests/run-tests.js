@@ -4169,10 +4169,10 @@ async function runRound22Tests() {
     '庆祝横幅渲染 + 分享战绩出口')
   ok(/\.mission-celebrate/.test(spkWxss22) && /calc\(30rpx \* var\(--fs, 1\) \* var\(--kid, 1\)\)/.test(spkWxss22),
     '庆祝横幅字号走 fs/kid 缩放')
-  // S22-12：星星改今日值（speaking.getToday().good），不再用生涯 totalCorrect
-  ok(/speaking\.getToday\(\)\.good/.test(spkSrc22), 'onShow 星星取今日 good')
+  // S22-12：星星改今日值（speaking.todayPeek().good，S24-14 起不再 clone 整张 daily），不再用生涯 totalCorrect
+  ok(/speaking\.todayPeek\(\)\.good/.test(spkSrc22), 'onShow 星星取今日 good')
   const rateBody22 = spkSrc22.slice(spkSrc22.indexOf('rate(e) {'), spkSrc22.indexOf('// F4：今日一句'))
-  ok(/speaking\.getToday\(\)\.good/.test(rateBody22) && !/stars \|\| 0\) \+ 1/.test(rateBody22),
+  ok(/speaking\.todayPeek\(\)\.good/.test(rateBody22) && !/stars \|\| 0\) \+ 1/.test(rateBody22),
     '答对后星星取权威今日值（不再内存 +1）')
   ok(/\[5, 10, 20\]\.indexOf\(todayGood\)/.test(rateBody22), '5/10/20 颗里程碑提示')
   ok(/今日 \{\{stars\}\} 颗星/.test(spkWxml22), '星星标签改「今日」（不再是「已得/生涯」）')
@@ -4268,7 +4268,8 @@ async function runRound22Tests() {
     '今日待练有撤销态与 undoKnown()')
   ok(/_undoSnap = snap/.test(todaySrc22) && /setTimeout\(\(\) =>/.test(todaySrc22),
     '标记前留快照，5 秒后自动收起撤销条')
-  ok(/sentenceProgress\.replaceAll\(all\)/.test(todaySrc22) && /storage\.writeProgressAll\(prog\)/.test(todaySrc22),
+  // S24-12 起单词侧不再整表重写，改 storage.setProgressItem 只写所在分片
+  ok(/sentenceProgress\.replaceAll\(all\)/.test(todaySrc22) && /storage\.setProgressItem\(/.test(todaySrc22),
     '撤销分别回写句子表与单词表')
   ok(/speaking\.importData\(d\)/.test(todaySrc22) && /d\.records = records/.test(todaySrc22),
     '撤销重点项走 speaking 整表回写')
@@ -4887,4 +4888,109 @@ async function runRound24Tests() {
     eq(nav10.length, 3, 'S24-10 回归：每页都要下发一次导航条颜色（原来第二页起顶栏回退成亮蓝）')
     ok(nav10.length === 3 && nav10[2].backgroundColor === '#262D3D', 'S24-10：第三页拿到的仍是深色导航条')
   })()
+  // ================= 第三批 S24-11 ~ S24-15（体积与性能） =================
+  // ---- S24-11 词库列式编码：键名只写一次 ----
+  const DATA_FILES24 = ['utils/words.en.js', 'utils/words.ja.js', 'utils/words.vi.js', 'utils/words.ko.js',
+    'utils/sentences.en.js', 'utils/sentences.ja.js', 'utils/sentences.vi.js', 'utils/sentences.ko.js']
+  DATA_FILES24.forEach(function (f) {
+    const src11 = R24(f)
+    ok(/const K = \[/.test(src11) && /const R = \[/.test(src11),
+      'S24-11：' + f + ' 改成列式编码（键名只写一次）')
+    ok(/function hydrate\(\)/.test(src11), 'S24-11：' + f + ' 有 hydrate，对外形状不变')
+  })
+  ok(/const K = \[/.test(R24('utils/words.en.js')) && /"ex2"/.test(R24('utils/words.en.js')),
+    'S24-11：英语词库的扩展字段（ex2/ex2c/col）也进了列头')
+  ;(function () {
+    const ja11 = require('../utils/words.ja').words
+    eq(ja11.length, 110, 'S24-11：日语词条数不变')
+    eq(ja11[0].id, 'ja_001', 'S24-11：hydrate 后字段原样（id）')
+    eq(ja11[0].word, 'こんにちは', 'S24-11：hydrate 后字段原样（word）')
+    eq(ja11[0].category, '问候', 'S24-11：hydrate 后字段原样（category）')
+    eq(Object.keys(ja11[0]).join(','), 'id,word,phonetic,meaning,example,exampleCn,category',
+      'S24-11：hydrate 的键序与旧写法一致（data.json 才能逐字节不变）')
+    const sen11 = require('../utils/sentences.ja')
+    eq(sen11.sentences.length, 100, 'S24-11：句子条数不变')
+    eq(sen11.sentences[0].text, 'こんにちは、はじめまして。', 'S24-11：句子字段原样')
+    ok(Array.isArray(sen11.dialogues) && sen11.dialogues.length === 8, 'S24-11：对话仍按对象存（嵌套结构不列式）')
+  })()
+
+  // ---- S24-12 撤销「会了」只写一个分片 ----
+  const storageSrc24b = R24('utils/storage.js')
+  ok(/function setProgressItem\(/.test(storageSrc24b), 'S24-12：storage 有「只写一个词」的入口')
+  const todaySrc24b = R24('pages/today/today.js')
+  const undoBody24 = todaySrc24b.slice(todaySrc24b.indexOf('undoKnown()'), todaySrc24b.indexOf('clearUndoTimer()'))
+  ok(!/writeProgressAll/.test(undoBody24), 'S24-12 回归：撤销不再整表重写 8 个分片')
+  ok(/setProgressItem\(/.test(undoBody24), 'S24-12：撤销改调 setProgressItem')
+  ;(function () {
+    const writes24 = []
+    const savedSet24 = global.wx.setStorageSync
+    global.wx.setStorageSync = function (k, v) { writes24.push(k) }
+    try {
+      storage24.review('en_907', 5)
+      storage24.flushAll()          // 先把 review 攒下的脏分片落掉，再开始数
+      writes24.length = 0
+      storage24.setProgressItem('en_907', null)
+      storage24.flushAll()
+      const shardWrites = writes24.filter(function (k) { return k.indexOf('lp_progress_v1_s') >= 0 })
+      eq(shardWrites.length, 1, 'S24-12 回归：撤销一个词只写它所在的那一片（原来写 8 片）')
+      eq(storage24.getProgress()['en_907'], undefined, 'S24-12：撤销后该词确实不在进度表里')
+    } finally {
+      global.wx.setStorageSync = savedSet24
+    }
+  })()
+
+  // ---- S24-13 分片视图缓存：评分不再全表扫描重建 ----
+  ok(/let _byShard/.test(storageSrc24b), 'S24-13：有分片视图缓存 _byShard')
+  ok(/function rebuildShards\(/.test(storageSrc24b), 'S24-13：有重建函数（加载/整表写入时用）')
+  ok(/function shardRebuildCount\(/.test(storageSrc24b), 'S24-13：暴露重建次数（诊断用，测试盯着它）')
+  ;(function () {
+    storage24.invalidate()
+    storage24.getProgress()          // 触发一次加载
+    const before13 = storage24.shardRebuildCount()
+    for (let i = 0; i < 5; i++) storage24.review('en_90' + i, 5)
+    const grew13 = storage24.shardRebuildCount() - before13
+    eq(grew13, 0, 'S24-13 回归：连续 5 次评分不该再重建分片视图（原来每次都全表扫一遍）')
+    eq(storage24.getProgress()['en_904'].level > 0, true, 'S24-13：评分结果仍然正确')
+    // S24-13 回归：新词第一次评「记得」必须是 level 1。
+    // 同日保护是从 dueAt 反推的，而新词 old.dueAt 默认 = Date.now() → 会被误判成「今天练过了」，
+    // 于是 level 永远停在 0、间隔永远是 1.2 天（这条断言就是抓这个的）。
+    const first13 = storage24.review('en_910', 5)
+    eq(first13.level, 1, 'S24-13 回归：新词首评 level 1（不能被同日保护吃掉）')
+    eq(storage24.review('en_911', 5).level, 1, 'S24-13：另一个新词同样从 1 起步')
+  })()
+
+  // ---- S24-14 三个「取一个数字却重建整表」 ----
+  const spSrc24 = R24('utils/speaking.js')
+  ok(/function todayPeek\(/.test(spSrc24), 'S24-14：speaking 有 todayPeek（不 clone 整张 daily）')
+  ok(/function focusIds\(/.test(spSrc24), 'S24-14：speaking 有 focusIds（不构造对象、不排序）')
+  const indexSrc24 = R24('pages/index/index.js')
+  ok(/speaking\.focusCount\(lang\)/.test(indexSrc24), 'S24-14：首页只要数字就用 focusCount(lang)')
+  ok(!/getFocusWords\(lang\)\.length/.test(indexSrc24), 'S24-14 回归：首页不再为了一个数字构造整套对象')
+  const speakSrc24b = R24('pages/speak/speak.js')
+  eq((speakSrc24b.match(/speaking\.getToday\(\)/g) || []).length, 0,
+    'S24-14 回归：口语页不再用 getToday()（每次都 clone 200 天整表）')
+  ok(/speaking\.todayPeek\(\)/.test(speakSrc24b), 'S24-14：口语页改用 todayPeek()')
+  const todoSrc24c = R24('utils/todo.js')
+  const countOnly24 = todoSrc24c.slice(todoSrc24c.indexOf('function countOnly('))
+  ok(!/speaking\.getFocusItems\(/.test(countOnly24), 'S24-14 回归：today 只数条数时不再构造重点对象')
+  ok(/speaking\.focusIds\(/.test(todoSrc24c), 'S24-14：today 改用 focusIds')
+  ;(function () {
+    const sp14 = require('../utils/speaking')
+    sp14.record('en_001', 0, 60)
+    sp14.record('ja_001', 0, 60)
+    eq(sp14.focusCount(), 2, 'S24-14：focusCount() 不带语种时数全部')
+    eq(sp14.focusCount('ja'), 1, 'S24-14 回归：focusCount(lang) 要按语种过滤（否则首页数字变大）')
+    const peek14 = sp14.todayPeek()
+    eq(peek14.count, sp14.getToday().count, 'S24-14：todayPeek 与 getToday 的数字一致')
+    eq(peek14.good, sp14.getToday().good, 'S24-14：todayPeek 的 good 一致')
+    ok(sp14.focusIds([{ id: 'en_001' }, { id: 'ja_001' }, { id: 'zz_9' }]).join(',') === 'en_001,ja_001',
+      'S24-14：focusIds 只回 id，顺序跟传入一致')
+  })()
+
+  // ---- S24-15 两处白捡 ----
+  const pc24 = JSON.parse(R24('project.config.json'))
+  const ignore24 = ((pc24.packOptions || {}).ignore || []).map(function (x) { return x.value })
+  ok(ignore24.indexOf('.github') >= 0, 'S24-15：.github 不再随包上传（CI 配置 4KB 白发给每个用户）')
+  ok(/\.github/.test(R24('tools/validate.js')), 'S24-15：validate 的排除口径同步加 .github')
+  ok(!/lp_theme_applied/.test(R24('app.js')), 'S24-15 回归：app.js 不再写没人读的 lp_theme_applied')
 }

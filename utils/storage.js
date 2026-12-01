@@ -95,15 +95,43 @@ const PROGRESS_SHARDS = progressKeys.SHARDS
 const shardIndexOf = progressKeys.shardIndexOf
 const shardKeyAt = progressKeys.shardKeyAt
 let _progress = null            // 合并视图（null 表示还没从分片加载）
-// 取某一片的当前内容（值仍是 _progress 里的同一批对象引用，改了会一起变）
-function shardSliceOf(index) {
-  const out = {}
+// S24-13：分片视图缓存。以前 shardSliceOf(index) 每次都 Object.keys(_progress) 全表扫一遍
+// 再按哈希挑出属于这一片的 id —— 800 词时一次评分要扫 800 次、连评分十张就是 8000 次哈希。
+// 现在维护一份「每片一个对象」的视图，加载/整表写入时重建一次，之后评分只改一个键。
+let _byShard = null
+let _rebuildCount = 0
+function rebuildShards() {
+  const out = new Array(PROGRESS_SHARDS)
+  for (let i = 0; i < PROGRESS_SHARDS; i++) out[i] = {}
   const ids = Object.keys(_progress || {})
   for (let i = 0; i < ids.length; i++) {
-    if (shardIndexOf(ids[i]) === index) out[ids[i]] = _progress[ids[i]]
+    const id = ids[i]
+    out[shardIndexOf(id)][id] = _progress[id]
   }
+  _byShard = out
+  _rebuildCount += 1
   return out
 }
+// 取某一片的当前内容（值仍是 _progress 里的同一批对象引用，改了会一起变）
+function shardSliceOf(index) {
+  if (!_byShard) rebuildShards()
+  return _byShard[index] || {}
+}
+// 只改一个词时同步维护分片视图，避免为了拿一片而重建整张视图
+function putItem(wordId, value) {
+  if (!_progress) loadProgress()
+  _progress[wordId] = value
+  if (!_byShard) rebuildShards()
+  else _byShard[shardIndexOf(wordId)][wordId] = value
+}
+function dropItem(wordId) {
+  if (!_progress) loadProgress()
+  delete _progress[wordId]
+  if (!_byShard) rebuildShards()
+  else delete _byShard[shardIndexOf(wordId)][wordId]
+}
+// 诊断用：重建了几次分片视图（测试盯着它，热路径上不该增长）
+function shardRebuildCount() { return _rebuildCount }
 // 不走 _cache 直读：分片只在启动时读一次，没必要在缓存里留一份 31KB 的副本
 function readPlain(key, fallback) {
   try {
@@ -114,6 +142,7 @@ function readPlain(key, fallback) {
 // 把整张表写成分片（导入、老数据迁移用；热路径走 writeDeferred 只写单片）
 function writeProgressAll(map) {
   _progress = map || {}
+  _byShard = null          // S24-13：整表换了，分片视图跟着重建
   for (let i = 0; i < PROGRESS_SHARDS; i++) {
     const slice = shardSliceOf(i)
     if (Object.keys(slice).length) write(shardKeyAt(i), slice)
@@ -189,10 +218,12 @@ function loadProgress() {
   if (legacy && typeof legacy === 'object') {
     Object.assign(merged, legacy)
     _progress = merged
+    _byShard = null
     writeProgressAll(merged)
     return _progress
   }
   _progress = merged
+  rebuildShards()       // S24-13：加载时就把分片视图建好，之后每次评分只改一个键
   if (shardSeen) {
     // 只在这一条路径上清洗：磁盘上确实有分片 = 有历史数据要收拾。
     // 清掉了就把清洗后的分片写回去，否则下次启动又洗一遍（白跑一次 Object.keys）。
@@ -308,6 +339,7 @@ function invalidate() {
   try { require('./sentence-progress').invalidate() } catch (e) {}
   Object.keys(_cache).forEach(function (k) { delete _cache[k] })
   _progress = null      // 分片的合并视图一并作废，下次读会重新加载
+  _byShard = null
   _initedFor = ''
 }
 
@@ -627,7 +659,7 @@ function markKnown(wordId) {
   p.level = 5
   p.known = true
   p.dueAt = Date.now() + KNOWN_AHEAD_DAYS * 24 * 3600 * 1000
-  prog[wordId] = p
+  putItem(wordId, p)
 
   // 进度仍然只写改动所在的那一片（与 review 同一条热路径策略）
   const shard = shardIndexOf(wordId)
@@ -656,7 +688,7 @@ function restoreKnown() {
   for (let i = 0; i < ids.length; i++) {
     const id = ids[i]
     if (prog[id]) {
-      delete prog[id]
+      dropItem(id)
       touched[shardIndexOf(id)] = true
     }
   }
@@ -678,6 +710,19 @@ function restoreKnown() {
   return ids.length
 }
 
+// S24-12：只改一个词的进度（今日页撤销「✓ 会了」用）。
+// 以前撤销走 getProgress()（整表克隆）+ writeProgressAll()（8 片全写）= 8 次同步写、31.6KB，
+// 而单卡评分只要 3 次写、4.3KB —— 撤销一个词比评一次分还贵 7.4 倍。
+// value 传 null 表示「这个词不该有进度」（撤销误标 / 撤销「早就认识」）。
+function setProgressItem(wordId, value) {
+  if (!wordId) return false
+  if (value == null) dropItem(wordId)
+  else putItem(wordId, Object.assign({}, value))
+  const shard = shardIndexOf(wordId)
+  writeDeferred(shardKeyAt(shard), shardSliceOf(shard))
+  return true
+}
+
 // 复习打分：quality 0=不记得 3=模糊 5=记得（兼容口语三档 0/1/2）
 // 错词本毕业（第十二轮）：lapses 以前只增不减，答错一次就永远挂在错词本里，
 // 答对 20 次也出不来，用久了错词本等于「所有曾经错过的词」。
@@ -689,7 +734,7 @@ function clearLapse(wordId) {
   const p = prog[wordId]
   if (!p || !(p.lapses > 0)) return 0
   const next = Object.assign({}, p, { lapses: p.lapses - 1 })
-  prog[wordId] = next
+  putItem(wordId, next)
   const shard = shardIndexOf(wordId)
   writeDeferred(shardKeyAt(shard), shardSliceOf(shard))
   return next.lapses
@@ -715,7 +760,10 @@ function review(wordId, quality, opts) {
   // 「自评只算八成」的折扣对单词永久失效（句子侧 utils/sentence-progress.js 一直在传）。
   // 同日判断连 review 的时间都没有，只能从 dueAt 反推：上一次到期就在今天 = 今天已经练过。
   const o = opts || {}
-  const sameDay = o.sameDay != null ? !!o.sameDay : (old.dueAt > 0 && todayKey(new Date(old.dueAt)) === tk)
+  // 单词侧没有存「上次复习时间」，用 dueAt - intervalDays 反推；
+  // 新词（reps 0）一定不是同日，否则第一次评分就被 sameDay 拦成 level 0（S24-13 的测试抓到的）。
+  const lastAt = (old.reps > 0 && old.intervalDays > 0) ? old.dueAt - old.intervalDays * fsrs.DAY : 0
+  const sameDay = o.sameDay != null ? !!o.sameDay : (lastAt > 0 && todayKey(new Date(lastAt)) === tk)
   const sched = fsrs.schedule(old, quality, { weight: o.weight, sameDay: sameDay })
   p.level = sched.level
   p.ef = sched.ef
@@ -730,7 +778,7 @@ function review(wordId, quality, opts) {
   // 于是「上次间隔几天」这个信息永久丢失，同日再练无法按前次外推。
   p.intervalDays = sched.intervalDays
   p.dueAt = fsrs.dueAt(sched.intervalDays)
-  prog[wordId] = p
+  putItem(wordId, p)
 
   // 累计统计
   stats.totalReviews += 1
@@ -970,7 +1018,7 @@ module.exports = {
   getRoundLast, setRoundLast,
   getCustomItems, addCustomItems, removeCustomItem, clearCustomItems, CUSTOM_MAX,
   getProgress, getStats, getDaily, getDueWords, getNewWords, getToday,
-  review, quizAnswer, getMasteredCount, INTERVALS, clearLapse,
+  review, quizAnswer, getMasteredCount, INTERVALS, clearLapse, setProgressItem, shardRebuildCount,
   markKnown, getKnownIds, restoreKnown, KNOWN_AHEAD_DAYS,
   exportData, importData, migrateProgress, invalidate, flush,
   peek, progressPeek, retryPending, enqueueHint: _enqueueHint, FLUSH_DELAY, flushAll, PROGRESS_SHARDS, writeProgressAll
