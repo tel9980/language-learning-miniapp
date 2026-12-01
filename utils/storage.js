@@ -765,6 +765,28 @@ function clearLapse(wordId) {
   return next.lapses
 }
 
+// 第三十一轮 S31-2：连续打卡的口径原先只写在 review() 里 —— 只有「复习单词」才算打卡。
+// 孩子只练口语、或者新用户第一轮做测验/听写（未学过的词走 quizAnswer）时，
+// 今日统计里明明有练习次数，连续天数却停在 0，徽章「坚持一周」和排行榜也永远是 0 天。
+// 现在把这一句抽出来，review / quizAnswer / 句子复习三处共用。
+function applyStreak(stats, tk) {
+  if (!stats || stats.lastActive === tk) return false
+  const y = new Date(tk + 'T00:00:00'); y.setDate(y.getDate() - 1)
+  stats.streak = (stats.lastActive === todayKey(y)) ? (stats.streak || 0) + 1 : 1
+  stats.lastActive = tk
+  if (!stats.firstDay) stats.firstDay = tk
+  return true
+}
+
+// 给别的模块用（句子复习、口语页）—— 它们不写这张统计表，但练习同样要算打卡。
+function touchStreak() {
+  const stats = getStats()
+  const tk = todayKey()
+  if (!applyStreak(stats, tk)) return false
+  writeDeferred(KEY_STATS, stats)
+  return true
+}
+
 function review(wordId, quality, opts) {
   // S24-3 兜底：今日页的合成行（'s_xxx' / 'f_xxx' / 'w_xxx' / 's_more'）不是真词条。
   // 以前 knownItem 拿它直接 review → 进度表里凭空长出一条 level 5、dueAt +180 天的假词，
@@ -812,13 +834,8 @@ function review(wordId, quality, opts) {
   if (sched.quality >= 1) stats.totalCorrect += 1
   if (sched.quality >= 1 && old.reps === 0) stats.totalLearned += 1
 
-  // 连续打卡
-  if (stats.lastActive !== tk) {
-    const y = new Date(tk + 'T00:00:00'); y.setDate(y.getDate() - 1)
-    stats.streak = (stats.lastActive === todayKey(y)) ? stats.streak + 1 : 1
-    stats.lastActive = tk
-    if (!stats.firstDay) stats.firstDay = tk
-  }
+  // 连续打卡（S31-2：口径收进 applyStreak，测验与句子也走它）
+  applyStreak(stats, tk)
 
   // 当日统计
   const d = daily[tk] || { learned: 0, reviewed: 0, correct: 0, total: 0 }
@@ -845,6 +862,8 @@ function quizAnswer(correct) {
   const tk = todayKey()
   stats.totalReviews += 1
   if (correct) stats.totalCorrect += 1
+  // S31-2：做一道题也是练习，同样点亮当天（以前只有复习单词才算）
+  applyStreak(stats, tk)
   const d = daily[tk] || { learned: 0, reviewed: 0, correct: 0, total: 0 }
   d.total += 1
   if (correct) d.correct += 1
@@ -1092,5 +1111,7 @@ module.exports = {
   markKnown, getKnownIds, restoreKnown, KNOWN_AHEAD_DAYS,
   exportData, importData, migrateProgress, invalidate, flush,
   todayProgress, newWordTarget, getLeechWords, LEECH_LAPSES: fsrs.LEECH_LAPSES,
-  peek, progressPeek, retryPending, enqueueHint: _enqueueHint, FLUSH_DELAY, flushAll, PROGRESS_SHARDS, writeProgressAll
+  peek, progressPeek, retryPending, enqueueHint: _enqueueHint, FLUSH_DELAY, flushAll, PROGRESS_SHARDS, writeProgressAll,
+  // S31-2：句子复习 / 口语页打卡用（它们不写统计表，但练习要算）
+  touchStreak: touchStreak
 }

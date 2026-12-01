@@ -20,6 +20,11 @@ const { getWords } = require('./words')
 
 // 清单里最多直接列出 10 条到期句子，超出的补一条「还有 N 条」
 const SENT_SHOW_MAX = 10
+// 第三十一轮 S31-1：到期词同样要封顶。句子这栏早就限了 10 条，词那栏一直是一个没限的
+// forEach —— 三个月没练的人 540 个到期就是 540 行清单（实测 todo.build 4ms、540 项）。
+// 而且它按词库顺序扫，列出来的前几十条是字母序，最该先复习的（逾期最久）反而在后面。
+// 现在走 getDueWords（已按 dueAt 升序）并封顶 40 条，剩下的一条行内出口指到「待复习」。
+const DUE_SHOW_MAX = 40
 
 // 同一个词可能既到期、又答错过，于是同时进「到期」和「错词」两栏。
 // 按优先级只留一条：到期 > 错词 > 口语重点 > 句子。
@@ -37,15 +42,25 @@ function build(lang, isKid) {
   const items = []
 
   // 1) FSRS 到期词（学过且 dueAt<=now）
-  words.forEach(function (w) {
-    const p = prog[w.id]
-    if (p && p.dueAt <= now) {
-      items.push({
-        id: w.id, say: w.word, sayId: w.id, label: w.word, sub: w.meaning,
-        type: 'due', typeName: '复习', target: '/pages/learn/learn?mode=due'
-      })
-    }
+  //    顺序走 storage.getDueWords（按到期时间升序，逾期最久的排最前），但这里已经算好了
+  //    适龄过滤后的 words 集合，所以再按 id 收一遍，儿童档案不会从这栏漏出考试词。
+  const allowIds = {}
+  words.forEach(function (w) { allowIds[w.id] = true })
+  const dueAll = storage.getDueWords(lang).filter(function (w) { return allowIds[w.id] })
+  dueAll.slice(0, DUE_SHOW_MAX).forEach(function (w) {
+    items.push({
+      id: w.id, say: w.word, sayId: w.id, label: w.word, sub: w.meaning,
+      type: 'due', typeName: '复习', target: '/pages/learn/learn?mode=due'
+    })
   })
+  const dueRest = dueAll.length - Math.min(dueAll.length, DUE_SHOW_MAX)
+  if (dueRest > 0) {
+    items.push({
+      id: 'due_more', say: '', sayId: '', label: '还有 ' + dueRest + ' 个到期词',
+      sub: '去「待复习」按批做，每批 ' + (storage.DUE_BATCH || 60) + ' 个',
+      type: 'duemore', typeName: '复习', target: '/pages/learn/learn?mode=due'
+    })
+  }
 
   // 2) 句子到期复习（句子/台词有自己的调度表，见 utils/sentence-progress.js）
   //    只把「练过且到点」的句子放进来，没练过的句子不刷屏。
@@ -121,7 +136,10 @@ function build(lang, isKid) {
   return {
     items: list,
     total: list.length,
+    // dueCount 是「清单里有几行到期」，封顶后最多 40；dueTotal 才是真的有几个词到期。
+    // 页面上「待复习 540」这个数字要的是后者，否则三个月回来的人会看到「待复习 40」。
     dueCount: dueCount,
+    dueTotal: dueAll.length,
     wrongCount: wrongCount,
     focusCount: focusCount,
     sentDueCount: sentDue.length,

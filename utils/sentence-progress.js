@@ -104,6 +104,9 @@ function review(id, quality, from) {
   }
   map[id] = p
   schedule()
+  // S31-2：练句子也算当天打卡（以前只有复习单词才会写 lastActive/streak）。
+  // 用 try 兜住：句子调度是独立模块，不能因为统计表写不进去就把评分丢掉。
+  try { require('./storage').touchStreak() } catch (e) { /* 打卡失败不影响本次评分 */ }
   return p
 }
 

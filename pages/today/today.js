@@ -57,7 +57,8 @@ Page({
     this._pager.reset(r.items.length)
     this.setData({
       items: this._pager.slice(r.items), total: r.total, hasMore: this._pager.hasMore,
-      dueCount: r.dueCount, focusCount: r.focusCount, wrongCount: r.wrongCount,
+      // S31-1：到期词在清单里封顶 40 行，但「待复习」这个数字要报真实总量
+      dueCount: r.dueTotal != null ? r.dueTotal : r.dueCount, focusCount: r.focusCount, wrongCount: r.wrongCount,
       sentDueCount: r.sentDueCount,
       allDone: r.allDone, started: r.started
     })
@@ -177,7 +178,8 @@ Page({
   // 点单项跳到对应练习页（tabBar 页走 switchTab + 意图传参）
   goItem(e) {
     const type = e.currentTarget.dataset.type
-    if (type === 'due') return this.goLearn()
+    // S31-1：到期词封顶后多出来的那一行，点它要去「待复习」，不能掉到最后那行的错词本
+    if (type === 'due' || type === 'duemore') return this.goLearn()
     if (type === 'focus') return this.goSpeak()
     if (type === 'sent' || type === 'sentmore') return this.goSpeakDue()
     nav.go('/pages/wrong/wrong')

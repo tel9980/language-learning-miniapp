@@ -133,7 +133,8 @@ Page({
     // 不折叠既有入口（那会改动导航结构、动到老用户的肌肉记忆）。
     let nextStep = null
     if (dueCount > 0) {
-      nextStep = { icon: '📚', text: '有 ' + dueCount + ' 个词到期了，先复习一轮最划算', btn: '去复习', action: 'learn' }
+      // S31-1：到期数是总量，但「待复习」一次只做 DUE_BATCH 个，文案别再说「一轮」
+      nextStep = { icon: '📚', text: '有 ' + dueCount + ' 个词到期了，先做一批（' + (storage.DUE_BATCH || 60) + ' 个）最划算', btn: '去复习', action: 'learn' }
     } else if (focusCount > 0) {
       nextStep = { icon: '🗣', text: '今天的 ' + focusCount + ' 个口语重点还没过', btn: '去跟读', action: 'speak' }
     } else if (todoCount > 0) {

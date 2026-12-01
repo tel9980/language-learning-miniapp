@@ -1070,7 +1070,7 @@ recordings.save('wxfile://tmp_abc.mp3', { label: 'hi' }).then((entry) => {
 }).then((entry) => {
   eq(entry, null, 'save resolves null when saveFile fails and nothing can be freed')
   return runExtraTests()
-}).then(() => runTailTests()).then(() => runSmokeTests()).then(() => runRound20Tests()).then(() => runKidArtTests()).then(() => runRound22Tests()).then(() => runRound23Tests()).then(() => runRound24Tests()).then(() => runRound25Tests()).then(() => runRound25bTests()).then(() => runRound26Tests()).then(() => runRound27Tests()).then(() => runRound28Tests()).then(() => runRound29Tests()).then(() => runRound29bTests()).then(() => runRound30Tests()).then(() => {
+}).then(() => runTailTests()).then(() => runSmokeTests()).then(() => runRound20Tests()).then(() => runKidArtTests()).then(() => runRound22Tests()).then(() => runRound23Tests()).then(() => runRound24Tests()).then(() => runRound25Tests()).then(() => runRound25bTests()).then(() => runRound26Tests()).then(() => runRound27Tests()).then(() => runRound28Tests()).then(() => runRound29Tests()).then(() => runRound29bTests()).then(() => runRound30Tests()).then(() => runRound31Tests()).then(() => {
   console.log(`\n单元测试结果：${pass} 通过 / ${fail} 失败`)
   if (fail) {
     failures.forEach(f => console.log('  ✗ ' + f))
@@ -5933,4 +5933,78 @@ async function runRound30Tests() {
   ok(/showAll\(\)/.test(frJs30), 'S30-3 录音墙要能一键「看全家」（否则进来就被筛住出不去）')
   const frWxml30 = R30('pages/family-recordings/family-recordings.wxml')
   ok(/只看 \{\{onlyOwnerName\}\}/.test(frWxml30), 'S30-3 录音墙要显示「只看 X 的录音」提示条')
+}
+
+// ===== 第三十一轮：三个月回来的人（大批量到期 / 顽固词 / 断签） =====
+async function runRound31Tests() {
+  const fs31 = require('fs')
+  const R31 = function (p) { return fs31.readFileSync(__dirname + '/../' + p, 'utf8') }
+  const todoSrc31 = R31('utils/todo.js')
+  const todayJs31 = R31('pages/today/today.js')
+  const stSrc31 = R31('utils/storage.js')
+  const spSrc31 = R31('utils/sentence-progress.js')
+  const idxJs31 = R31('pages/index/index.js')
+
+  // ---- S31-1 今日清单：到期词封顶 + 按到期时间排 ----
+  ok(/const DUE_SHOW_MAX = \d+/.test(todoSrc31), 'S31-1 到期词要有封顶常量（句子那栏早有 SENT_SHOW_MAX）')
+  ok(/storage\.getDueWords\(lang\)/.test(todoSrc31),
+    'S31-1 到期词走 getDueWords（已按 dueAt 升序），不再按词库顺序扫全表')
+
+  const todoMod31 = require('../utils/todo')
+  const storageMod31 = require('../utils/storage')
+  const wordsMod31 = require('../utils/words')
+  const lib31 = wordsMod31.getWords('en')
+  const fakeDue31 = lib31.slice(0, 60).slice().reverse()   // 故意倒序，验证不被重排
+  const origDue31 = storageMod31.getDueWords
+  storageMod31.getDueWords = function () { return fakeDue31 }
+  let built31 = null
+  try { built31 = todoMod31.build('en', false) } finally { storageMod31.getDueWords = origDue31 }
+  eq(built31.dueTotal, 60, 'S31-1 dueTotal 报真实到期总数（60）')
+  eq(built31.dueCount, 40, 'S31-1 清单里只列 40 行到期')
+  const dueRows31 = built31.items.filter(function (x) { return x.type === 'due' })
+  eq(dueRows31.length, 40, 'S31-1 60 个到期只列 40 行')
+  eq(built31.items[0].id, fakeDue31[0].id, 'S31-1 第一行是 getDueWords 给的第一个（逾期最久）')
+  const more31 = built31.items.filter(function (x) { return x.type === 'duemore' })
+  eq(more31.length, 1, 'S31-1 多出来的是一条 duemore 行')
+  const last31 = more31[0] || {}
+  ok(/还有 20 个到期词/.test(last31.label), 'S31-1 溢出文案报剩余数（20）')
+  ok(/按批做/.test(last31.sub), 'S31-1 溢出行的副标题指出「按批做」')
+
+  ok(/dueCount: r\.dueTotal != null \? r\.dueTotal : r\.dueCount/.test(todayJs31),
+    'S31-1 今日页「待复习」数字用 dueTotal，不能只报封顶后的 40')
+  ok(/type === 'duemore'/.test(todayJs31),
+    'S31-1 duemore 行点进去要去待复习（否则掉进最后那行的错词本）')
+  ok(/先做一批/.test(idxJs31), 'S31-1 首页文案说明一次只做一批，不再说「一轮」')
+
+  // ---- S31-2 打卡口径：测验 / 句子也算 ----
+  ok(/function applyStreak\(stats, tk\)/.test(stSrc31), 'S31-2 打卡逻辑抽成 applyStreak')
+  ok((stSrc31.match(/applyStreak\(stats, tk\)/g) || []).length >= 2,
+    'S31-2 review 与 quizAnswer 都走 applyStreak')
+  ok(/touchStreak: touchStreak/.test(stSrc31), 'S31-2 导出 touchStreak 给别的模块用')
+  ok(/require\('\.\/storage'\)\.touchStreak\(\)/.test(spSrc31),
+    'S31-2 练句子也要点亮当天（以前只有复习单词算打卡）')
+
+  // 行为：昨天 streak 3 → 今天练一句句子 → 4
+  const d31 = new Date(); d31.setDate(d31.getDate() - 1)
+  const yk31 = d31.getFullYear() + '-' + String(d31.getMonth() + 1).padStart(2, '0') + '-' + String(d31.getDate()).padStart(2, '0')
+  const now31 = new Date()
+  const tk31 = now31.getFullYear() + '-' + String(now31.getMonth() + 1).padStart(2, '0') + '-' + String(now31.getDate()).padStart(2, '0')
+  const statsKey31 = require('../utils/profile').nsKey('lp_stats_v1')
+  // 先把前面几轮攒下的待落盘值写完，再注入，否则 inject 完会被旧的脏值盖回去
+  storageMod31.flush()
+  storageMod31.invalidate()
+  const snapshot31 = global.wx.getStorageSync(statsKey31)
+  global.wx.setStorageSync(statsKey31, JSON.stringify({ totalLearned: 5, totalReviews: 5, totalCorrect: 5, streak: 3, lastActive: yk31, firstDay: '2026-01-01' }))
+  storageMod31.init()
+  const spMod31 = require('../utils/sentence-progress')
+  spMod31.invalidate()
+  spMod31.review('st_s031', 5, 'speak')
+  // 不 flushAll：writeDeferred 会立刻更新内存里的 stats，flush 反而会把注入值落盘顺序搞乱
+  const st31 = storageMod31.getStats()
+  eq(st31.streak, 4, 'S31-2 昨天连签 3 天 + 今天练句子 = 4 天')
+  eq(st31.lastActive, tk31, 'S31-2 lastActive 更新到今天')
+  // 还原，别把后面的用例带脏
+  if (snapshot31) global.wx.setStorageSync(statsKey31, snapshot31)
+  else global.wx.removeStorageSync(statsKey31)
+  storageMod31.invalidate(); storageMod31.init()
 }
