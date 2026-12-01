@@ -43,6 +43,8 @@ function boot(opts) {
     ai.calls = ai.calls || []
     w.request = function (o) {
       ai.calls.push({ url: o.url, data: o.data })
+      // 有些机型/弱网下请求根本不回调 —— 对练必须靠自己的兜底把它收起来
+      if (ai.silent) return
       // 异步回调：真机也不会同步回来，同步回调会把「先 setData 再等」的顺序掩盖掉
       setTimeout(function () {
         if (ai.fail) { if (o.fail) o.fail({ errMsg: 'request:fail timeout' }); return }
@@ -391,6 +393,57 @@ async function main() {
     env.restore()
   } catch (e) {
     problems.push('场景 9（A-B 复读）自身出错: ' + e.message)
+  }
+
+  // ── 场景 10：没同意声纹就点话筒 → 只弹协议，不能偷偷开麦 ────────────────
+  try {
+    const env = boot({ record: true, ai: { data: { ok: true, text: 'x', translation: 'y' } } })
+    const storage = require('../utils/storage')
+    storage.setLang('en')
+    // 刻意不 setVoiceprintAgreed：新用户第一次点话筒就是这个状态
+    const speak = loadPage('pages/speak/speak')
+    speak.toggleTrain()
+    speak.trainTap()
+    check(env.rec.started === 0, '声纹：没同意前点话筒不录音（recorder.start 仍是 0）')
+    check(speak.data.trainRecording === false, '声纹：界面也不进「正在听你说」')
+    const modal = env.calls.modal.filter(function (m) { return /声纹|同意/.test((m.content || '') + (m.title || '')) })[0]
+    check(!!modal, '声纹：弹出了同意说明（' + (modal ? modal.title : '没弹') + '）')
+    check(!!modal && modal.confirmText === '看协议', '声纹：按钮是「看协议」而不是「确定」')
+    if (modal && modal.success) modal.success({ confirm: true })
+    check((env.calls.nav || []).some(function (n) { return /pages\/voiceprint\/voiceprint/.test(n.url || '') }),
+      '声纹：点「看协议」真的跳到协议页')
+    env.restore()
+  } catch (e) {
+    problems.push('场景 10（声纹拦截）自身出错: ' + e.message)
+  }
+
+  // ── 场景 11：AI 一直不回话 → 15 秒兜底要自己把转圈收起来 ──────────────
+  try {
+    const env = boot({ record: true, ai: { silent: true, data: { ok: true } } })
+    const storage = require('../utils/storage')
+    storage.setLang('en')
+    storage.setVoiceprintAgreed(true)
+    const speak = loadPage('pages/speak/speak')
+    speak.toggleTrain()
+    // 把页面定时器换成可手动触发的：真等 15 秒既慢又不稳
+    const timers = []
+    speak.later = function (fn, ms) { timers.push({ fn: fn, ms: ms }); return timers.length }
+    speak.trainTap()
+    speak.trainTap()
+    await new Promise(function (r) { setTimeout(r, 60) })
+    check(speak.data.trainBusy === true,
+      '兜底：请求挂住时界面确实在转圈（trainBusy=true）—— 这才需要兜底')
+    const guard = timers.filter(function (t) { return t.ms >= 10000 })[0]
+    check(!!guard, '兜底：注册了一个 ≥10s 的兜底定时器（' + (guard ? guard.ms : '没有') + 'ms）')
+    if (guard) guard.fn()
+    check(speak.data.trainBusy === false, '兜底：到点后转圈自己收起，不会永久占着按钮')
+    check(/没回话/.test(speak.data.trainErr || ''), '兜底：给出「AI 一直没回话，再点一次试试」（' + speak.data.trainErr + '）')
+    // 收起之后还能再点一次话筒（否则用户只能杀进程）
+    speak.trainTap()
+    check(env.rec.started === 2, '兜底：收起后能再点话筒重试（recorder.start=' + env.rec.started + '）')
+    env.restore()
+  } catch (e) {
+    problems.push('场景 11（对练兜底）自身出错: ' + e.message)
   }
 
   if (process.env.INTERACT_VERBOSE) steps.forEach(function (s) { console.log(s) })

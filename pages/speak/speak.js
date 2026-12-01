@@ -19,6 +19,7 @@ const session = require('../../utils/speak-session')
 const shadowTip = require('../../utils/shadow-tip')
 const mic = require('../../utils/mic')
 const translate = require('../../utils/translate')
+const speakTrain = require('../../utils/speak-train')
 const pageTimers = require('../../utils/page-timers')
 const screen = require('../../utils/screen')
 const logger = require('../../utils/logger')
@@ -41,7 +42,7 @@ const SCORE_TIMEOUT = 12000
 // 有些机型根本不回调 —— aiLoading / trainBusy / comparing 就永久占着按钮，
 // 用户只能杀进程重进。这里给一层页面级看门狗，到点强行复位。
 // 用 this.later() 而不是裸 setTimeout：pageTimers 会在 onHide 一起清掉。
-const BUSY_TIMEOUT = 15000
+const BUSY_TIMEOUT = speakTrain.BUSY_TIMEOUT
 
 // 跟读模式：word=单词 | sentence=句子 | dialogue=情景对话 | custom=自建素材
 Page({
@@ -1003,17 +1004,8 @@ Page({
 
   // 主动式 AI 人设（Immergo 的轻量化）：给当前场景配一个说话的人，
   // 让对练从「翻译器」变成「跟一个具体的人聊天」。按场景关键词映射，本地完成。
-  _personaFor(scene) {
-    const name = String(scene || '')
-    if (/咖啡|点餐|餐厅|点菜|cafe|restaurant/i.test(name)) return '咖啡店店员，热情，会推荐今日特饮'
-    if (/问路|方向|station|问.*路/i.test(name)) return '路口热心的本地人，指路清楚但爱聊两句'
-    if (/购物|退货|shopping/i.test(name)) return '商店店员，耐心，会问要不要帮忙'
-    if (/机场|旅行|flight|check.?in/i.test(name)) return '机场值机柜台工作人员，效率很高'
-    if (/看医生|就医|doctor/i.test(name)) return '医生，语气温和，会追问症状'
-    if (/预约|电话|appointment/i.test(name)) return '前台接待，礼貌，会确认时间'
-    if (/见面|介绍|meet/i.test(name)) return '刚认识的新朋友，友好，爱追问'
-    return '友好的口语陪练，会顺着我的话往下聊'
-  },
+  // 人设映射在 utils/speak-train.js —— 纯字符串到字符串，抽出去才能单独测
+  _personaFor(scene) { return speakTrain.personaFor(scene) },
 
   trainTap() {
     if (this.data.trainBusy) return
@@ -1061,15 +1053,14 @@ Page({
     }).then(function (res) {
       if (!that._alive()) return
       if (!res.ok) {
-        that.setData({ trainBusy: false, trainErr: res.message || translate.explain(res.error) })
+        that.setData({ trainBusy: false, trainErr: speakTrain.errText(res, translate.explain) })
         return
       }
-      const entry = { user: res.text || '', ai: res.translation || '' }
-      // 只留最近 6 轮（Worker 侧也截 6 轮，两边对齐，别让包越滚越大）
-      const history = that.data.trainHistory.concat([entry]).slice(-6)
+      // 历史只留最近 6 轮（Worker 侧也截 6 轮，两边对齐）—— 截断在 speak-train 里，能单测
+      const history = speakTrain.appendHistory(that.data.trainHistory, speakTrain.entryOf(res))
       that.setData({
         trainBusy: false, trainErr: '',
-        trainResult: { text: res.text, translation: res.translation, note: res.note || '' },
+        trainResult: speakTrain.resultOf(res),
         trainHistory: history
       })
       // 拿到就念一遍：学会说之前先听清楚怎么说

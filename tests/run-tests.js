@@ -1070,7 +1070,7 @@ recordings.save('wxfile://tmp_abc.mp3', { label: 'hi' }).then((entry) => {
 }).then((entry) => {
   eq(entry, null, 'save resolves null when saveFile fails and nothing can be freed')
   return runExtraTests()
-}).then(() => runTailTests()).then(() => runSmokeTests()).then(() => runRound20Tests()).then(() => runKidArtTests()).then(() => runRound22Tests()).then(() => runRound23Tests()).then(() => runRound24Tests()).then(() => runRound25Tests()).then(() => runRound25bTests()).then(() => runRound26Tests()).then(() => runRound27Tests()).then(() => runRound28Tests()).then(() => runRound29Tests()).then(() => runRound29bTests()).then(() => runRound30Tests()).then(() => runRound31Tests()).then(() => runRound32Tests()).then(() => runRound33Tests()).then(() => runRound34Tests()).then(() => runRound35Tests()).then(() => runRound36Tests()).then(() => runRound37Tests()).then(() => runRound38Tests()).then(() => {
+}).then(() => runTailTests()).then(() => runSmokeTests()).then(() => runRound20Tests()).then(() => runKidArtTests()).then(() => runRound22Tests()).then(() => runRound23Tests()).then(() => runRound24Tests()).then(() => runRound25Tests()).then(() => runRound25bTests()).then(() => runRound26Tests()).then(() => runRound27Tests()).then(() => runRound28Tests()).then(() => runRound29Tests()).then(() => runRound29bTests()).then(() => runRound30Tests()).then(() => runRound31Tests()).then(() => runRound32Tests()).then(() => runRound33Tests()).then(() => runRound34Tests()).then(() => runRound35Tests()).then(() => runRound36Tests()).then(() => runRound37Tests()).then(() => runRound38Tests()).then(() => runRound39Tests()).then(() => {
   console.log(`\n单元测试结果：${pass} 通过 / ${fail} 失败`)
   if (fail) {
     failures.forEach(f => console.log('  ✗ ' + f))
@@ -6518,4 +6518,65 @@ async function runRound38Tests() {
   eq(code38, 0, 'S38-3 交互脚本正常退出')
   eq(probs38.length, 0, 'S38-3 九个交互场景全部通过（失败：' + probs38.join(' | ') + '）')
   ok(Number(steps38) >= 78, 'S38-3 交互脚本跑了 ' + steps38 + ' 步（≥78）')
+}
+
+// ===== 第三十九轮：对练逻辑抽成模块 + 声纹拦截与兜底进脚本 =====
+async function runRound39Tests() {
+  const fs39 = require('fs')
+  const cp39 = require('child_process')
+  const R39 = function (p) { return fs39.readFileSync(__dirname + '/../' + p, 'utf8') }
+  const speak39 = R39('pages/speak/speak.js')
+  const inter39 = R39('tests/interact.js')
+  const st39 = require('../utils/speak-train')
+
+  // 1) 模块接口与纯函数
+  eq(st39.BUSY_TIMEOUT, 15000, 'S39-1 兜底时长仍是 15 秒')
+  eq(st39.HISTORY_KEEP, 6, 'S39-1 历史只留 6 轮（与 Worker 侧对齐）')
+  ok(/咖啡店店员/.test(st39.personaFor('咖啡点单')), 'S39-1 人设：咖啡场景给的是店员')
+  ok(/医生/.test(st39.personaFor('看医生')), 'S39-1 人设：就医场景给的是医生')
+  ok(/友好的口语陪练/.test(st39.personaFor('随便聊聊')), 'S39-1 人设：认不出来的场景给通用陪练')
+  const h39 = []
+  for (let i = 0; i < 9; i++) h39.push({ user: 'u' + i, ai: 'a' + i })
+  const capped39 = st39.appendHistory(h39, { user: 'u9', ai: 'a9' })
+  eq(capped39.length, 6, 'S39-1 历史超过 6 轮会被截到 6')
+  eq(capped39[5].user, 'u9', 'S39-1 截断保留的是最新的那一轮')
+  eq(st39.appendHistory(null, { user: 'x', ai: 'y' }).length, 1, 'S39-1 历史为空时也能起头')
+  eq(st39.entryOf({ text: '你好', translation: 'hi', note: '讲评' }).note, undefined,
+    'S39-1 历史条目只留「我说的」「对方回的」，讲评不进历史（会把请求包撑大）')
+  eq(st39.resultOf({ text: '你好', translation: 'hi' }).translation, 'hi', 'S39-1 结果整形保留译文')
+  eq(st39.errText({ message: '人话' }, null), '人话', 'S39-1 有 message 就直接用')
+  eq(st39.errText({ error: 'rate-limited' }, function (c) { return '翻译:' + c }), '翻译:rate-limited',
+    'S39-1 没 message 时退回错误码翻译')
+
+  // 2) 页面只留 setData 与录音器，逻辑都委托出去
+  ok(/require\('\.\.\/\.\.\/utils\/speak-train'\)/.test(speak39), 'S39-2 页面引用了 speak-train')
+  ok(/_personaFor\(scene\) \{ return speakTrain\.personaFor\(scene\) \}/.test(speak39),
+    'S39-2 人设改成委托，不再在页面里堆一串正则')
+  ok(/speakTrain\.appendHistory\(that\.data\.trainHistory/.test(speak39), 'S39-2 历史截断走模块')
+  ok(/speakTrain\.errText\(res, translate\.explain\)/.test(speak39), 'S39-2 失败措辞走模块')
+  const lines39 = speak39.split('\n').length
+  ok(lines39 < 1320, 'S39-2 抽完之后页面 ' + lines39 + ' 行（抽之前 1323）')
+
+  // 3) 两个新场景在脚本里
+  ok(/trainTap\(\)[\s\S]{0,200}recorder\.start 仍是 0/.test(inter39) || /没同意前点话筒不录音/.test(inter39),
+    'S39-3 脚本断言了「没同意声纹不许开麦」')
+  ok(/没回话/.test(inter39) && /trainBusy === false/.test(inter39),
+    'S39-3 脚本断言了「AI 不回话时兜底自己收起来」')
+
+  // 4) 真跑一遍（11 个场景）
+  let out39 = ''
+  let code39 = 0
+  try {
+    out39 = cp39.execFileSync(process.execPath, [__dirname + '/interact.js'], { encoding: 'utf8', timeout: 240000 })
+  } catch (e) {
+    code39 = 1
+    out39 = String((e && e.stdout) || '')
+  }
+  const line39 = out39.split('\n').filter(function (l) { return l.indexOf('__PROBLEMS__') === 0 })[0] || ''
+  const steps39 = (out39.split('\n').filter(function (l) { return l.indexOf('__STEPS__') === 0 })[0] || '').replace('__STEPS__', '')
+  let probs39 = []
+  try { probs39 = JSON.parse(line39.slice('__PROBLEMS__'.length)) } catch (e) { probs39 = ['解析失败'] }
+  eq(code39, 0, 'S39-4 交互脚本正常退出')
+  eq(probs39.length, 0, 'S39-4 十一个交互场景全部通过（失败：' + probs39.join(' | ') + '）')
+  ok(Number(steps39) >= 88, 'S39-4 交互脚本跑了 ' + steps39 + ' 步（≥88）')
 }
