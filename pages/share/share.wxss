@@ -2,9 +2,9 @@
 .big { font-size: calc(96rpx * var(--fs, 1) * var(--kid, 1)); }
 .hero .title { font-size: calc(38rpx * var(--fs, 1) * var(--kid, 1)); font-weight: 700; color: #1F2430; margin: 16rpx 0 12rpx; }
 .step { display: flex; align-items: center; margin-bottom: 16rpx; }
-.step-num { width: 56rpx; height: 56rpx; border-radius: 50%; background: #4A6CF7; color: #fff; text-align: center; line-height: 56rpx; font-weight: 700; margin-right: 20rpx; flex-shrink: 0; }
+.step-num { width: 56rpx; height: 56rpx; border-radius: 50%; background: var(--brand-ink); color: #fff; text-align: center; line-height: 56rpx; font-weight: 700; margin-right: 20rpx; flex-shrink: 0; }
 .step-title { font-size: calc(28rpx * var(--fs, 1) * var(--kid, 1)); color: #1F2430; margin-bottom: 6rpx; }
-.share-btn { background: #4A6CF7; color: #fff; border-radius: 16rpx; font-size: calc(30rpx * var(--fs, 1) * var(--kid, 1)); padding: 20rpx 0; margin: 16rpx 0; }
+.share-btn { background: var(--brand-ink); color: #fff; border-radius: 16rpx; font-size: calc(30rpx * var(--fs, 1) * var(--kid, 1)); padding: 20rpx 0; margin: 16rpx 0; }
 .copy-btn { text-align: center; color: var(--brand-ink); font-size: calc(28rpx * var(--fs, 1) * var(--kid, 1)); padding: 20rpx 0; }
 .tip-card { background: #F7F9FD; margin-top: 16rpx; }
 .tip { line-height: 1.6; }

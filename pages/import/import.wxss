@@ -18,7 +18,7 @@
 /* 「我的素材」标题行：左边条数、右边一键清空（第十六轮） */
 .mine-head { display: flex; align-items: center; justify-content: space-between; }
 .mine-head .field-label { margin: 24rpx 0 12rpx; }
-.mine-clear { font-size: calc(24rpx * var(--fs, 1) * var(--kid, 1)); color: #E24A4A; padding: 6rpx 20rpx; border: 1rpx solid #F3C9C9; border-radius: 999rpx; }
+.mine-clear { font-size: calc(24rpx * var(--fs, 1) * var(--kid, 1)); color: var(--bad); padding: 6rpx 20rpx; border: 1rpx solid #F3C9C9; border-radius: 999rpx; }
 .mine-clear:active { background: #FFF0F0; }
 .mine-item { display: flex; align-items: flex-start; gap: 16rpx; padding: 18rpx 0; border-bottom: 1rpx solid #F0F2F8; }
 .mine-item:last-child { border-bottom: none; }
@@ -26,7 +26,7 @@
 .mine-text { font-size: calc(28rpx * var(--fs, 1) * var(--kid, 1)); color: #1F2733; line-height: 1.5; word-break: break-word; }
 .mine-cn { font-size: calc(24rpx * var(--fs, 1) * var(--kid, 1)); color: var(--ink-2); margin-top: 6rpx; }
 .mine-scene { font-size: calc(22rpx * var(--fs, 1) * var(--kid, 1)); color: var(--ink-3); margin-top: 6rpx; }
-.mine-del { flex: none; font-size: calc(24rpx * var(--fs, 1) * var(--kid, 1)); color: #E24A4A; padding: 4rpx 16rpx; border: 1rpx solid #F3C9C9; border-radius: 999rpx; }
+.mine-del { flex: none; font-size: calc(24rpx * var(--fs, 1) * var(--kid, 1)); color: var(--bad); padding: 4rpx 16rpx; border: 1rpx solid #F3C9C9; border-radius: 999rpx; }
 
 /* 开口导入（第二十三轮 R23-3）：「说完再导入」按钮 + 说明 */
 .dict-row { margin-top: 20rpx; }

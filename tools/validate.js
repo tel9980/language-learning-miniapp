@@ -110,6 +110,34 @@ subs.forEach(function (s) {
   if (size > 2048) bad.push('分包超过 2MB: ' + s.root + ' = ' + size.toFixed(0) + 'KB')
 })
 
+// 5 发布产物与词库同步
+// deploy/cf/worker.js 与 deploy/cf/data.json 是 .gitignore 的生成物（内联/复制了
+// deploy/data.json），别人克隆下来没有，所以缺失就跳过；但只要在，版本号必须一致——
+// 否则「跳过 build-worker.js 直接 push-worker.js」会把旧词库推到 Cloudflare 备用源。
+// （2026-12-01 实测撞到过：cf/worker.js 里还是 2026-11-19 的 440 词，线上已是 828 词。）
+let dataVersion = ''
+try {
+  dataVersion = JSON.parse(fs.readFileSync(path.join(root, 'deploy', 'data.json'), 'utf8')).version
+} catch (e) {
+  bad.push('deploy/data.json 读不出: ' + e.message)
+}
+if (dataVersion) {
+  const cfData = path.join(root, 'deploy', 'cf', 'data.json')
+  if (fs.existsSync(cfData)) {
+    try {
+      const v = JSON.parse(fs.readFileSync(cfData, 'utf8')).version
+      if (v !== dataVersion) bad.push('deploy/cf/data.json 是 ' + v + '，落后 deploy/data.json 的 ' + dataVersion + '（跑 node deploy/cf/build-worker.js 或 bash deploy/cf/deploy.sh）')
+    } catch (e) { bad.push('deploy/cf/data.json 非法: ' + e.message) }
+  }
+  const cfWorker = path.join(root, 'deploy', 'cf', 'worker.js')
+  if (fs.existsSync(cfWorker)) {
+    const m = /const VERSION = "([^"]+)"/.exec(fs.readFileSync(cfWorker, 'utf8'))
+    if (!m) bad.push('deploy/cf/worker.js 里找不到 VERSION 常量')
+    else if (m[1] !== dataVersion) bad.push('deploy/cf/worker.js 内联的是 ' + m[1] + '，落后 deploy/data.json 的 ' + dataVersion + '（跑 node deploy/cf/build-worker.js）')
+    else console.log('CF 备用源 ' + m[1] + '（与 deploy/data.json 一致）')
+  }
+}
+
 if (bad.length) {
   console.log('❌ 问题:')
   bad.forEach(function (b) { console.log(' - ' + b) })

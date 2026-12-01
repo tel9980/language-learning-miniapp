@@ -12,8 +12,15 @@
 // 阈值按 WCAG 2.1：
 //   - 正文（<18pt / <14pt 粗）要 4.5
 //   - 大字（≥18pt 或 ≥14pt 粗）与图形/控件要 3.0
-// 存量里 3.0–4.5 的还很多（大量次要说明文字），所以低于 4.5 只作提示、低于 3.0 才算失败。
+// 第二十四轮收尾把存量 51 处 3.0–4.5 全收到了 4.5 以上（改令牌 + 收口硬编码色），
+// 于是现在 4.5 也成了硬线：低于 4.5 直接算失败，别再往回攒。
 // 装饰性元素（开关滑块、进度条填充、头像底）不承载文字，白名单跳过。
+//
+// 第二十四轮顺手修了这个工具自己的两个洞：
+//   1) 只读第一个 page{} 块，而设计令牌在第二个 → 所有 var(--x) 都退到兜底值，
+//      报出来的数字是兜底色算的；
+//   2) 只按选择器建索引，不同页面的同名类（.share-btn / .play-btn）互相覆盖，
+//      stats 页的 .share-btn 顶着 share 页的名字受检，真问题被藏住。
 const fs = require('fs')
 const path = require('path')
 
@@ -21,6 +28,10 @@ const ROOT = path.join(__dirname, '..')
 
 // 装饰性选择器：不承载文字，跳过
 const DECOR = /\.(dot|knob|avatar|icon|track|line|divider|bar|fill|mask|shadow|overlay|badge-dot|ring|circle|thumb|handle|indicator|spinner|star|emoji|scene-picker|cat-picker|filter-picker)$/
+
+// 白字、自己没有底色，但父容器是渐变/图片底（父容器本身就算不了对比度）。
+// 不豁免的话会被当成「白底白字 1.00」报假失败——它其实压在 .face.front 的渐变上。
+const ON_UNCOMPUTABLE_PARENT = /^\.kid-art-hint$/
 
 function parseHex(v) {
   if (!v) return null
@@ -61,10 +72,16 @@ function readVars(src) {
     let m
     while ((m = re.exec(block))) bucket[m[1]] = parseHex(m[2])
   }
-  const pageM = /(?:^|\n)page\s*\{([\s\S]*?)\}/.exec(src)
-  if (pageM) grab(pageM[1], vars.light)
-  const darkM = /\.theme-dark\s*\{([\s\S]*?)\}/.exec(src)
-  if (darkM) grab(darkM[1], vars.dark)
+  // app.wxss 里有**两个** page{} 块：第一个放背景/字体，第二个才放设计令牌。
+  // 早先这里只取第一个（exec 不带 g），于是所有 var(--x) 都退到各自的兜底值，
+  // 报出来的偏淡数字其实是兜底色算的（.btn-share 报 3.89 就是拿 #4A6CF7 算的）。
+  // 现在把每个 page{} / .theme-dark{} 块都并进来。
+  const pageRe = /(?:^|\n)page\s*\{([\s\S]*?)\}/g
+  let pm
+  while ((pm = pageRe.exec(src))) grab(pm[1], vars.light)
+  const darkRe = /\.theme-dark\s*\{([\s\S]*?)\}/g
+  let dm
+  while ((dm = darkRe.exec(src))) grab(dm[1], vars.dark)
   // 深色没覆盖的变量沿用浅色
   Object.keys(vars.light).forEach(function (k) {
     if (!vars.dark[k]) vars.dark[k] = vars.light[k]
@@ -112,17 +129,22 @@ function buildIndex(files) {
   const idx = {}
   files.forEach(function (f) {
     const src = fs.readFileSync(path.join(ROOT, f), 'utf8')
+    function slot(sel) {
+      // 按「文件 + 选择器」建键：不同页面常有同名类（.share-btn / .play-btn /
+      // .mode-tab.active），早先只按选择器建键，后读的文件会把前一个覆盖掉，
+      // 于是 stats 页的 .share-btn 顶着 share 页的名字去检查，真问题被藏住。
+      const key = f + '|' + sel
+      return idx[key] || (idx[key] = { file: f, sel: sel, light: {}, dark: null })
+    }
     parseRules(src).forEach(function (r) {
       // .theme-dark .x 这条规则要挂到 .x 身上去，否则它只会成为一个独立的、
       // 谁也对不上的选择器（第一版就是这么写的，结果深色检查永远 0 命中）
       if (r.sel.indexOf('.theme-dark ') === 0) {
-        const base = r.sel.slice('.theme-dark '.length)
-        const cur = idx[base] || (idx[base] = { file: f, light: {}, dark: null })
+        const cur = slot(r.sel.slice('.theme-dark '.length))
         cur.dark = Object.assign(cur.dark || {}, r.decls)
         return
       }
-      const cur = idx[r.sel] || (idx[r.sel] = { file: f, light: {}, dark: null })
-      Object.assign(cur.light, r.decls)
+      Object.assign(slot(r.sel).light, r.decls)
     })
   })
   return idx
@@ -168,18 +190,21 @@ function check() {
   const problems = []
   let checks = 0, warn = 0
 
-  Object.keys(idx).forEach(function (sel) {
+  Object.keys(idx).forEach(function (key) {
+    const rec = idx[key]
+    const sel = rec.sel
     if (sel.indexOf('.theme-dark') === 0) return
     if (sel === 'page' || sel === '.theme-dark') return
     if (DECOR.test(sel)) return
-    const rec = idx[sel]
+    if (ON_UNCOMPUTABLE_PARENT.test(sel)) return
     // 自己的底算不了（渐变）→ 跳过
     if (uncomputableBg(rec.light)) return
     // 白字但没有自己的底，而 .x.变体 里有背景 → 是彩色按钮，交给变体类各自看
     const lc = (rec.light.color || '').trim().toLowerCase()
     if ((lc === '#fff' || lc === '#ffffff') && !bgOf(rec.light)) {
       const hasVariantBg = Object.keys(idx).some(function (k2) {
-        return k2.indexOf(sel + '.') === 0 && bgOf(idx[k2].light)
+        const r2 = idx[k2]
+        return r2.file === rec.file && r2.sel.indexOf(sel + '.') === 0 && bgOf(r2.light)
       })
       if (hasVariantBg) return
     }
@@ -263,10 +288,15 @@ function report(res, opts) {
     }
     console.log('\n检查组合 ' + res.checks + ' · 失败 ' + res.fail + ' · 偏淡 ' + res.warn)
   }
-  console.log(res.fail === 0
-    ? '✅ 对比度全部达标（≥3.0），' + res.warn + ' 处 3.0–4.5 待收'
-    : '❌ 有 ' + res.fail + ' 处低于 3.0')
-  return res.fail === 0
+  // 第二十四轮收尾后全库都到 4.5 了，于是把「3.0–4.5 偏淡」也算失败：
+  // 门禁只卡 3.0 时，新加一个 4.3 的灰字照样能过，攒到几十处就是这么来的。
+  const okAll = res.fail === 0 && res.warn === 0
+  console.log(okAll
+    ? '✅ 对比度全部达标（正文 ≥4.5、图形 ≥3.0），没有偏淡项'
+    : (res.fail === 0
+      ? '❌ 有 ' + res.warn + ' 处 3.0–4.5 的偏淡项（正文要 ≥4.5）'
+      : '❌ 有 ' + res.fail + ' 处低于 3.0'))
+  return okAll
 }
 
 if (require.main === module) {

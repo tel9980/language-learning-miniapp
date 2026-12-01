@@ -3823,6 +3823,7 @@ async function runTailTests() {
     const contrast = require('../tools/check-contrast')
     const cr = contrast.check()
     ok(cr.checks > 100, 'Y3 对比度检查覆盖足够多的组合（实际 ' + cr.checks + '）')
+    eq(cr.warn, 0, 'Y3 没有 3.0–4.5 的偏淡组合（第二十四轮收尾已清零，别再加回来）')
     eq(cr.fail, 0, 'Y3 没有低于 3.0 的组合（前 3 条：' + cr.problems.filter(function (p) { return p.level === 'fail' }).slice(0, 3).map(function (p) { return p.sel }).join(', ') + '）')
     eq(Math.round(contrast.contrast([0x4a, 0x6c, 0xf7], [0x4a, 0x6c, 0xf7]) * 100) / 100, 1, 'Y3 同一个颜色对比度算成 1.00')
     ok(contrast.contrast([0xff, 0xff, 0xff], [0x00, 0x00, 0x00]) > 20, 'Y3 黑白对比度大于 20')

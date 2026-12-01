@@ -16,7 +16,7 @@
 .hnum { font-size: calc(44rpx * var(--fs, 1) * var(--kid, 1)); font-weight: 700; color: var(--brand-ink); }
 .hlabel { font-size: calc(24rpx * var(--fs, 1) * var(--kid, 1)); color: var(--ink-2); }
 .primary-btn {
-  background: #4A6CF7;
+  background: var(--brand-ink);
   color: #fff;
   font-size: calc(30rpx * var(--fs, 1) * var(--kid, 1));
   border-radius: 44rpx;
@@ -31,7 +31,7 @@
 .word-phonetic { font-size: calc(24rpx * var(--fs, 1) * var(--kid, 1)); color: var(--ink-2); margin-left: 14rpx; }
 .lapse-badge {
   font-size: calc(22rpx * var(--fs, 1) * var(--kid, 1));
-  color: #E05B5B;
+  color: #B54A4A;
   background: #FDEDED;
   padding: 6rpx 16rpx;
   border-radius: 18rpx;
@@ -54,7 +54,7 @@
 .review-head { padding: 8rpx 4rpx 20rpx; }
 .progress-info { font-size: calc(26rpx * var(--fs, 1) * var(--kid, 1)); color: #6b7280; margin-bottom: 12rpx; }
 .progress-track { height: 12rpx; background: #E8ECF6; border-radius: 6rpx; overflow: hidden; }
-.progress-fill { height: 100%; background: #4A6CF7; border-radius: 6rpx; }
+.progress-fill { height: 100%; background: var(--brand-ink); border-radius: 6rpx; }
 .review-card { text-align: center; padding: 60rpx 32rpx; min-height: 320rpx; }
 .review-word { font-size: calc(64rpx * var(--fs, 1) * var(--kid, 1)); font-weight: 700; color: #1f2533; overflow-wrap: break-word; }
 /* 长单词降档：638rpx 可用宽，超大档 86.4rpx 下 accommodation 会到 663rpx。
@@ -69,7 +69,7 @@
 .answer-placeholder { font-size: calc(26rpx * var(--fs, 1) * var(--kid, 1)); color: var(--arrow); margin-top: 48rpx; }
 .grade-btns { display: flex; gap: 16rpx; margin-top: 32rpx; }
 .grade-btn { flex: 1; font-size: calc(28rpx * var(--fs, 1) * var(--kid, 1)); border-radius: 44rpx; color: #fff; }
-.grade-btn.show { background: #4A6CF7; }
+.grade-btn.show { background: var(--brand-ink); }
 .grade-btn.bad { background: #E05B5B; }
 .grade-btn.mid { background: #F5A623; }
 .grade-btn.good { background: #2FBF71; }
@@ -114,7 +114,7 @@
 .theme-dark .progress-track { background: #2A3244; }
 .theme-dark .answer-meaning { color: #8FA8FF; }
 .theme-dark .answer-placeholder { color: #5A6478; }
-.theme-dark .primary-btn { background: #4A6CF7; }
+.theme-dark .primary-btn { background: #4869F0; }
 .theme-dark .load-more { color: #8FA8FF; }
 
 /* S24-25 错词清零庆祝 */

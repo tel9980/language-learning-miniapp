@@ -9,7 +9,7 @@
 .stat-box.wrong { background: #ffeef0; }
 .stat-num { font-size: calc(48rpx * var(--fs, 1) * var(--kid, 1)); font-weight: 700; color: var(--brand-ink); }
 .stat-box.focus .stat-num { color: var(--warn); }
-.stat-box.wrong .stat-num { color: #e5484d; }
+.stat-box.wrong .stat-num { color: var(--bad); }
 .stat-label { font-size: calc(24rpx * var(--fs, 1) * var(--kid, 1)); color: var(--ink-2); margin-top: 4rpx; }
 
 .list-card { margin: 0 32rpx 32rpx; }
@@ -19,7 +19,7 @@
 .item-badge { font-size: calc(22rpx * var(--fs, 1) * var(--kid, 1)); padding: 6rpx 14rpx; border-radius: 12rpx; margin-right: 20rpx; white-space: nowrap; }
 .item-badge.due { background: #eef2ff; color: var(--brand-ink); }
 .item-badge.focus { background: #fff4e6; color: var(--warn); }
-.item-badge.wrong { background: #ffeef0; color: #e5484d; }
+.item-badge.wrong { background: #ffeef0; color: var(--bad); }
 .item-main { flex: 1; min-width: 0; }
 .item-label { font-size: calc(30rpx * var(--fs, 1) * var(--kid, 1)); color: #1f2430; font-weight: 500; }
 .item-sub { font-size: calc(24rpx * var(--fs, 1) * var(--kid, 1)); color: var(--ink-2); margin-top: 4rpx; }
@@ -78,7 +78,7 @@
 .btn-share {
   margin-top: 20rpx;
   background: #EEF1FB;
-  color: var(--brand-ink, #4A6CF7);
+  color: var(--brand-ink, var(--brand-ink));
   border-radius: 16rpx;
   font-size: calc(28rpx * var(--fs, 1) * var(--kid, 1));
   line-height: 2.6;

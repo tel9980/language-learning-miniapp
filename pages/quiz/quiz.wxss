@@ -1,10 +1,10 @@
 .quiz-head { margin-bottom: 28rpx; }
 .progress-track { height: 12rpx; background: #E9EDF7; border-radius: 999rpx; margin-top: 18rpx; overflow: hidden; }
-.progress-fill { height: 100%; background: #4A6CF7; border-radius: 999rpx; transition: width 0.3s; }
+.progress-fill { height: 100%; background: var(--brand-ink); border-radius: 999rpx; transition: width 0.3s; }
 .score-row { display: flex; gap: 16rpx; margin-top: 18rpx; }
 .score-chip { font-size: calc(22rpx * var(--fs, 1) * var(--kid, 1)); padding: 8rpx 18rpx; border-radius: 999rpx; }
 .score-chip.correct { background: #E4F7EE; color: var(--ok); }
-.score-chip.wrong { background: #FFEBEB; color: var(--bad); }
+.score-chip.wrong { background: #FFF0F0; color: var(--bad); }
 .question-card { min-height: 700rpx; }
 .q-type { display: inline-block; font-size: calc(22rpx * var(--fs, 1) * var(--kid, 1)); color: var(--brand-ink); background: #EEF2FF; padding: 8rpx 18rpx; border-radius: 999rpx; }
 .q-prompt { font-size: calc(36rpx * var(--fs, 1) * var(--kid, 1)); font-weight: 700; margin: 32rpx 0 12rpx; line-height: 1.5; }
@@ -12,12 +12,12 @@
 .options { margin-top: 36rpx; }
 .option { display: flex; align-items: center; padding: 28rpx; border: 2rpx solid #EEF1FB; border-radius: 16rpx; margin-bottom: 18rpx; font-size: calc(28rpx * var(--fs, 1) * var(--kid, 1)); transition: all 0.2s; }
 .opt-letter { width: 48rpx; height: 48rpx; line-height: 48rpx; text-align: center; border-radius: 50%; background: #F0F3FA; color: var(--ink-2); font-size: 24rpx; margin-right: 20rpx; }
-.option.selected { border-color: #4A6CF7; background: #F5F7FF; }
-.option.selected .opt-letter { background: #4A6CF7; color: #fff; }
+.option.selected { border-color: var(--brand-ink); background: #F5F7FF; }
+.option.selected .opt-letter { background: var(--brand-ink); color: #fff; }
 .option.right { border-color: #22A06B; background: #EDFBF4; }
-.option.right .opt-letter { background: #22A06B; color: #fff; }
+.option.right .opt-letter { background: #1D865A; color: #fff; }
 .option.wrong { border-color: #F05A5A; background: #FFF0F0; }
-.option.wrong .opt-letter { background: #F05A5A; color: #fff; }
+.option.wrong .opt-letter { background: #C74B4B; color: #fff; }
 .spell-box { margin: 48rpx 0; }
 .spell-input { width: 100%; border: 2rpx solid #E4E8F2; border-radius: 16rpx; padding: 28rpx; font-size: calc(32rpx * var(--fs, 1) * var(--kid, 1)); box-sizing: border-box; }
 .feedback { margin-top: 32rpx; border-radius: 16rpx; padding: 24rpx; }
@@ -60,12 +60,12 @@
 .theme-dark .q-type { background: #2A3350; color: #8FA8FF; }
 .theme-dark .option { border-color: #333C50; }
 .theme-dark .opt-letter { background: #2E3648; color: #9AA3B5; }
-.theme-dark .option.selected { border-color: #4A6CF7; background: #232B45; }
-.theme-dark .option.selected .opt-letter { background: #4A6CF7; color: #fff; }
+.theme-dark .option.selected { border-color: #4869F0; background: #232B45; }
+.theme-dark .option.selected .opt-letter { background: #4869F0; color: #fff; }
 .theme-dark .option.right { border-color: #22A06B; background: #1B3329; }
-.theme-dark .option.right .opt-letter { background: #22A06B; color: #fff; }
+.theme-dark .option.right .opt-letter { background: #1D865A; color: #fff; }
 .theme-dark .option.wrong { border-color: #F05A5A; background: #3A2124; }
-.theme-dark .option.wrong .opt-letter { background: #F05A5A; color: #fff; }
+.theme-dark .option.wrong .opt-letter { background: #C74B4B; color: #fff; }
 .theme-dark .spell-input { border-color: #333C50; background: #232B3C; color: #E8EAF0; }
 .theme-dark .fb-right { background: #1B3329; }
 .theme-dark .fb-wrong { background: #3A2124; }
@@ -76,7 +76,7 @@
 .btn-share {
   margin-top: 20rpx;
   background: #EEF1FB;
-  color: var(--brand-ink, #4A6CF7);
+  color: var(--brand-ink, var(--brand-ink));
   border-radius: 16rpx;
   font-size: calc(28rpx * var(--fs, 1) * var(--kid, 1));
   line-height: 2.6;

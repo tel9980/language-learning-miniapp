@@ -27,7 +27,7 @@
   display: flex; flex-direction: column; align-items: center; justify-content: center;
   padding: 40rpx; box-sizing: border-box;
 }
-.front { background: linear-gradient(160deg, #4A6CF7, #6E8BFF); color: #fff; }
+.front { background: linear-gradient(160deg, var(--brand-ink), #6E8BFF); color: #fff; }
 .back { background: #fff; transform: rotateY(180deg); }
 .category { position: absolute; top: 40rpx; font-size: calc(22rpx * var(--fs, 1) * var(--kid, 1)); background: rgba(255,255,255,0.2); padding: 8rpx 20rpx; border-radius: 999rpx; }
 /* 长单词降一档字号（第十二轮）：卡片可用宽只有 606rpx
@@ -67,7 +67,7 @@
 .rate-btns { display: flex; gap: 16rpx; }
 .rate-btn { flex: 1; font-size: calc(26rpx * var(--fs, 1) * var(--kid, 1)); border-radius: 999rpx; padding: 6rpx 0; }
 .rate-btn::after { border: none; }
-.forgot { background: #FFEBEB; color: var(--bad); }
+.forgot { background: #FFF0F0; color: var(--bad); }
 .fuzzy { background: #FFF4E0; color: var(--warn); }
 .known { background: #E4F7EE; color: var(--ok); }
 .empty { text-align: center; padding: 100rpx 40rpx; }
@@ -126,6 +126,6 @@
 .kid-art-hint { font-size: calc(24rpx * var(--fs, 1) * var(--kid, 1)); color: #FFFFFF; opacity: 0.92; margin-top: 14rpx; }
 
 /* S24-30 滑动手势提示（纯文案，不加新底色，避免和卡片抢注意力） */
-.swipe-hint { margin-top: 8rpx; font-size: calc(22rpx * var(--fs, 1) * var(--kid, 1)); color: #6B7688; line-height: 1.5; text-align: center; }
+.swipe-hint { margin-top: 8rpx; font-size: calc(22rpx * var(--fs, 1) * var(--kid, 1)); color: var(--ink-3); line-height: 1.5; text-align: center; }
 /* S24-32 语种名可点 */
 .lang-tap { color: var(--brand-ink); }

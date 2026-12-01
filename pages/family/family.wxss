@@ -2,9 +2,9 @@
 .header .title { font-size: calc(36rpx * var(--fs, 1) * var(--kid, 1)); font-weight: 700; color: #1F2430; }
 .sorts { display: flex; gap: 12rpx; margin-bottom: 20rpx; }
 .sort { flex: 1; text-align: center; font-size: calc(26rpx * var(--fs, 1) * var(--kid, 1)); color: #6B7280; background: #fff; border: 1rpx solid #E4E8F2; border-radius: 12rpx; padding: 14rpx 0; }
-.sort.active { color: #fff; background: #4A6CF7; border-color: #4A6CF7; }
+.sort.active { color: #fff; background: var(--brand-ink); border-color: var(--brand-ink); }
 .row { display: flex; align-items: center; padding: 20rpx 24rpx; margin-bottom: 16rpx; }
-.row.me { border: 2rpx solid #4A6CF7; }
+.row.me { border: 2rpx solid var(--brand-ink); }
 .rank { width: 48rpx; font-size: calc(32rpx * var(--fs, 1) * var(--kid, 1)); font-weight: 700; color: var(--ink-3); text-align: center; }
 .rank.top { color: var(--warn); }
 .avatar { width: 72rpx; height: 72rpx; border-radius: 50%; background: #EEF2FF; text-align: center; line-height: 72rpx; font-size: 36rpx; margin: 0 16rpx; }
@@ -15,7 +15,7 @@
 /* S22-23：排行榜行内 👏/💬 互动位 */
 .social { display: flex; flex-direction: column; gap: 8rpx; margin-left: 12rpx; }
 .social-btn { font-size: calc(24rpx * var(--fs, 1) * var(--kid, 1)); color: var(--ink-2); background: #F3F5FB; border-radius: 999rpx; padding: 8rpx 14rpx; white-space: nowrap; }
-.social-btn.cheer:active { background: #FFEDCC; color: #B47000; }
+.social-btn.cheer:active { background: #FFEDCC; color: #995F00; }
 .social-btn.chat:active { background: #E8EEFF; color: var(--brand-ink); }
 .theme-dark .social-btn { background: #2E3648; color: #9AA3B5; }
 .theme-dark .social-btn.cheer:active { background: #4A3A1C; color: #FFD166; }
@@ -24,8 +24,8 @@
 /* ===== 深色模式（第九轮补：本页原来 0 处） ===== */
 .theme-dark .header .title { color: #E8EAF0; }
 .theme-dark .sort { background: #262D3D; border-color: #333C50; color: #9AA3B5; }
-.theme-dark .sort.active { background: #4A6CF7; border-color: #4A6CF7; color: #fff; }
-.theme-dark .row.me { border-color: #4A6CF7; }
+.theme-dark .sort.active { background: #4869F0; border-color: #4869F0; color: #fff; }
+.theme-dark .row.me { border-color: #4869F0; }
 .theme-dark .rank { color: #5A6478; }
 .theme-dark .avatar { background: #2E3648; }
 .theme-dark .name { color: #E8EAF0; }

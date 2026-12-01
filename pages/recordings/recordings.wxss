@@ -12,7 +12,7 @@
 .rec-time { font-size: calc(22rpx * var(--fs, 1) * var(--kid, 1)); color: var(--ink-3); }
 .rec-actions { display: flex; gap: 16rpx; }
 .btn-play { font-size: calc(24rpx * var(--fs, 1) * var(--kid, 1)); color: var(--brand-ink); background: #EEF2FF; padding: 10rpx 22rpx; border-radius: 999rpx; }
-.btn-play.playing { background: #4A6CF7; color: #fff; }
+.btn-play.playing { background: var(--brand-ink); color: #fff; }
 .btn-del { font-size: calc(24rpx * var(--fs, 1) * var(--kid, 1)); color: var(--bad); padding: 10rpx 16rpx; }
 .clear-btn { text-align: center; font-size: calc(26rpx * var(--fs, 1) * var(--kid, 1)); color: var(--bad); padding: 30rpx; }
 .empty { text-align: center; padding: 100rpx 40rpx; }

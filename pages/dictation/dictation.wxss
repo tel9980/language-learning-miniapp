@@ -3,11 +3,11 @@
   flex: 1; text-align: center; padding: 20rpx 0; border-radius: 16rpx;
   background: #F1F4F9; color: #5B6472; font-size: calc(28rpx * var(--fs, 1) * var(--kid, 1));
 }
-.mode-tab.active { background: #3B82F6; color: #fff; font-weight: 600; }
+.mode-tab.active { background: var(--brand-ink); color: #fff; font-weight: 600; }
 .hint { margin-top: 12rpx; }
 .play-row { display: flex; align-items: center; gap: 16rpx; margin: 32rpx 0 24rpx; }
 .play-btn {
-  padding: 24rpx 44rpx; border-radius: 999rpx; background: #3B82F6; color: #fff;
+  padding: 24rpx 44rpx; border-radius: 999rpx; background: var(--brand-ink); color: #fff;
   font-size: calc(32rpx * var(--fs, 1) * var(--kid, 1)); font-weight: 600;
 }
 .play-btn.playing { background: #2563EB; opacity: 0.85; }
@@ -26,7 +26,7 @@
 .result { text-align: center; padding: 48rpx 32rpx; }
 .result-emoji { font-size: calc(72rpx * var(--fs, 1) * var(--kid, 1)); }
 .result-title { font-size: calc(36rpx * var(--fs, 1) * var(--kid, 1)); font-weight: 600; margin-top: 12rpx; }
-.result-accuracy { font-size: calc(72rpx * var(--fs, 1) * var(--kid, 1)); font-weight: 700; color: #3B82F6; margin-top: 16rpx; }
+.result-accuracy { font-size: calc(72rpx * var(--fs, 1) * var(--kid, 1)); font-weight: 700; color: var(--brand-ink); margin-top: 16rpx; }
 .result-sub { font-size: calc(26rpx * var(--fs, 1) * var(--kid, 1)); color: var(--ink-2); }
 .result-detail { font-size: calc(26rpx * var(--fs, 1) * var(--kid, 1)); color: #6B7280; margin-top: 16rpx; }
 /* S22-13 连对条 + 结果页纵向对比 */
@@ -43,7 +43,7 @@
 .theme-dark .combo-bar { background: #3E3324; color: #F0C070; }
 .result-btn { margin-top: 24rpx; }
 .theme-dark .mode-tab { background: #232A36; color: #B6BECC; }
-.theme-dark .mode-tab.active { background: #3B82F6; color: #fff; }
+.theme-dark .mode-tab.active { background: #3472D8; color: #fff; }
 .theme-dark .write-box { background: #1C2230; border-color: #2E3648; color: #E5E9F0; }
 .theme-dark .fb-right { background: #16321F; }
 .theme-dark .fb-wrong { background: #3A1D1D; }
@@ -57,7 +57,7 @@
 .btn-share {
   margin-top: 20rpx;
   background: #EEF1FB;
-  color: var(--brand-ink, #4A6CF7);
+  color: var(--brand-ink, var(--brand-ink));
   border-radius: 16rpx;
   font-size: calc(28rpx * var(--fs, 1) * var(--kid, 1));
   line-height: 2.6;

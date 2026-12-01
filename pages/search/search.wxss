@@ -88,7 +88,7 @@
 /* 收藏 + 搜索历史 */
 .mode-row { display: flex; gap: 16rpx; margin: 20rpx 0; }
 .mode-btn { flex: 1; text-align: center; font-size: calc(27rpx * var(--fs, 1) * var(--kid, 1)); padding: 16rpx 0; border-radius: 14rpx; background: #fff; color: var(--ink-2); }
-.mode-btn.active { background: #4A6CF7; color: #fff; font-weight: 600; }
+.mode-btn.active { background: var(--brand-ink); color: #fff; font-weight: 600; }
 .fav-btn { font-size: calc(38rpx * var(--fs, 1) * var(--kid, 1)); padding: 4rpx 12rpx; }
 .fav-btn.on { color: var(--warn); }
 .history-row { background: #fff; border-radius: 20rpx; padding: 20rpx 24rpx; margin-bottom: 20rpx; }
@@ -104,7 +104,7 @@
   display: inline-block;
   padding: 16rpx 32rpx;
   border-radius: 999rpx;
-  background: #2b6cff;
+  background: var(--brand-ink);
   color: #fff;
   font-size: calc(27rpx * var(--fs, 1) * var(--kid, 1));
 }
@@ -125,7 +125,7 @@
 .ai-ex { margin-top: 16rpx; }
 .ai-ex-en { font-size: calc(27rpx * var(--fs, 1) * var(--kid, 1)); color: #2f3742; }
 .ai-ex-cn { font-size: calc(24rpx * var(--fs, 1) * var(--kid, 1)); color: var(--ink-2); }
-.ai-tip { margin-top: 16rpx; font-size: calc(25rpx * var(--fs, 1) * var(--kid, 1)); color: #b06a00; }
+.ai-tip { margin-top: 16rpx; font-size: calc(25rpx * var(--fs, 1) * var(--kid, 1)); color: #8A5300; }
 .ai-note { margin-top: 18rpx; font-size: calc(22rpx * var(--fs, 1) * var(--kid, 1)); color: var(--ink-3); }
 .theme-dark .ai-card { background: rgba(120, 160, 255, 0.12); border-color: rgba(120, 160, 255, 0.25); }
 .theme-dark .ai-meaning, .theme-dark .ai-ex-en { color: #dfe5ee; }

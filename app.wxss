@@ -21,7 +21,7 @@ page {
   box-shadow: 0 8rpx 30rpx rgba(74, 108, 247, 0.08);
 }
 .btn-primary {
-  background: #4A6CF7;
+  background: var(--brand-ink);
   color: #FFFFFF;
   border-radius: 999rpx;
   font-size: calc(30rpx * var(--fs, 1) * var(--kid, 1));
@@ -31,7 +31,7 @@ page {
 .btn-ghost {
   background: #FFFFFF;
   color: var(--brand-ink);
-  border: 2rpx solid #4A6CF7;
+  border: 2rpx solid var(--brand-ink);
   border-radius: 999rpx;
   font-size: calc(30rpx * var(--fs, 1) * var(--kid, 1));
 }
@@ -71,9 +71,9 @@ page {
 page {
   --fs: 1; --kid: 1;
   --brand-ink: #3B5BE0;  /* 白底 5.59 / 浅底 5.21 */
-  --ink-2: #667085;      /* 白底 4.97 / 浅底 4.64 */
-  --ink-3: #6B7688;      /* 更淡的说明文字：白底 4.59 / 卡片底 4.2 */
-  --arrow: #7A8598;      /* 箭头、占位符：白底 3.73（图形，3.0 即达标） */
+  --ink-2: #5A6472;      /* 白底 6.00 / 浅底 5.59（第二十四轮收尾：原来 4.97/4.64 在 #F5F7FB 上只有 4.64，和 --ink-3 也拉不开层次） */
+  --ink-3: #67707E;      /* 更淡的说明文字：白底 5.01 / 页面底 4.67 / 卡片底 4.54 */
+  --arrow: #67707E;      /* 箭头、占位符：白底 5.01 / 页面底 4.67（原来 3.73 虽够图形线，但占位符是正文级文字） */
   --ok: #15784E;         /* 绿：白底 5.49 / #E9F8F1 5.01 */
   --warn: #96570A;       /* 橙黄：白底 5.73 / #FFF7EC 5.39 */
   --bad: #C93A3A;        /* 红：白底 5.06 / #FFEBEB 4.42 */
@@ -213,4 +213,4 @@ page {
 .theme-dark .empty-tip { color: #9AA3B5; }
 
 /* 深色模式（第十八轮）：.btn-ghost 是白底描边按钮，深色下必须换底。 */
-.theme-dark .btn-ghost { background: #2E3648; color: #8FA8FF; border-color: #4A6CF7; }
+.theme-dark .btn-ghost { background: #2E3648; color: #8FA8FF; border-color: #4869F0; }
