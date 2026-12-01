@@ -1070,7 +1070,7 @@ recordings.save('wxfile://tmp_abc.mp3', { label: 'hi' }).then((entry) => {
 }).then((entry) => {
   eq(entry, null, 'save resolves null when saveFile fails and nothing can be freed')
   return runExtraTests()
-}).then(() => runTailTests()).then(() => runSmokeTests()).then(() => runRound20Tests()).then(() => runKidArtTests()).then(() => runRound22Tests()).then(() => runRound23Tests()).then(() => runRound24Tests()).then(() => runRound25Tests()).then(() => runRound25bTests()).then(() => runRound26Tests()).then(() => runRound27Tests()).then(() => runRound28Tests()).then(() => runRound29Tests()).then(() => runRound29bTests()).then(() => runRound30Tests()).then(() => runRound31Tests()).then(() => runRound32Tests()).then(() => runRound33Tests()).then(() => runRound34Tests()).then(() => runRound35Tests()).then(() => {
+}).then(() => runTailTests()).then(() => runSmokeTests()).then(() => runRound20Tests()).then(() => runKidArtTests()).then(() => runRound22Tests()).then(() => runRound23Tests()).then(() => runRound24Tests()).then(() => runRound25Tests()).then(() => runRound25bTests()).then(() => runRound26Tests()).then(() => runRound27Tests()).then(() => runRound28Tests()).then(() => runRound29Tests()).then(() => runRound29bTests()).then(() => runRound30Tests()).then(() => runRound31Tests()).then(() => runRound32Tests()).then(() => runRound33Tests()).then(() => runRound34Tests()).then(() => runRound35Tests()).then(() => runRound36Tests()).then(() => {
   console.log(`\n单元测试结果：${pass} 通过 / ${fail} 失败`)
   if (fail) {
     failures.forEach(f => console.log('  ✗ ' + f))
@@ -6375,4 +6375,43 @@ async function runRound35Tests() {
   try { probs35 = JSON.parse(line35.slice('__PROBLEMS__'.length)) } catch (e) { probs35 = ['解析失败'] }
   eq(code35, 0, 'S35-3 多环境冒烟子进程正常退出')
   eq(probs35.length, 0, 'S35-3 七个环境下 17 个页面 onLoad/onShow 都不抛（问题：' + probs35.join(' | ') + '）')
+}
+
+// ===== 第三十六轮：交互级脚本化点击（点下去之后真的走了一遍） =====
+async function runRound36Tests() {
+  const fs36 = require('fs')
+  const cp36 = require('child_process')
+  const R36 = function (p) { return fs36.readFileSync(__dirname + '/../' + p, 'utf8') }
+  const inter36 = R36('tests/interact.js')
+
+  // 1) 脚本覆盖的是「点下去」那条链，不是「方法能不能调」
+  ok(/pages\/learn\/learn/.test(inter36) && /\.rate\(\{ currentTarget/.test(inter36),
+    'S36-1 学习页：脚本真的构造事件对象去点「记得/不记得」')
+  ok(/\.choose\(\{ currentTarget/.test(inter36) && /\.submitChoice\(\)/.test(inter36) && /\.nextQuestion\(\)/.test(inter36),
+    'S36-1 测验页：选 → 交 → 下一题整条链都点到')
+  ok(/\.clearItem\(\{ currentTarget/.test(inter36) && /\.undoClear\(\)/.test(inter36),
+    'S36-1 错词本：点「不算错」再点撤销')
+  ok(/\.knownItem\(\{ currentTarget/.test(inter36) && /\.undoKnown\(\)/.test(inter36),
+    'S36-1 今日页：点「会了」再点撤销')
+  ok(/__PROBLEMS__/.test(inter36), 'S36-1 用 __PROBLEMS__ 一行回报结果')
+  ok(/require\.cache/.test(inter36), 'S36-1 每个场景都从干净的模块与存储开始（清 require.cache）')
+
+  // 2) 真跑一遍：交互脚本不能有自己的错，四个场景的断言都得过
+  let out36 = ''
+  let code36 = 0
+  let err36 = ''
+  try {
+    out36 = cp36.execFileSync(process.execPath, [__dirname + '/interact.js'], { encoding: 'utf8', timeout: 120000 })
+  } catch (e) {
+    code36 = 1
+    out36 = String((e && e.stdout) || '')
+    err36 = String((e && e.stderr) || '').split('\n').slice(0, 3).join(' / ')
+  }
+  const line36 = out36.split('\n').filter(function (l) { return l.indexOf('__PROBLEMS__') === 0 })[0] || ''
+  const steps36 = (out36.split('\n').filter(function (l) { return l.indexOf('__STEPS__') === 0 })[0] || '').replace('__STEPS__', '')
+  let probs36 = []
+  try { probs36 = JSON.parse(line36.slice('__PROBLEMS__'.length)) } catch (e) { probs36 = ['解析失败: ' + err36] }
+  eq(code36, 0, 'S36-2 交互脚本正常退出' + (err36 ? '（' + err36 + '）' : ''))
+  eq(probs36.length, 0, 'S36-2 四个交互场景全部通过（失败：' + probs36.join(' | ') + '）')
+  ok(Number(steps36) >= 30, 'S36-3 交互脚本真的跑了足够多步（' + steps36 + ' 步断言/记录）')
 }
