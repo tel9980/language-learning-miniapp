@@ -39,24 +39,25 @@ function summarize(daily, todayKey, days) {
     const d = map[k]
     if (!d) return
     const l = d.learned || 0
-    const r = d.reviewed || 0
+    // reviewed 含「第一次学」的那一次，减掉才是真复习
+    const r = Math.max(0, (d.reviewed || 0) - l)
     const c = d.correct || 0
+    // total 是「今天练了几张卡」（review + quizAnswer 各记一次）
     const t = d.total || 0
     learned += l; reviewed += r; correct += c; total += t
-    const todayCount = l + r
-    if (todayCount > 0) activeDays += 1
-    if (todayCount > bestTotal) { bestTotal = todayCount; bestKey = k }
+    if (t > 0) activeDays += 1
+    if (t > bestTotal) { bestTotal = t; bestKey = k }
   })
 
   // 连续天数：从今天往前数，今天没练就从昨天开始数（今天还有一整天可以练）
   let streak = 0
   let k = todayKey
-  const todayHas = map[k] && ((map[k].learned || 0) + (map[k].reviewed || 0)) > 0
+  const todayHas = map[k] && (map[k].total || 0) > 0
   if (!todayHas) k = dayBefore(k)
   for (let i = 0; i < 400; i++) {
     const d = map[k]
     if (!d) break
-    if (((d.learned || 0) + (d.reviewed || 0)) <= 0) break
+    if ((d.total || 0) <= 0) break
     streak += 1
     k = dayBefore(k)
   }

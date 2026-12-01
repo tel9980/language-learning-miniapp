@@ -676,6 +676,12 @@ function markKnown(wordId) {
   p.level = 5
   p.known = true
   p.dueAt = Date.now() + KNOWN_AHEAD_DAYS * 24 * 3600 * 1000
+  // 第二十八轮：标「早就认识」必须把累积的错次一起清掉。
+  // 以前只改 level 与 dueAt，lapses 原样留着 —— 错词本按 lapses > 0 过滤，
+  // 于是一个被标成「认识」的词还赖在错词本里；而 dueAt 又推到 180 天后，
+  // 学习队列再也不给它机会，只能靠用户在错词本里反复撞见它。
+  p.lapses = 0
+  p.leech = false
   putItem(wordId, p)
 
   // 进度仍然只写改动所在的那一片（与 review 同一条热路径策略）
@@ -856,12 +862,19 @@ function getToday() {
 // 第二十六轮 S26-1：今日目标进度。目标以前只是首页的一个数字 ——
 // 设 20 也照样一轮学 5 个新词、到期 300 条照样全排，目标根本不驱动行为。
 // 这里把「新学 + 复习」合成一个「今天过了几个词」，页面和学习队列都读它。
+// 今天的练习进度（第二十六轮引入，第二十八轮修正口径）
+//
+// 坑在这里：daily.reviewed 统计的是「每一次评分动作」，学一个新词也会 +1，
+// 同时 learned 也 +1 —— 于是「新学 + 复习」会把新学的词数两遍。
+// 实测学 3 个新词后 total 显示 6、进度条 30%，而实际只练了 3 个。
+// d.total 才是「今天练了几张卡」（review 与 quizAnswer 各记一次），用它算进度。
 function todayProgress() {
   const d = getToday()
   const goal = getSettings().dailyGoal || 20
   const learned = d.learned || 0
-  const reviewed = d.reviewed || 0
-  const total = learned + reviewed
+  // reviewed 减掉 learned 才是「真复习」的量（否则「复习 20」可能全是新学的）
+  const reviewed = Math.max(0, (d.reviewed || 0) - learned)
+  const total = d.total != null ? d.total : (learned + (d.reviewed || 0) - learned)
   return {
     learned: learned,
     reviewed: reviewed,

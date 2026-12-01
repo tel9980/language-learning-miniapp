@@ -179,7 +179,9 @@ Page({
       const d = new Date()
       d.setDate(d.getDate() - i)
       const key = storage.todayKey(d)
-      days.push({ label: (d.getMonth() + 1) + '/' + d.getDate(), value: (daily[key] && daily[key].reviewed) || 0 })
+      // 第二十八轮：取 total（练了几张卡）而不是 reviewed（含第一次学的那一次，
+      // 而且按次累加会把同一天重复练的算进去，图上数值偏大且和「这 7 天」卡对不上）
+      days.push({ label: (d.getMonth() + 1) + '/' + d.getDate(), value: (daily[key] && daily[key].total) || 0 })
     }
 
     // 口语汇总 + 打卡日历

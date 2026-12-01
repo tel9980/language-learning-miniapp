@@ -1070,7 +1070,7 @@ recordings.save('wxfile://tmp_abc.mp3', { label: 'hi' }).then((entry) => {
 }).then((entry) => {
   eq(entry, null, 'save resolves null when saveFile fails and nothing can be freed')
   return runExtraTests()
-}).then(() => runTailTests()).then(() => runSmokeTests()).then(() => runRound20Tests()).then(() => runKidArtTests()).then(() => runRound22Tests()).then(() => runRound23Tests()).then(() => runRound24Tests()).then(() => runRound25Tests()).then(() => runRound25bTests()).then(() => runRound26Tests()).then(() => runRound27Tests()).then(() => {
+}).then(() => runTailTests()).then(() => runSmokeTests()).then(() => runRound20Tests()).then(() => runKidArtTests()).then(() => runRound22Tests()).then(() => runRound23Tests()).then(() => runRound24Tests()).then(() => runRound25Tests()).then(() => runRound25bTests()).then(() => runRound26Tests()).then(() => runRound27Tests()).then(() => runRound28Tests()).then(() => {
   console.log(`\n单元测试结果：${pass} 通过 / ${fail} 失败`)
   if (fail) {
     failures.forEach(f => console.log('  ✗ ' + f))
@@ -5429,8 +5429,11 @@ async function runRound26Tests() {
   const tp26 = storage.todayProgress()
   const d26 = storage.getToday()
   eq(tp26.learned, d26.learned || 0, 'S26-1 todayProgress.learned 来自今日 daily')
-  eq(tp26.reviewed, d26.reviewed || 0, 'S26-1 todayProgress.reviewed 来自今日 daily')
-  eq(tp26.total, (d26.learned || 0) + (d26.reviewed || 0), 'S26-1 total = 新学 + 复习（以前只数复习，学新词进度条不动）')
+  // 第二十八轮修正口径：daily.reviewed 含「第一次学」的那一次，减掉 learned 才是真复习；
+  // total 用 daily.total（练了几张卡），不能用 learned + reviewed —— 那会把新词数两遍。
+  eq(tp26.reviewed, Math.max(0, (d26.reviewed || 0) - (d26.learned || 0)),
+    'S26-1 todayProgress.reviewed = daily.reviewed - learned（真复习量）')
+  eq(tp26.total, d26.total || 0, 'S26-1 total = daily.total（每练一张卡记一次，不重复计数）')
   eq(tp26.goal, storage.getSettings().dailyGoal || 20, 'S26-1 goal 来自 settings.dailyGoal')
   eq(tp26.left, Math.max(0, tp26.goal - tp26.total), 'S26-1 left 不为负')
   ok(tp26.percent >= 0 && tp26.percent <= 100, 'S26-1 percent 落在 0–100')
@@ -5489,7 +5492,8 @@ async function runRound26Tests() {
   }
   const wk26 = weekly26.summarize(daily26, '2026-12-01', 7)
   eq(wk26.learned, 4, 'S26-3 周报新学数 = 7 天累加')
-  eq(wk26.reviewed, 5, 'S26-3 周报复习数 = 7 天累加')
+  // 同一个坑：复习数要减掉当天新学的量，否则「复习 5」里有 3 个其实是第一次学
+  eq(wk26.reviewed, 2, 'S26-3 周报复习数 = Σ(reviewed - learned)（5-3=2，另一天 0 记 0）')
   eq(wk26.accuracy, 78, 'S26-3 正确率 = correct / total（7/9 → 78%）')
   eq(wk26.activeDays, 2, 'S26-3 「练了几天」只数有量的天')
   eq(wk26.bestKey, '2026-12-01', 'S26-3 最勤的一天')
@@ -5646,6 +5650,68 @@ async function runRound27Tests() {
   const share27 = R27('pages/share/share.js')
   ok(!/imageUrl: ''/.test(share27), 'S27-4 没有留一个空的 imageUrl（等于没配，转发出去是随机截图）')
 }
+
+// ---- 第二十八轮：口径修正（自己上一轮引入的重复计数 + 两个同源问题）----
+async function runRound28Tests() {
+  const fs28 = require('fs')
+  const R28 = function (p) { return fs28.readFileSync(__dirname + '/../' + p, 'utf8') }
+
+  // ---------- S28-1 今日进度不重复计数 ----------
+  // 用「增量」断言而不是清空重来：整轮测试跑到这里，进度表和 daily 都有一堆状态，
+  // 清零会连带把别的用例的写入弄崩（实测 Storage 满 + loadProgress 读到空）。
+  const base28 = storage.todayProgress()
+  const baseDaily28 = storage.getToday()
+  const progNow28 = storage.getProgress()
+  const fresh28 = []
+  for (let i = 1; i <= 900 && fresh28.length < 3; i++) {
+    const id = 'en_' + (i < 10 ? '00' + i : (i < 100 ? '0' + i : i))
+    if (!progNow28[id]) fresh28.push(id)
+  }
+  ok(fresh28.length === 3, 'S28-1 找到 3 个还没学过的词做样本')
+  fresh28.forEach(function (id) { storage.review(id, 5, { weight: 0.8 }) })
+  const tp28 = storage.todayProgress()
+  const d28 = storage.getToday()
+  eq(tp28.total - base28.total, 3, 'S28-1 学 3 个新词，今日进度只增加 3（以前是 6 —— learned 与 reviewed 各算一次）')
+  eq(tp28.learned - base28.learned, 3, 'S28-1 新学数 +3')
+  eq(tp28.reviewed - base28.reviewed, 0, 'S28-1 新学的动作不算「复习」')
+  eq(d28.total - baseDaily28.total, 3, 'S28-1 daily.total 一次评分记一次（这是正确口径）')
+  // 再练一个已学过的词：total +1，reviewed +1，learned 不变
+  storage.review(fresh28[0], 5)
+  const tp28b = storage.todayProgress()
+  eq(tp28b.total - tp28.total, 1, 'S28-1 复习已学过的词再加 1')
+  eq(tp28b.learned - tp28.learned, 0, 'S28-1 复习不增加新学数')
+  eq(tp28b.reviewed - tp28.reviewed, 1, 'S28-1 复习数 +1')
+
+  // ---------- S28-2 「早就认识」要清掉错词记录 ----------
+  const mkId28 = 'en_007'
+  storage.review(mkId28, 0)
+  storage.review(mkId28, 0)
+  ok((storage.getProgress()[mkId28] || {}).lapses >= 2, 'S28-2 先制造一个错 2 次的词')
+  storage.markKnown(mkId28)
+  const mk28 = storage.getProgress()[mkId28] || {}
+  eq(mk28.lapses, 0, 'S28-2 标「早就认识」后错次清零（否则它赖在错词本里，又不再进学习队列）')
+  eq(mk28.leech, false, 'S28-2 顽固词标记一并摘掉')
+  eq(mk28.known, true, 'S28-2 仍然标记为「早就认识」')
+  ok(mk28.dueAt > Date.now() + 30 * 86400000, 'S28-2 到期时间仍然推到很远')
+
+  // ---------- S28-3 周报与 7 天图口径 ----------
+  const wk28 = require('../utils/weekly')
+  const fx28 = {
+    '2026-12-01': { learned: 3, reviewed: 5, correct: 6, total: 8 },
+    '2026-11-30': { learned: 1, reviewed: 0, correct: 1, total: 1 }
+  }
+  const r28 = wk28.summarize(fx28, '2026-12-01', 7)
+  eq(r28.learned, 4, 'S28-3 周报新学 = 3 + 1')
+  eq(r28.reviewed, 2, 'S28-3 周报复习 = (5-3) + (0-1 记 0) = 2，不是 5')
+  eq(r28.total, 9, 'S28-3 周报练习量 = 8 + 1（取 daily.total）')
+  eq(r28.activeDays, 2, 'S28-3 有练习的天数按 total 判')
+  eq(r28.bestTotal, 8, 'S28-3 最勤那天的量取 total')
+  ok(/daily\[key\] && daily\[key\]\.total/.test(R28('pages/stats/stats.js')),
+    'S28-3 近 7 天柱状图取 total（以前取 reviewed，含第一次学，柱子和上面卡片对不上）')
+  ok(!/daily\[key\] && daily\[key\]\.reviewed/.test(R28('pages/stats/stats.js')),
+    'S28-3 柱状图不再取 reviewed')
+}
+
 
 // 第二批开工时把 .then(() => runRound25bTests()) 接进链里。
 async function runRound25bTests() {
