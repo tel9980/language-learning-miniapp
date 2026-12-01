@@ -55,6 +55,9 @@ function makeWx(store) {
         readdir: function (o) { if (o && o.success) o.success({ files: [] }) }
       }
     },
+    // 录音大小：真机有 wx.getFileInfo，桩里缺了会让 recordings.fileSize 的 Promise
+    // 永远不 resolve（Proxy 把未定义的 API 变成 noop，回调一个都不来）
+    getFileInfo: function (o) { if (o && o.success) o.success({ size: 1024 }) },
     saveFile: function (o) { if (o && o.fail) o.fail({ errMsg: 'saveFile:fail' }) },
     getSavedFileList: function (o) { if (o && o.success) o.success({ fileList: [] }) },
     removeSavedFile: function (o) { if (o && o.fail) o.fail({ errMsg: 'rm:fail' }) },
@@ -190,7 +193,7 @@ function seedStore(store, opts) {
     st_s001: { best: 82, last: 78, count: 3, at: now - day }
   })
   store['lp_speak_focus_v1' + NS] = JSON.stringify({ st_s001: 2 })
-  store['lp_speak_daily_v1' + NS] = JSON.stringify({ '2026-12-01': { n: 3, fluent: 1 } })
+  store['lp_speak_daily_v1' + NS] = JSON.stringify({ '2026-12-01': { count: 3, good: 1 } })
   store['lp_recordings_v1' + NS] = JSON.stringify([])
   store['lp_custom_items_v1' + NS] = JSON.stringify([])
 }

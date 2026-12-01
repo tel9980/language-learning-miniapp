@@ -114,6 +114,18 @@ function todayKey(d) {
 }
 
 // 记录一次口语练习：q 0=需重点练 1=基本流利 2=很流利
+// 第三十七轮：老版本的每日打卡表存的是 { n, fluent }，而 record() 里直接 d.count += 1，
+// 遇到这种老数据就变成 NaN —— 那一天之后不管练几次，「今日 N 次」都恒显示 0
+// （NaN 序列化成 null，再读回来还是 0）。读的时候统一成 count/good，老键名当兜底。
+function normalizeDailyEntry(d) {
+  if (!d || typeof d !== 'object') return { count: 0, good: 0 }
+  const count = d.count != null ? d.count : (d.n != null ? d.n : 0)
+  const good = d.good != null ? d.good : (d.fluent != null ? d.fluent : 0)
+  const out = { count: count, good: good }
+  if (d.tiers) out.tiers = d.tiers
+  return out
+}
+
 function record(itemId, q, score) {
   const records = read(KEY_RECORDS, {})
   const focus = read(KEY_FOCUS, {})
@@ -130,7 +142,7 @@ function record(itemId, q, score) {
 
   // 每日打卡
   const tk = todayKey()
-  const d = daily[tk] || { count: 0, good: 0 }
+  const d = normalizeDailyEntry(daily[tk])
   d.count += 1
   if (q >= 1) d.good += 1
   // S22-14：三级流利度分档累计（生疏/一般/流利），与单句卡的 fluency 三级同口径。
@@ -168,8 +180,7 @@ function getFluencyTiers() {
 
 // 今日口语统计：练习数、流利数
 function getToday() {
-  const d = getDaily()[todayKey()] || { count: 0, good: 0 }
-  return d
+  return normalizeDailyEntry(getDaily()[todayKey()])
 }
 // S24-14：只要「今天练了几句 / 流利几句」时用这个。
 // 原来四处调用都走 getToday() → getDaily() → clone(整张 daily)（200 天 × 2 个字段）。
@@ -178,7 +189,8 @@ function todayPeek() {
   const daily = raw(KEY_DAILY, {})
   const d = daily[todayKey()]
   if (!d) return { count: 0, good: 0 }
-  return { count: d.count || 0, good: d.good || 0 }
+  const n = normalizeDailyEntry(d)
+  return { count: n.count, good: n.good }
 }
 
 // 重点复练条目表（词 + 句子），按重点次数降序，带对象。

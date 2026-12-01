@@ -29,6 +29,13 @@ function boot(opts) {
   sp.seedStore(store, opts || {})
   const calls = { modal: [], toast: [], nav: [] }
   const w = sp.makeWx(store)
+  let rec = null
+  if (opts && opts.record) {
+    rec = { started: 0, stopped: 0, start: function () { rec.started++ }, stop: function () { rec.stopped++; if (rec._cb) rec._cb({ tempFilePath: 'wxfile://tmp/rec.mp3' }) }, onStop: function (fn) { rec._cb = fn }, onError: function (fn) { rec._err = fn } }
+    w.getRecorderManager = function () { return rec }
+    // 真机上 saveFile 会「移动」临时文件；桩里让它成功，好走完「存进录音墙」这条路
+    w.saveFile = function (o) { if (o && o.success) o.success({ savedFilePath: 'wxfile://saved/' + Date.now() + '.mp3' }) }
+  }
   w.showModal = function (o) { calls.modal.push(o) }
   w.showToast = function (o) { calls.toast.push(o) }
   ;['navigateTo', 'switchTab', 'reLaunch', 'redirectTo', 'navigateBack'].forEach(function (k) {
@@ -45,7 +52,7 @@ function boot(opts) {
   global.Component = function (o) { return o || {} }
   const savedPage = global.Page
   global.Page = function (o) { global.__captured = o; return o }
-  return { store: store, calls: calls, restore: function () { global.Page = savedPage }, savedPage: savedPage }
+  return { store: store, calls: calls, rec: rec, restore: function () { global.Page = savedPage }, savedPage: savedPage }
 }
 
 function loadPage(rel) {
@@ -61,7 +68,7 @@ function loadPage(rel) {
   return inst
 }
 
-function main() {
+async function main() {
   // ── 场景 1：学习页评卡（记得 / 不记得 / 打完整轮）──────────────────────────
   try {
     const env = boot({})
@@ -194,13 +201,106 @@ function main() {
     problems.push('场景 4（今日页）自身出错: ' + e.message)
   }
 
+
+  // ── 场景 5：口语页跟读（录音 → 存进录音墙 → 自评 → 下一句）───────────────
+  try {
+    const env = boot({ record: true })
+    const storage = require('../utils/storage')
+    const recordings = require('../utils/recordings')
+    const speaking = require('../utils/speaking')
+    storage.setLang('en')
+    storage.setVoiceprintAgreed(true)
+    storage.writeProgressAll({})
+    storage.flush()
+    storage.invalidate()
+    const speak = loadPage('pages/speak/speak')
+    if (!speak.data.current && typeof speak.buildQueueAndLoad === 'function') speak.buildQueueAndLoad()
+    check(!!speak.data.current, '口语页：进来就有一条可跟读的素材')
+    const curId = speak.data.current.id
+
+    speak.toggleRecord()
+    check(env.rec && env.rec.started === 1, '口语页：点录音真的调了 recorder.start（麦克风已放行）')
+    check(speak.data.recording === true, '口语页：进入「录音中」状态')
+
+    speak.stopRecord()
+    check(env.rec.stopped === 1, '口语页：再点一下真的调了 recorder.stop')
+    await new Promise(function (r) { setTimeout(r, 250) })
+    check(speak.data.hasRecording === true, '口语页：录音回放后「听我的回放」出现')
+    check(recordings.list().length === 1, '口语页：这段录音进了「全家录音墙」（' + recordings.list().length + ' 条）')
+    check(!!speak._recFilePath, '口语页：播放用的是落盘后的路径，不是临时文件')
+
+    speak.rate({ currentTarget: { dataset: { q: 2 } } })
+    speaking.flush()   // 口语记录是延迟写的，断言前先落盘（真机上下一帧就写进去了）
+    check(speak.data.justRated === true, '口语页：自评后进入「已评」状态（隐藏再来一次/下一句之外的分支）')
+    check((speaking.todayPeek().count || 0) >= 1, '口语页：自评真的记进了今日口语次数')
+    const rec5 = speaking.getRecords()[curId] || {}
+    check((rec5.times || 0) >= 1, '口语页：这条素材有了自己的口语记录（times=' + (rec5.times || 0) + '）')
+    const idx0 = speak.data.index
+    speak.next()
+    check(speak.data.index !== idx0 || speak.data.justRated === false,
+      '口语页：点「下一句」真的往下走了')
+    env.restore()
+  } catch (e) {
+    problems.push('场景 5（口语页跟读）自身出错: ' + e.message)
+  }
+
+  // ── 场景 6：听写「看答案」（放弃那条分支）───────────────────────────────
+  try {
+    const env = boot({})
+    const storage = require('../utils/storage')
+    storage.setLang('en')
+    storage.writeProgressAll({})
+    storage.flush()
+    const prog = storage.getProgress()
+    prog['en_002'] = { level: 2, reps: 3, lapses: 0, ef: 2.5, intervalDays: 4, dueAt: Date.now() - 86400000 }
+    storage.writeProgressAll(prog)
+    storage.flush()
+    storage.invalidate()
+    const dict = loadPage('pages/dictation/dictation')
+    check(!!dict.data.current, '听写页：有到期词就能出题（' + (dict.data.current && dict.data.current.word) + '）')
+    const before = (storage.getProgress()['en_002'] || {}).lapses || 0
+    dict.showAnswer()
+    check(dict.data.revealed === true, '听写页：点「看答案」把答案揭示出来')
+    check(dict.data.isRight === false && dict.data.wrongCount === 1, '听写页：放弃算答错（wrongCount=1）')
+    check(dict.data.hasAnswer === true, '听写页：给出「答案在下面」的提示而不是空白')
+    const after = (storage.getProgress()['en_002'] || {}).lapses || 0
+    check(after === before + 1, '听写页：放弃要记一格 lapse（' + before + ' → ' + after + '）')
+    dict.next()
+    check(dict.data.index === 1 || dict.data.finished === true, '听写页：点「下一题」真的往下走了')
+    env.restore()
+  } catch (e) {
+    problems.push('场景 6（听写看答案）自身出错: ' + e.message)
+  }
+
+  // ── 场景 7：导入页 粘贴 → 预览 → 保存 ────────────────────────────────────
+  try {
+    const env = boot({})
+    const storage = require('../utils/storage')
+    storage.setLang('en')
+    const imp = loadPage('pages/import/import')
+    imp.onTextInput({ detail: { value: 'alpha|第一个\nalpha|第一个\nbeta|第二个' } })
+    check(imp.data.count === 3, '导入页：粘贴三行立刻预览出三条（' + imp.data.count + '）')
+    check((imp.data.preview || []).length === 3, '导入页：预览列表有三条')
+    check(!!imp.data.delimName, '导入页：说清了用的是哪种分隔符（' + imp.data.delimName + '）')
+    imp.save()
+    const customs = storage.getCustomItems()
+    check(customs.length === 2, '导入页：保存后自建素材两条（重复那条被跳过，实际 ' + customs.length + '）')
+    const toast = env.calls.toast.filter(function (t) { return /已导入/.test(t.title || '') })[0]
+    check(!!toast && /2 条/.test(toast.title), '导入页：提示里报的是真实新增条数（' + (toast ? toast.title : '没提示') + '）')
+    env.restore()
+  } catch (e) {
+    problems.push('场景 7（导入页）自身出错: ' + e.message)
+  }
+
   if (process.env.INTERACT_VERBOSE) steps.forEach(function (s) { console.log(s) })
 }
 
-try {
-  main()
-} catch (e) {
-  problems.push('交互脚本自身崩了: ' + (e && e.message))
-}
-process.stdout.write('\n__STEPS__' + steps.length + '\n')
-process.stdout.write('__PROBLEMS__' + JSON.stringify(problems) + '\n')
+Promise.resolve()
+  .then(main)
+  .catch(function (e) {
+    problems.push('交互脚本自身崩了: ' + (e && e.message))
+  })
+  .then(function () {
+    process.stdout.write('\n__STEPS__' + steps.length + '\n')
+    process.stdout.write('__PROBLEMS__' + JSON.stringify(problems) + '\n')
+  })

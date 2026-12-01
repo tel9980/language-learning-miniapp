@@ -1070,7 +1070,7 @@ recordings.save('wxfile://tmp_abc.mp3', { label: 'hi' }).then((entry) => {
 }).then((entry) => {
   eq(entry, null, 'save resolves null when saveFile fails and nothing can be freed')
   return runExtraTests()
-}).then(() => runTailTests()).then(() => runSmokeTests()).then(() => runRound20Tests()).then(() => runKidArtTests()).then(() => runRound22Tests()).then(() => runRound23Tests()).then(() => runRound24Tests()).then(() => runRound25Tests()).then(() => runRound25bTests()).then(() => runRound26Tests()).then(() => runRound27Tests()).then(() => runRound28Tests()).then(() => runRound29Tests()).then(() => runRound29bTests()).then(() => runRound30Tests()).then(() => runRound31Tests()).then(() => runRound32Tests()).then(() => runRound33Tests()).then(() => runRound34Tests()).then(() => runRound35Tests()).then(() => runRound36Tests()).then(() => {
+}).then(() => runTailTests()).then(() => runSmokeTests()).then(() => runRound20Tests()).then(() => runKidArtTests()).then(() => runRound22Tests()).then(() => runRound23Tests()).then(() => runRound24Tests()).then(() => runRound25Tests()).then(() => runRound25bTests()).then(() => runRound26Tests()).then(() => runRound27Tests()).then(() => runRound28Tests()).then(() => runRound29Tests()).then(() => runRound29bTests()).then(() => runRound30Tests()).then(() => runRound31Tests()).then(() => runRound32Tests()).then(() => runRound33Tests()).then(() => runRound34Tests()).then(() => runRound35Tests()).then(() => runRound36Tests()).then(() => runRound37Tests()).then(() => {
   console.log(`\n单元测试结果：${pass} 通过 / ${fail} 失败`)
   if (fail) {
     failures.forEach(f => console.log('  ✗ ' + f))
@@ -6414,4 +6414,65 @@ async function runRound36Tests() {
   eq(code36, 0, 'S36-2 交互脚本正常退出' + (err36 ? '（' + err36 + '）' : ''))
   eq(probs36.length, 0, 'S36-2 四个交互场景全部通过（失败：' + probs36.join(' | ') + '）')
   ok(Number(steps36) >= 30, 'S36-3 交互脚本真的跑了足够多步（' + steps36 + ' 步断言/记录）')
+}
+
+// ===== 第三十七轮：交互脚本扩到口语/听写/导入 + 口语日报老数据 =====
+async function runRound37Tests() {
+  const fs37 = require('fs')
+  const cp37 = require('child_process')
+  const R37 = function (p) { return fs37.readFileSync(__dirname + '/../' + p, 'utf8') }
+  const inter37 = R37('tests/interact.js')
+  const smoke37 = R37('tests/smoke-pages.js')
+
+  // 1) 交互脚本覆盖到三条新链路
+  ok(/toggleRecord\(\)/.test(inter37) && /stopRecord\(\)/.test(inter37),
+    'S37-1 口语页：真的点了录音 → 停 → 存进录音墙')
+  ok(/getRecorderManager/.test(inter37) && /rec\.started/.test(inter37),
+    'S37-1 口语页：用可编程录音器断言 recorder.start/stop 真被调用')
+  ok(/\.showAnswer\(\)/.test(inter37), 'S37-1 听写页：走了「看答案」这条放弃分支')
+  ok(/\.onTextInput\(\{ detail: \{ value:/.test(inter37) && /\.save\(\)/.test(inter37),
+    'S37-1 导入页：粘贴 → 预览 → 保存都点到')
+
+  // 2) 口语日报的老数据（{n, fluent}）不能在 record 里变成 NaN
+  const speaking37 = require('../utils/speaking')
+  const st37 = require('../utils/storage')
+  st37.setLang('en')
+  const dk37 = profile.nsKey('lp_speak_daily_v1')
+  const today37 = new Date()
+  const tk37 = today37.getFullYear() + '-' + String(today37.getMonth() + 1).padStart(2, '0') + '-' +
+    String(today37.getDate()).padStart(2, '0')
+  const legacy37 = {}
+  legacy37[tk37] = { n: 3, fluent: 1 }
+  global.wx.setStorageSync(dk37, JSON.stringify(legacy37))
+  speaking37.invalidate()
+  const peek37 = speaking37.todayPeek()
+  eq(peek37.count, 3, 'S37-2 老数据 {n:3,fluent:1} 读出来是 count=3（以前是 0）')
+  eq(peek37.good, 1, 'S37-2 老数据里的 fluent 也认得（good=1）')
+  speaking37.record('en_001', 2, 80)
+  speaking37.flush()
+  const peek37b = speaking37.todayPeek()
+  eq(peek37b.count, 4, 'S37-2 在老数据上再练一次是 4，不是 NaN（NaN 会显示成 0）')
+  ok(/function normalizeDailyEntry\(/.test(R37('utils/speaking.js')), 'S37-2 speaking 里有 normalizeDailyEntry')
+
+  // 3) 桩的缺口也补了：没有 getFileInfo 时 recordings.fileSize 的 Promise 永不 resolve
+  ok(/getFileInfo: function/.test(smoke37), 'S37-3 冒烟桩补了 wx.getFileInfo（否则录音大小永远等不到）')
+  ok(/count: 3, good: 1/.test(smoke37) && !/n: 3, fluent: 1/.test(smoke37),
+    'S37-3 种子数据的口语日报改成了当前口径（count/good），不再用旧的 n/fluent')
+
+  // 4) 真跑一遍交互脚本：七个场景都得过
+  let out37 = ''
+  let code37 = 0
+  try {
+    out37 = cp37.execFileSync(process.execPath, [__dirname + '/interact.js'], { encoding: 'utf8', timeout: 180000 })
+  } catch (e) {
+    code37 = 1
+    out37 = String((e && e.stdout) || '')
+  }
+  const line37 = out37.split('\n').filter(function (l) { return l.indexOf('__PROBLEMS__') === 0 })[0] || ''
+  const steps37 = (out37.split('\n').filter(function (l) { return l.indexOf('__STEPS__') === 0 })[0] || '').replace('__STEPS__', '')
+  let probs37 = []
+  try { probs37 = JSON.parse(line37.slice('__PROBLEMS__'.length)) } catch (e) { probs37 = ['解析失败'] }
+  eq(code37, 0, 'S37-4 交互脚本正常退出')
+  eq(probs37.length, 0, 'S37-4 七个交互场景全部通过（失败：' + probs37.join(' | ') + '）')
+  ok(Number(steps37) >= 55, 'S37-4 交互脚本跑了 ' + steps37 + ' 步（≥55）')
 }
