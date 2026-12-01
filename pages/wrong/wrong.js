@@ -10,7 +10,11 @@ const textFit = require('../../utils/text-fit')
 const badges = require('../../utils/badges')
 const nav = require('../../utils/nav')
 
-const INTERVALS = storage.INTERVALS
+// 第三十四轮：这张表原来直接读 storage.INTERVALS —— 第三十三轮清理死导出时
+// 把它从 storage 的 exports 里摘掉了（当时全库扫描漏了 `storage.INTERVALS` 这种写法），
+// 结果进错词本必抛 `Cannot read properties of undefined (reading 'length')`，整页白屏。
+// 现在表放在本页，且优先用 S24-5 起真正落盘的 intervalDays。
+const LEVEL_INTERVALS = [0, 1, 2, 4, 7, 15, 30]
 
 // 首帧语言名（第十轮）：初始 data 原来写死 langName: '英语'，onShow 才覆盖，
 // 学日语的用户每次进页面都会先闪一下「英语」。这里在模块加载时就按当前语种算好。
@@ -33,7 +37,8 @@ Page({
     doneCount: 0,
     clearCelebrate: false,   // S24-25：这一轮把错词清空了才亮
     hasMore: false,
-    hasRemaining: false, remainingCount: 0   // S22-17：完成页「继续重练剩余」
+    hasRemaining: false, remainingCount: 0,  // S22-17：完成页「继续重练剩余」
+    showUndo: false, undoText: ''            // S34：清错词后的 5 秒撤销条
   },
 
   // 完整错词表留在实例上，setData 只传当前片段
@@ -70,7 +75,9 @@ Page({
           id: w.id, word: w.word, phonetic: w.phonetic,
           meaning: w.meaning, example: w.example, exampleCn: w.exampleCn,
           lapses: p.lapses, level: p.level, leech: !!p.leech,
-          interval: INTERVALS[Math.min(p.level, INTERVALS.length - 1)]
+          interval: p.intervalDays != null
+            ? Math.round(p.intervalDays)
+            : LEVEL_INTERVALS[Math.min(p.level || 0, LEVEL_INTERVALS.length - 1)]
         })
       }
     })
@@ -81,6 +88,62 @@ Page({
       items: this._pager.slice(items), total: items.length,
       hasMore: this._pager.hasMore, expandedId: ''
     })
+  },
+
+  // 第三十四轮：错词本原来只有「重练答对一次销一格」这一个出口，
+  // 错 3 次就要答对 3 次才出本。对「其实看错了 / 这词我早就会」的词，
+  // 用户没有别的办法，只能一遍遍重练 —— 错词本因此只涨不落。
+  // 这里给三个出口：单个移出、整本清空、5 秒撤销。
+  clearItem(e) {
+    const id = e.currentTarget.dataset.id
+    if (!id) return
+    const before = storage.clearLapses(id)
+    if (!before) return
+    this._undoSnap = { ids: [{ id: id, lapses: before }] }
+    this._armUndo('这个词不再计入错词')
+    this.refresh()
+  },
+
+  clearAll() {
+    const total = this.data.total
+    if (!total) return
+    const that = this
+    wx.showModal({
+      title: '清空错词本',
+      content: '这 ' + total + ' 个词不再计入错词。等级和复习进度都不动；之后再答错还会重新记进来。',
+      confirmText: '清空',
+      confirmColor: '#C93A3A',
+      success: function (res) {
+        if (!res.confirm) return
+        const snap = storage.clearAllLapses()
+        if (!snap.length) return
+        that._undoSnap = { ids: snap }
+        that._armUndo('错词本已清空')
+        that.refresh()
+      }
+    })
+  },
+
+  _armUndo(text) {
+    const that = this
+    if (this._undoTimer) clearTimeout(this._undoTimer)
+    this.setData({ showUndo: true, undoText: text })
+    this._undoTimer = setTimeout(function () {
+      that._undoTimer = null
+      that._undoSnap = null
+      that.setData({ showUndo: false })
+    }, 5000)
+  },
+
+  undoClear() {
+    const snap = this._undoSnap
+    if (!snap || !snap.ids.length) return
+    snap.ids.forEach(function (it) { storage.restoreLapses(it.id, it.lapses) })
+    this._undoSnap = null
+    if (this._undoTimer) { clearTimeout(this._undoTimer); this._undoTimer = null }
+    this.setData({ showUndo: false })
+    this.refresh()
+    wx.showToast({ title: '已撤销', icon: 'none' })
   },
 
   loadMore() {
@@ -178,6 +241,7 @@ Page({
 
   onUnload() {
     practiceTimer.stop()
+    if (this._undoTimer) { clearTimeout(this._undoTimer); this._undoTimer = null }
     if (this._audio) {
       this._audio.destroy()
       this._audio = null

@@ -1070,7 +1070,7 @@ recordings.save('wxfile://tmp_abc.mp3', { label: 'hi' }).then((entry) => {
 }).then((entry) => {
   eq(entry, null, 'save resolves null when saveFile fails and nothing can be freed')
   return runExtraTests()
-}).then(() => runTailTests()).then(() => runSmokeTests()).then(() => runRound20Tests()).then(() => runKidArtTests()).then(() => runRound22Tests()).then(() => runRound23Tests()).then(() => runRound24Tests()).then(() => runRound25Tests()).then(() => runRound25bTests()).then(() => runRound26Tests()).then(() => runRound27Tests()).then(() => runRound28Tests()).then(() => runRound29Tests()).then(() => runRound29bTests()).then(() => runRound30Tests()).then(() => runRound31Tests()).then(() => runRound32Tests()).then(() => runRound33Tests()).then(() => {
+}).then(() => runTailTests()).then(() => runSmokeTests()).then(() => runRound20Tests()).then(() => runKidArtTests()).then(() => runRound22Tests()).then(() => runRound23Tests()).then(() => runRound24Tests()).then(() => runRound25Tests()).then(() => runRound25bTests()).then(() => runRound26Tests()).then(() => runRound27Tests()).then(() => runRound28Tests()).then(() => runRound29Tests()).then(() => runRound29bTests()).then(() => runRound30Tests()).then(() => runRound31Tests()).then(() => runRound32Tests()).then(() => runRound33Tests()).then(() => runRound34Tests()).then(() => {
   console.log(`\n单元测试结果：${pass} 通过 / ${fail} 失败`)
   if (fail) {
     failures.forEach(f => console.log('  ✗ ' + f))
@@ -6191,4 +6191,146 @@ async function runRound33Tests() {
   const stEx33 = stSrc33.slice(stSrc33.lastIndexOf('module.exports'))
   ok(!/INTERVALS/.test(stEx33), 'S33-3 storage 不再导出 INTERVALS（FSRS 上线后的遗留常量）')
   ok(!/migrateProgress\s*[,:]/.test(stEx33) || /migrateProgress/.test(stEx33), 'S33-3 migrateProgress 的导出状态自洽')
+}
+
+// ===== 第三十四轮：错词本的出口（单个移出 / 整本清空 / 撤销） =====
+async function runRound34Tests() {
+  const fs34 = require('fs')
+  const R34 = function (p) { return fs34.readFileSync(__dirname + '/../' + p, 'utf8') }
+  const st34 = require('../utils/storage')
+  const wrongWxml34 = R34('pages/wrong/wrong.wxml')
+  const wrongJs34 = R34('pages/wrong/wrong.js')
+  const wrongWxss34 = R34('pages/wrong/wrong.wxss')
+
+  // 1) 接口在
+  eq(typeof st34.clearLapses, 'function', 'S34-1 storage 有 clearLapses（单个词移出错词本）')
+  eq(typeof st34.restoreLapses, 'function', 'S34-1 storage 有 restoreLapses（撤销）')
+  eq(typeof st34.clearAllLapses, 'function', 'S34-1 storage 有 clearAllLapses（整本清空）')
+
+  // 2) 单个清零：为什么要它 —— 原来只能靠重练答对一次销一格
+  st34.review('en_001', 0)
+  st34.review('en_001', 0)
+  eq(st34.getProgress()['en_001'].lapses, 2, 'S34-1 前置：错两次 → lapses 2')
+  const before34 = st34.clearLapses('en_001')
+  const p34 = st34.getProgress()['en_001']
+  eq(before34, 2, 'S34-1 clearLapses 返回被清掉的次数（撤销要用）')
+  eq(p34.lapses, 0, 'S34-1 清完 lapses 归零')
+  eq(!!p34.leech, false, 'S34-1 清完不再是顽固词')
+  eq(st34.clearLapses('en_001'), 0, 'S34-1 已经是 0 时不重复清（幂等）')
+
+  // 3) 撤销能还原（含 leech 判定）
+  st34.restoreLapses('en_001', 5)
+  const p34b = st34.getProgress()['en_001']
+  eq(p34b.lapses, 5, 'S34-1 撤销后 lapses 回到 5')
+  eq(!!p34b.leech, true, 'S34-1 撤销后 leech 按 5 ≥ LEECH_LAPSES 重新算回来')
+
+  // 4) 整本清空：只清 lapses，等级/间隔不动，且返回快照
+  st34.review('en_002', 0)
+  const lvlBefore34 = (st34.getProgress()['en_001'] || {}).level
+  const snap34 = st34.clearAllLapses()
+  ok(snap34.length >= 2, 'S34-1 clearAllLapses 返回快照（' + snap34.length + ' 条）')
+  const after34 = st34.getProgress()
+  const stillWrong34 = Object.keys(after34).filter(function (id) { return after34[id] && after34[id].lapses > 0 })
+  eq(stillWrong34.length, 0, 'S34-1 整本清空后没有任何 lapses > 0 的词')
+  ok(snap34.every(function (it) { return it.id && it.lapses > 0 }), 'S34-1 快照里每条都带 id 与原 lapses')
+  eq(after34['en_001'].level, lvlBefore34, 'S34-1 清错词不动等级（level 前后一致）')
+  snap34.forEach(function (it) { st34.restoreLapses(it.id, it.lapses) })
+  eq(st34.getProgress()['en_002'].lapses, 1, 'S34-1 快照能整批还原')
+
+  // 5) 页面：三个入口都在，且撤销条 5 秒后自动收起
+  ok(/clearItem\(e\)/.test(wrongJs34), 'S34-2 错词本有 clearItem')
+  ok(/clearAll\(\)/.test(wrongJs34), 'S34-2 错词本有 clearAll')
+  ok(/undoClear\(\)/.test(wrongJs34), 'S34-2 错词本有 undoClear')
+  ok(/ESCAPE/.test('ESCAPE') && /this\._undoTimer = setTimeout\(function \(\) \{[\s\S]{0,200}\}, 5000\)/.test(wrongJs34),
+    'S34-2 撤销条 5 秒后自动收起（和今日页「撤销」一致）')
+  ok(/if \(this\._undoTimer\) \{ clearTimeout\(this\._undoTimer\)/.test(wrongJs34), 'S34-2 onUnload 清掉撤销定时器')
+  ok(/class="clear-all"/.test(wrongWxml34) && /bindtap="clearAll"/.test(wrongWxml34), 'S34-2 列表头有「清空错词本」')
+  ok(/class="detail-clear"/.test(wrongWxml34) && /catchtap="clearItem"/.test(wrongWxml34), 'S34-2 详情里有「这个词不算错」')
+  ok(/class="undo-bar"/.test(wrongWxml34) && /bindtap="undoClear"/.test(wrongWxml34), 'S34-2 撤销条在模板里')
+  ok(/aria-label="清空错词本"/.test(wrongWxml34) && /aria-label="这个词不再计入错词"/.test(wrongWxml34),
+    'S34-2 两个新入口都有读屏文字')
+  ok(/\.clear-all \{/.test(wrongWxss34) && /\.detail-clear \{/.test(wrongWxss34) && /\.undo-bar \{/.test(wrongWxss34),
+    'S34-2 三个新样式都在（含深色变体）')
+  ok(/\.theme-dark \.clear-all \{/.test(wrongWxss34), 'S34-2 「清空错词本」有深色变体')
+
+  // 5b) 第三十三轮那次事故的回归锁：wrong.js 曾经直接读 storage.INTERVALS，
+  // 而 S33-3 把这个常量从 exports 里摘了 —— 进错词本必抛、整页白屏。
+  ok(/const LEVEL_INTERVALS = \[0, 1, 2, 4, 7, 15, 30\]/.test(wrongJs34), 'S34-3 复习间隔表放在页面里，不再依赖 storage 的导出')
+  ok(!/storage\.INTERVALS/.test(wrongJs34.replace(/\/\/[^\n]*/g, '')), 'S34-3 wrong.js 不再读 storage.INTERVALS（它会 undefined）')
+  ok(/p\.intervalDays != null/.test(wrongJs34), 'S34-3 复习间隔优先用落盘的 intervalDays（S24-5 起才有真值）')
+
+  // 5c) 通用锁：页面里出现的每一个 storage.xxx 都必须是 storage 真导出的名字。
+  // 这一条是为「清理死导出」这类改动准备的 —— 摘导出时如果漏看了一个调用点，
+  // 静态断言与旧冒烟都发现不了（空数据下那个分支根本不走），这里直接对名字表。
+  const stSrc34 = R34('utils/storage.js')
+  const expBlock34 = stSrc34.slice(stSrc34.lastIndexOf('module.exports'))
+  const usedNames34 = {}
+  fs34.readdirSync(__dirname + '/../pages').forEach(function (d) {
+    const fp = __dirname + '/../pages/' + d + '/' + d + '.js'
+    let src = ''
+    try { src = fs34.readFileSync(fp, 'utf8') } catch (e) { return }
+    src = src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/[^\n]*/g, '')
+    const re = /storage\.([A-Za-z_][A-Za-z0-9_]*)/g
+    let m
+    while ((m = re.exec(src))) usedNames34[m[1]] = true
+  })
+  const missing34 = Object.keys(usedNames34).filter(function (n) { return expBlock34.indexOf(n) < 0 })
+  eq(missing34.length, 0, 'S34-3 页面引用的 storage 成员都在 exports 里（缺：' + missing34.join(',') + '）')
+
+  // 5d) 冒烟测试现在会撒数据 —— 空 store 只能跑到「没有数据」的分支
+  const smoke34 = R34('tests/smoke-pages.js')
+  ok(/function seedStore\(store\)/.test(smoke34), 'S34-4 冒烟测试有 seedStore')
+  ok(/const store = \{\}\n  seedStore\(store\)/.test(smoke34), 'S34-4 冒烟测试在跑页面前先撒数据（有数据的分支也要跑到）')
+  ok(/lapses: 2/.test(smoke34), 'S34-4 撒的数据里有错两次的词（错词本列表才会真的走一遍）')
+
+  // 6) 行为：点「这个词不算错」→ 列表少一个 → 撤销 → 回来
+  const savedPage34 = global.Page
+  const savedBehavior34 = global.Behavior
+  const savedToast34 = global.wx.showToast
+  const savedModal34 = global.wx.showModal
+  let def34 = null
+  global.Behavior = function (o) { return o || {} }
+  global.Page = function (o) { def34 = o; return o }
+  let toast34 = []
+  global.wx.showToast = function (o) { toast34.push(o.title) }
+  global.wx.showModal = function (o) { if (o && o.success) o.success({ confirm: true }) }
+  try {
+    delete require.cache[require.resolve('../pages/wrong/wrong.js')]
+    require('../pages/wrong/wrong.js')
+    const inst34 = Object.assign({}, def34)
+    inst34.data = JSON.parse(JSON.stringify(def34.data || {}))
+    inst34.setData = function (o, cb) { Object.assign(this.data, o); if (cb) cb.call(this) }
+    ;(def34.behaviors || []).forEach(function (b) {
+      Object.assign(inst34.data, b.data || {})
+      Object.assign(inst34, b.methods || {})
+    })
+    st34.setLang('en')   // 前面几轮的用例可能把语种切到 ja/ko，en_001 就不在词表里了
+    inst34.onLoad()
+    inst34.onShow()
+    const t0 = inst34.data.total
+    ok(t0 > 0, 'S34-2 前置：错词本里有词（' + t0 + '）')
+    const first34 = inst34.data.items[0]
+    inst34.clearItem({ currentTarget: { dataset: { id: first34.id } } })
+    eq(inst34.data.total, t0 - 1, 'S34-2 点一次移出一个词')
+    eq(inst34.data.showUndo, true, 'S34-2 移出后出现撤销条')
+    inst34.undoClear()
+    eq(inst34.data.total, t0, 'S34-2 撤销后词回到错词本')
+    eq(inst34.data.showUndo, false, 'S34-2 撤销后撤销条收起')
+    ok(toast34.indexOf('已撤销') >= 0, 'S34-2 撤销后给一句提示')
+    inst34.clearAll()
+    eq(inst34.data.total, 0, 'S34-2 整本清空后错词本为空')
+    inst34.undoClear()
+    eq(inst34.data.total, t0, 'S34-2 整本清空也能一次撤销回来')
+    if (inst34._undoTimer) { clearTimeout(inst34._undoTimer); inst34._undoTimer = null }
+    inst34.onUnload()
+    // 收尾：这两个词本来是干净的，测试造完的 lapses 还回去
+    st34.clearLapses('en_001')
+    st34.clearLapses('en_002')
+    st34.flush()
+  } finally {
+    global.Page = savedPage34
+    global.Behavior = savedBehavior34
+    global.wx.showToast = savedToast34
+    global.wx.showModal = savedModal34
+  }
 }

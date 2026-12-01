@@ -130,3 +130,42 @@
 .clear-sub { margin-top: 8rpx; font-size: calc(24rpx * var(--fs, 1) * var(--kid, 1)); color: #8A5B00; line-height: 1.5; }
 .theme-dark .clear-celebrate { background: #3A3220; }
 .theme-dark .clear-title, .theme-dark .clear-sub { color: #F0D08A; }
+
+/* 第三十四轮：错词本的出口（整本清空 / 单个移出 / 撤销条） */
+.clear-all {
+  margin-top: 16rpx;
+  text-align: center;
+  font-size: calc(26rpx * var(--fs, 1) * var(--kid, 1));
+  color: var(--bad);
+  background: #FFF0F0;
+  border-radius: 14rpx;
+  padding: 14rpx 0;
+  display: flex; align-items: center; justify-content: center;
+  min-height: 64rpx;
+}
+.clear-all:active { background: #FFE2E2; }
+.theme-dark .clear-all { background: #3A2124; color: #FF9A9A; }
+
+.detail-clear {
+  margin-top: 16rpx;
+  font-size: calc(26rpx * var(--fs, 1) * var(--kid, 1));
+  color: var(--brand-ink);
+  display: inline-flex; align-items: center;
+  min-height: 64rpx;
+}
+.theme-dark .detail-clear { color: #8FA8FF; }
+
+.undo-bar {
+  position: fixed; left: 0; right: 0; bottom: 32rpx; z-index: 90;
+  margin: 0 24rpx; padding: 20rpx 28rpx; border-radius: 16rpx;
+  background: #262D3D; color: #fff; display: flex; align-items: center; justify-content: space-between;
+  box-shadow: 0 8rpx 32rpx rgba(0,0,0,0.25);
+}
+.undo-msg { font-size: calc(26rpx * var(--fs, 1) * var(--kid, 1)); }
+.undo-btn {
+  font-size: calc(27rpx * var(--fs, 1) * var(--kid, 1)); color: #FFD166; font-weight: 700;
+  padding: 8rpx 16rpx; background: #4A3A1C; border-radius: 8rpx;
+  display: inline-flex; align-items: center; justify-content: center; min-height: 64rpx;
+}
+.theme-dark .undo-btn { background: #5A4722; }
+.theme-dark .undo-bar { background: #3A4356; }

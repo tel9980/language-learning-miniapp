@@ -808,6 +808,58 @@ function touchStreak() {
   return true
 }
 
+// 第三十四轮：错词本的「出口」。
+// 原来错词只有一个离开方式 —— 重练时答对一次销一格 lapses
+// （`clearLapse` 里是 `lapses - 1`），错 3 次就要答对 3 次才出本。
+// 对「其实是自己看错 / 这词我早就会 / 不想再练」的词，用户没有任何办法，
+// 只能一遍遍重练 —— 错词本于是只涨不落。
+function clearLapses(wordId) {
+  const prog = loadProgress()
+  const p = prog[wordId]
+  if (!p || !(p.lapses > 0)) return 0
+  const before = p.lapses
+  const next = Object.assign({}, p, { lapses: 0, leech: false })
+  putItem(wordId, next)
+  const shard = shardIndexOf(wordId)
+  writeDeferred(shardKeyAt(shard), shardSliceOf(shard))
+  return before
+}
+
+// 撤销：把 lapses 放回原值（连同 leech 的判定一起复原）
+function restoreLapses(wordId, lapses) {
+  const n = Number(lapses) || 0
+  if (!wordId || n <= 0) return false
+  const prog = loadProgress()
+  const p = prog[wordId]
+  if (!p) return false
+  const next = Object.assign({}, p, { lapses: n })
+  next.leech = n >= fsrs.LEECH_LAPSES
+  putItem(wordId, next)
+  const shard = shardIndexOf(wordId)
+  writeDeferred(shardKeyAt(shard), shardSliceOf(shard))
+  return true
+}
+
+// 整本清零：返回快照 [{ id, lapses }]，撤销时原样放回。
+// 只写「真的被改动的分片」，不是 8 片全写。
+function clearAllLapses() {
+  const prog = loadProgress()
+  const snap = []
+  const dirty = {}
+  Object.keys(prog).forEach(function (id) {
+    const p = prog[id]
+    if (!p || !(p.lapses > 0)) return
+    snap.push({ id: id, lapses: p.lapses })
+    putItem(id, Object.assign({}, p, { lapses: 0, leech: false }))
+    dirty[shardIndexOf(id)] = true
+  })
+  Object.keys(dirty).forEach(function (k) {
+    const shard = Number(k)
+    writeDeferred(shardKeyAt(shard), shardSliceOf(shard))
+  })
+  return snap
+}
+
 function review(wordId, quality, opts) {
   // S24-3 兜底：今日页的合成行（'s_xxx' / 'f_xxx' / 'w_xxx' / 's_more'）不是真词条。
   // 以前 knownItem 拿它直接 review → 进度表里凭空长出一条 level 5、dueAt +180 天的假词，
@@ -1153,7 +1205,7 @@ module.exports = {
   getComebackFor, getComebackTipAt, setComebackSeen, getRoundLast, setRoundLast, getCustomItems,
   addCustomItems, removeCustomItem, clearCustomItems, CUSTOM_MAX, getProgress, getStats,
   getDaily, getDueWords, getNewWords, getToday, review, quizAnswer,
-  getMasteredCount, clearLapse, setProgressItem, shardRebuildCount, markKnown, getKnownIds,
+  getMasteredCount, clearLapse, clearLapses, restoreLapses, clearAllLapses, setProgressItem, shardRebuildCount, markKnown, getKnownIds,
   restoreKnown, exportData, importData, migrateProgress, invalidate, flush,
   todayProgress, newWordTarget, getLeechWords, LEECH_LAPSES: fsrs.LEECH_LAPSES, peek, progressPeek,
   retryPending, enqueueHint: _enqueueHint, FLUSH_DELAY, flushAll, PROGRESS_SHARDS, writeProgressAll,

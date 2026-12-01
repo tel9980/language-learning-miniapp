@@ -1012,6 +1012,24 @@ node tools/check-contrast.js  # 文字对比度：浅色/深色各一遍，低�
 
 详见 `优化方案-第三十三轮.md`。
 
+## 第三十四轮（2026-12-01）：错词本的出口，和一个被门禁放过去白屏
+
+从一句「继续」开始，先复看上一轮留下的东西 —— 撞见一个**线上会白屏**的问题，而且是我上一轮亲手造成的，当时 2243 条单测与五道门禁全绿。
+
+**事故**：第三十三轮清死导出时摘掉了 `storage.INTERVALS`，扫描只认 `const { X } = require(...)` 的解构写法，漏了 `pages/wrong/wrong.js:13` 的 `const INTERVALS = storage.INTERVALS`。于是进错词本必抛 `TypeError: Cannot read properties of undefined (reading 'length')`，整页白屏。
+
+**为什么门禁没拦住**：`tests/smoke-pages.js` 会真跑 17 页的 `onLoad/onShow`，但它的 `store` 是**空的**；错词本列表里 `INTERVALS.length` 只在 `p && p.lapses > 0` 分支里求值 —— 空数据下那个分支一次都不走。静态断言证明「代码里有这串字」，冒烟证明「能加载不抛错」，两者都证明不了「有数据时那一段跑得对」。
+
+**修法三件**：①`wrong.js` 自带 `LEVEL_INTERVALS = [0,1,2,4,7,15,30]`，且优先用落盘的 `intervalDays`；②**冒烟测试撒数据**（一个错两次的词 + 到期句子 + 口语记录/重点 + 统计与每日），让「有数据才走」的分支每轮都跑到；③新增通用锁 —— 页面里出现的每个 `storage.xxx` 都必须在 storage 的 exports 里（剥注释后扫），缺了直接列出名字。验证过：撒数据后、修之前冒烟红在 `pages/wrong/wrong 运行时报错: Cannot read properties of undefined (reading 'length')`，修完变绿。
+
+**错词本的出口**：原来只能靠重练答对一次销一格 `lapses`（错 3 次要答对 3 次），对「看错一眼 / 早就会 / 不想再练」的词毫无办法，清单只涨不落。新增 `storage.clearLapses(id)`、`restoreLapses(id, n)`、`clearAllLapses()`（返回快照、只写被改动的分片）；界面加「清空错词本」（带确认）与详情里的「这个词不算错 ›」，两种都出 5 秒撤销条。只动 `lapses/leech`，等级、`ef`、`intervalDays`、`dueAt` 一律不碰。`onUnload` 清 `_undoTimer`。
+
+门禁：单测 2243 → **2284 / 0**；主包 1167 → **1173KB / 2048KB**；字号 4 节点 × 7 档全过；对比度 486 组合 0 失败 0 偏淡；导出零 diff。
+
+教训往前推一层：**「跑起来了」不等于「跑到了」。** 冒烟只调用两次生命周期，能覆盖的分支本来就少，那就必须带数据跑，否则跑的是最不容易出错的那个分支。
+
+详见 `优化方案-第三十四轮.md`。
+
 ## 在线词库更新（已启用，走备案域名）
 
 词库默认内置在包里，但**在线更新通道已经开好**：素材放到

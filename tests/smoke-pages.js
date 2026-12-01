@@ -138,6 +138,53 @@ function hydrate(def) {
  * @param {(cond:boolean,msg:string)=>void} ok 断言函数
  * @returns {{ok:number, pages:number, problems:string[]}}
  */
+// 第三十四轮：以前 store 是空的 —— 页面里「有数据才走」的分支一条都没跑到
+// （错词本列表、复习队列、句子进度、口语记录全在 if 里面）。
+// 结果第三十三轮清理死导出时，wrong.js 里 `storage.INTERVALS` 被摘掉，
+// 进错词本必抛 TypeError、整页白屏，而冒烟测试和 2243 条单测全绿。
+// 这里撒一份最小但真实的数据，把「有数据的分支」也跑起来。
+function seedStore(store) {
+  let shardIndexOf = function () { return 0 }
+  try { shardIndexOf = require(path.join(ROOT, 'utils', 'progress-keys')).shardIndexOf } catch (e) {}
+  const NS = '@p_default'
+  const now = Date.now()
+  const day = 86400000
+  store['lp_profiles_v1'] = JSON.stringify([{ id: 'p_default', name: '我', mode: 'adult', createdAt: 1 }])
+  store['lp_profile_current_v1'] = 'p_default'
+  store['lp_migrated_v1'] = '1'
+  // 一个错两次的词（错词本列表 + 重练队列都吃它）
+  const prog = {
+    en_001: { level: 2, ef: 2.5, reps: 3, lapses: 2, intervalDays: 2, dueAt: now - day, at: now - day * 3 },
+    en_002: { level: 5, ef: 2.5, reps: 6, lapses: 1, intervalDays: 15, dueAt: now + day, at: now - day }
+  }
+  const shards = {}
+  Object.keys(prog).forEach(function (id) {
+    const k = shardIndexOf(id)
+    shards[k] = shards[k] || {}
+    shards[k][id] = prog[id]
+  })
+  Object.keys(shards).forEach(function (k) { store['lp_progress_v1_s' + k + NS] = JSON.stringify(shards[k]) })
+  store['lp_stats_v1' + NS] = JSON.stringify({
+    totalLearned: 2, totalReviews: 9, streak: 3, lastActive: '2026-12-01', firstDay: '2026-11-28', mastered: 0
+  })
+  store['lp_settings_v1' + NS] = JSON.stringify({ feedbackEnabled: true, guideSeen: true, knownIds: [], learnCat: '', dailyGoal: 20 })
+  store['lp_daily_v1' + NS] = JSON.stringify({
+    '2026-12-01': { learned: 2, reviewed: 2, correct: 2, total: 4 }
+  })
+  // 一条到期的句子（今日待办的句子行 + 口语页句子轨道）
+  store['lp_sent_progress_v1' + NS] = JSON.stringify({
+    st_s001: { level: 1, ef: 2.5, reps: 1, lapses: 0, intervalDays: 1, dueAt: now - day, at: now - day * 2 }
+  })
+  // 一条口语记录 + 一个重点条目（口语页、录音墙、统计页都读）
+  store['lp_speak_records_v1' + NS] = JSON.stringify({
+    st_s001: { best: 82, last: 78, count: 3, at: now - day }
+  })
+  store['lp_speak_focus_v1' + NS] = JSON.stringify({ st_s001: 2 })
+  store['lp_speak_daily_v1' + NS] = JSON.stringify({ '2026-12-01': { n: 3, fluent: 1 } })
+  store['lp_recordings_v1' + NS] = JSON.stringify([])
+  store['lp_custom_items_v1' + NS] = JSON.stringify([])
+}
+
 function run(ok) {
   const saved = {
     wx: global.wx, getApp: global.getApp, App: global.App,
@@ -152,6 +199,7 @@ function run(ok) {
   global.setTimeout = function (fn) { pending.push(fn); return pending.length }
   global.setInterval = function () { return 0 }
   const store = {}
+  seedStore(store)
   let captured = null
   const problems = []
   let checked = 0
