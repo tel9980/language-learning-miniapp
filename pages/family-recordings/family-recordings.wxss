@@ -1,4 +1,10 @@
 .header { margin-bottom: 20rpx; }
+/* 第三十轮 S30-3：只看某位家人时的提示条 */
+.owner-filter { display: flex; align-items: center; justify-content: space-between; gap: 12rpx; flex-wrap: wrap; margin-bottom: 20rpx; padding: 14rpx 18rpx; border-radius: 14rpx; background: #EEF1FB; }
+.of-text { font-size: calc(24rpx * var(--fs, 1) * var(--kid, 1)); color: var(--ink-2); }
+.of-clear { display: inline-flex; align-items: center; justify-content: center; min-height: 64rpx; padding: 0 16rpx; border-radius: 10rpx; background: #FFFFFF; font-size: calc(24rpx * var(--fs, 1) * var(--kid, 1)); color: var(--brand-ink); }
+.theme-dark .owner-filter { background: #1E2A44; }
+.theme-dark .of-clear { background: #141A28; color: #8FA8FF; }
 .header .title { font-size: calc(36rpx * var(--fs, 1) * var(--kid, 1)); font-weight: 700; color: #1F2430; }
 .rec { margin-bottom: 20rpx; }
 .owner { font-size: calc(26rpx * var(--fs, 1) * var(--kid, 1)); font-weight: 600; color: #1F2430; }

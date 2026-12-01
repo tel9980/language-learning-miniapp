@@ -121,6 +121,9 @@ Page({
         const r = profile.remove(id)
         if (!r.ok) { wx.showToast({ title: r.reason, icon: 'none' }); return }
         that.refresh()
+        // S30-2：删掉的可能是儿童/长辈模式档案，删完当前档案会切回默认档案 ——
+        // 字号与深色要跟着回到默认档案的设置，否则页面还停在已删档案的字号上。
+        that.syncTheme()
         wx.showToast({ title: '已删除', icon: 'success' })
       }
     })

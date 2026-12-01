@@ -1070,7 +1070,7 @@ recordings.save('wxfile://tmp_abc.mp3', { label: 'hi' }).then((entry) => {
 }).then((entry) => {
   eq(entry, null, 'save resolves null when saveFile fails and nothing can be freed')
   return runExtraTests()
-}).then(() => runTailTests()).then(() => runSmokeTests()).then(() => runRound20Tests()).then(() => runKidArtTests()).then(() => runRound22Tests()).then(() => runRound23Tests()).then(() => runRound24Tests()).then(() => runRound25Tests()).then(() => runRound25bTests()).then(() => runRound26Tests()).then(() => runRound27Tests()).then(() => runRound28Tests()).then(() => runRound29Tests()).then(() => runRound29bTests()).then(() => {
+}).then(() => runTailTests()).then(() => runSmokeTests()).then(() => runRound20Tests()).then(() => runKidArtTests()).then(() => runRound22Tests()).then(() => runRound23Tests()).then(() => runRound24Tests()).then(() => runRound25Tests()).then(() => runRound25bTests()).then(() => runRound26Tests()).then(() => runRound27Tests()).then(() => runRound28Tests()).then(() => runRound29Tests()).then(() => runRound29bTests()).then(() => runRound30Tests()).then(() => {
   console.log(`\n单元测试结果：${pass} 通过 / ${fail} 失败`)
   if (fail) {
     failures.forEach(f => console.log('  ✗ ' + f))
@@ -4308,7 +4308,7 @@ async function runRound22Tests() {
     'family 工具加行内点评数并导出三个新 API')
   ok(/cheers: family\.cheerCount\(r\.id\)/.test(familyPage22) && /comments: family\.commentCount\(r\.id\)/.test(familyPage22),
     '排行榜每行挂上 👏/💬 数')
-  ok(/cheer\(e\)/.test(familyPage22) && /goComments\(\)/.test(familyPage22) && /family\.markCommentsSeen\(\)/.test(familyPage22),
+  ok(/cheer\(e\)/.test(familyPage22) && /goComments\(e?\)/.test(familyPage22) && /family\.markCommentsSeen\(\)/.test(familyPage22),
     '点赞就地更新；💬 进录音墙即标记已读')
   ok(/data-id="\{\{item.id\}\}" catchtap="cheer"/.test(familyWxml22f) && /catchtap="goComments"/.test(familyWxml22f),
     '排行榜行内两个互动位接线')
@@ -5900,4 +5900,37 @@ async function runRound29bTests() {
     'S29-8 徽章故事用独立键名')
   ok(/function storyKey\(\) \{[\s\S]{0,120}profile\.nsKey\(STORY_KEY\)/.test(badgesSrc29b),
     'S29-8 徽章故事要按档案命名空间读写（否则孩子会看到家长解锁的徽章故事）')
+}
+
+// ===== 第三十轮：家长视角（建孩子档案 → 设目标 → 看统计 → 收点评）=====
+async function runRound30Tests() {
+  const fs30 = require('fs')
+  const R30 = function (p) { return fs30.readFileSync(__dirname + '/../' + p, 'utf8') }
+
+  // ---- S30-1 排行榜点一次排序，👏/💬 数字就没了 ----
+  // setSort 重新调 family.leaderboard()，那份数据里没有 cheers/comments
+  // （只有 refresh() 事后挂上去的），于是换排序 = 把 S22-23 的互动数抹掉。
+  const famJs30 = R30('pages/family/family.js')
+  ok(/_decorate\(rows\) \{[\s\S]{0,300}cheerCount/.test(famJs30),
+    'S30-1 排行榜的 👏/💬 数要收进一个复用函数，别只挂在 refresh 里')
+  ok((famJs30.match(/this\._decorate\(/g) || []).length >= 2,
+    'S30-1 refresh 与 setSort 都要走 _decorate（否则换排序就把互动数抹掉了）')
+
+  // ---- S30-2 删掉当前档案后，页面停在已删档案的字号/深色 ----
+  // profile.remove() 内部会 applyMode(DEFAULT_ID)，但页面自己的 themeClass 要靠 syncTheme 刷；
+  // pickMode 里调了，remove 里没调。
+  const profPage30 = R30('pages/profiles/profiles.js')
+  ok(/const r = profile\.remove\(id\)[\s\S]{0,400}this\.syncTheme\(\)|const r = profile\.remove\(id\)[\s\S]{0,400}that\.syncTheme\(\)/.test(profPage30),
+    'S30-2 删档案成功要重新 syncTheme（删掉的可能是儿童/长辈模式）')
+
+  // ---- S30-3 点某个家人的 💬 只把页面推到录音墙，不定位到他 ----
+  const famWxml30 = R30('pages/family/family.wxml')
+  ok(/data-owner="\{\{item\.id\}\}"/.test(famWxml30), 'S30-3 排行榜的 💬 要带上这位家人的 id')
+  ok(/owner=' \+|owner=" \+|owner=\$/.test(famJs30) || /family-recordings\?owner=/.test(famJs30),
+    'S30-3 点 💬 时把 owner 带进录音墙链接')
+  const frJs30 = R30('pages/family-recordings/family-recordings.js')
+  ok(/this\._ownerId/.test(frJs30), 'S30-3 录音墙要读 owner 参数并过滤')
+  ok(/showAll\(\)/.test(frJs30), 'S30-3 录音墙要能一键「看全家」（否则进来就被筛住出不去）')
+  const frWxml30 = R30('pages/family-recordings/family-recordings.wxml')
+  ok(/只看 \{\{onlyOwnerName\}\}/.test(frWxml30), 'S30-3 录音墙要显示「只看 X 的录音」提示条')
 }

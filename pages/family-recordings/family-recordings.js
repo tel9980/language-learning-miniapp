@@ -2,21 +2,46 @@ const theme = require('../../utils/theme')
 const family = require('../../utils/family')
 const audioCtx = require('../../utils/audio-ctx')
 const prompt = require('../../utils/prompt')
+const profile = require('../../utils/profile')
 
 Page({
   behaviors: [theme],
-  data: { list: [], commentCounts: {}, playingId: '', expandedId: '', comments: [] },
+  data: { list: [], commentCounts: {}, playingId: '', expandedId: '', comments: [], onlyOwnerName: '' },
   _player: null,
+  _ownerId: '',
+
+  // 第三十轮 S30-3：从「家庭排行榜」点某人的 💬 进来时带 ?owner=<档案id>，
+  // 先把墙筛成这个人的录音；顶部留一条「只看 X 的录音 / 看全家」可以随时解开。
+  onLoad(options) {
+    this._ownerId = (options && options.owner) || ''
+  },
 
   onShow() { this.syncTheme(); this.refresh(); family.markCommentsSeen() },
   onHide() { this.stopPlay() },
   onUnload() { this.stopPlay() },
 
   refresh() {
-    const list = family.familyRecordings().map(r => Object.assign({}, r, {
+    const all = family.familyRecordings()
+    const only = this._ownerId
+    const picked = only ? all.filter(r => r.ownerId === only) : all
+    const list = picked.map(r => Object.assign({}, r, {
       timeText: this.formatTime(r.createdAt)
     }))
-    this.setData({ list })
+    // 名字从档案表取，不看 list[0] —— 只筛到一条都没有时，提示条要照旧显示「只看 X 的」，
+    // 否则空态会说成「全家还没有录音」，其实只是这个人还没录（别人的还在）。
+    let ownerName = ''
+    if (only) {
+      const p = profile.get(only)
+      ownerName = (p && p.name) || '这位家人'
+    }
+    this.setData({ list, onlyOwnerName: ownerName })
+  },
+
+  // 筛住的时候出不去就糟了：一条就够，但必须有
+  showAll() {
+    this._ownerId = ''
+    this.setData({ onlyOwnerName: '' })
+    this.refresh()
   },
 
   formatTime(ts) {
