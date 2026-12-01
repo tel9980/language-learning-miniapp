@@ -166,13 +166,16 @@ Page({
       // 以前用 cur.answer（词形文本）当 key，错词本里多出一条假词，真词没更新。
       const reviewId = cur.sourceId || cur.id
       if (cur.learned && reviewId) {
-        storage.review(reviewId, right ? 2 : 0)
+        // S24-1：档位口径必须和上一行的句子分支一致（0 / 5），不能再传 2。
+        // fsrs.normalize 原来把 2 落到「其余 → 0」那行，于是「答对」被算法判成「答错」：
+        // level 归 0、10 分钟后又回到今日、还白记一格 lapse。
+        storage.review(reviewId, right ? 5 : 0)
         if (right) storage.clearLapse(reviewId)
       } else {
         storage.quizAnswer(right)
       }
     } else if (cur && cur.learned && cur.id) {
-      storage.review(cur.id, right ? 2 : 0)
+      storage.review(cur.id, right ? 5 : 0)
       // 答对一次就把错词本的「错 N 次」销掉一格（第十二轮）：以前 lapses 只增不减，
       // 一个词答错一次就永远留在错词本里，答对 20 次也出不来。
       if (right) storage.clearLapse(cur.id)

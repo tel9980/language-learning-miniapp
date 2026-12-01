@@ -159,7 +159,8 @@ Page({
     if (cur.kind === 'sentence' || cur.kind === 'dialogue') {
       sentenceProgress.review(cur.id, right ? 5 : 0, 'dictation')
     } else {
-      storage.review(cur.id, right ? 2 : 0)
+      // S24-1：与上面的句子分支同一口径（0 / 5）。传 2 会被复习算法判成「不记得」。
+      storage.review(cur.id, right ? 5 : 0)
       // 同上：听写答对也算「真的记住了」，销掉一格错词标记
       if (right) storage.clearLapse(cur.id)
     }

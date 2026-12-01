@@ -130,6 +130,13 @@ function remove(id) {
   if (id === DEFAULT_ID || arr.length <= 1) return { ok: false, reason: '默认档案不能删除' }
   const p = arr.find(function (x) { return x.id === id })
   if (!p) return { ok: false, reason: '档案不存在' }
+  // S24-4：这两句必须排在删 key 之前。
+  // 各业务模块的脏数据是按「写入时算好的完整 key」缓存的，invalidate 会先 flush 落盘。
+  // 原来顺序是 删 key → 改档案列表 → 最后才 invalidate，于是 flush 把刚删掉的档案又写回来：
+  // 实测删一个档案后 _store 里还剩 3 个 `@p_xxx` 的 key，而它已经不在 KEY_LIST 里，
+  // 之后任何清理路径都不会再遍历到它 = 永久占 10MB 配额的孤儿数据。
+  try { require('./storage').invalidate() } catch (e) {}
+  try { require('./speaking').invalidate() } catch (e) {}
   // 进度表按分片存放（见 utils/progress-keys.js），删档案时要连分片一起清，
   // 否则每次删档案都会留下 8 个分片占着 10MB 配额不放。
   const baseKeys = ['lp_progress_v1'].concat(require('./progress-keys').shardKeys()).concat([
@@ -151,7 +158,7 @@ function remove(id) {
     _currentCache = DEFAULT_ID
     applyMode(DEFAULT_ID)
   }
-  // 清掉被删档案可能残留的业务数据值缓存
+  // 作废被删档案的业务数据值缓存（此时脏数据已经在上面 flush 过了）
   try { require('./storage').invalidate() } catch (e) {}
   try { require('./speaking').invalidate() } catch (e) {}
   return { ok: true }
@@ -195,7 +202,23 @@ function isKid(id) {
 // 外部（全家包导入等）直接改了 KEY_LIST / KEY_CURRENT 后必须调用，避免缓存陈旧
 function invalidate() { _listCache = null; _currentCache = null }
 
+// S24-4 兜底：这个带命名空间的 key 还属于某个活档案吗？
+// 档案被删掉之后，任何模块内存里没落盘的脏值都可能把它写回来（storage.flush / speaking.flush /
+// retryPending 都是按「写入时算好的完整 key」落盘的）。KEY_LIST 是唯一权威：
+// 不在里面的档案后缀就是孤儿数据，落盘只会永久占配额，用户看不见也清不掉。
+function isLiveKey(key) {
+  const k = String(key || '')
+  const at = k.lastIndexOf('@')
+  if (at < 0) return true                       // 没命名空间（迁移前的老 key），不归这里管
+  const pid = k.slice(at + 1)
+  if (!pid) return true
+  if (pid === DEFAULT_ID) return true
+  const arr = list()
+  for (let i = 0; i < arr.length; i++) if (arr[i].id === pid) return true
+  return false
+}
+
 module.exports = {
   list, current, get, currentProfile, switchTo, add, rename, setMode, remove, isKid,
-  nsKey, migrateLegacy, modes, DEFAULT_ID, invalidate
+  nsKey, migrateLegacy, modes, DEFAULT_ID, invalidate, isLiveKey
 }

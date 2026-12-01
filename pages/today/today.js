@@ -81,9 +81,19 @@ Page({
   knownItem(e) {
     practiceTimer.touch()
     const ds = e.currentTarget.dataset
-    const id = ds.id
     const type = ds.type
+    // S24-3：清单里的行有一半是用合成 id 造出来的（'s_st_001' / 'f_en_001' / 'w_en_001' / 's_more'），
+    // 真词条藏在 sayId 里。原来直接拿 ds.id 写库 → 进度表里凭空长出 level 5、dueAt +180 天的假词：
+    // 已掌握数虚增、knownIds 被灌满、错词本清不掉，真词条反而一直没被标。
+    const id = ds.sayId || ds.id
     if (!id) return
+    // 溢出占位行（'还有 N 条到期句子'）不对应任何词条，没有进度可写。
+    // 以前它也有「✓ 会了」，点下去就是往进度表里写 id 为 's_more' 的假词。
+    // 现在这行的按钮已在 wxml 里去掉；这里再拦一道，给个明确的去向而不是静默失败。
+    if (type === 'sentmore' || id === 's_more') {
+      wx.showToast({ title: '句子要点进去练', icon: 'none' })
+      return
+    }
     // S22-21：标记前先留一份旧进度快照，误触时 undo 能原样恢复。
     const snap = {
       id: id, type: type,

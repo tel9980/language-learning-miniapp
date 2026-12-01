@@ -40,7 +40,10 @@
         <view class="item-play" wx:if="{{item.say}}" data-text="{{item.say}}" data-id="{{item.sayId}}" catchtap="playItem" aria-role="button">🔊</view>
         <!-- 第九轮：清单里能听但没法标「会了」，听完想标记还得跳去练习页走一遍流程 -->
         <!-- 第二十轮：口语重点 / 到期句子也能就地划掉，不用跳去子页练完整轮 -->
-        <view class="item-known" wx:if="{{item.type==='due' || item.type==='focus' || item.type==='sent' || item.type==='sentmore'}}" data-id="{{item.id}}" data-type="{{item.type}}" catchtap="knownItem" aria-role="button">✓ 会了</view>
+        <!-- 第二十四轮 S24-3：这里以前传 item.id —— 那是给排版用的合成 id（'s_st_001' / 'f_en_001'），
+             真词条在 item.sayId 里。写库拿到合成 id 就等于往进度表里塞假词。
+             溢出占位行（sentmore）压根没有对应词条，按钮一并去掉，点整行进去练。 -->
+        <view class="item-known" wx:if="{{item.type==='due' || item.type==='focus' || item.type==='sent'}}" data-id="{{item.sayId || item.id}}" data-type="{{item.type}}" catchtap="knownItem" aria-role="button">✓ 会了</view>
         <view class="item-arrow">›</view>
       </view>
       <view class="load-more" wx:if="{{hasMore}}" bindtap="loadMore" aria-role="button">加载更多（已显示 {{items.length}}/{{total}}）</view>

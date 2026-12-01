@@ -170,7 +170,9 @@ Page({
     const w = this.data.current
     if (!w) return
     if (this._tooFast()) return
-    storage.review(w.id, q)
+    // S24-5：学习页是「自己说会了」的自评，没有客观对错，权重打八折；
+    // sameDay 交给 review 自己按上次 dueAt 判断（同一天反复自评只外推 1.2 倍，不重复晋级）
+    storage.review(w.id, q, { weight: 0.8 })
     // 第十五轮：记下这一轮答错的词，练完可以立刻重练（见 _advance）
     if (q === 0) {
       // 存的是词对象本身，不是 id —— 重练时队列要直接能被 setData 拿去渲染

@@ -128,6 +128,51 @@ function writeProgressAll(map) {
   if (legacyKey in _cache) delete _cache[legacyKey]
   try { wx.removeStorageSync(legacyKey) } catch (e) { logger.warn('[storage] 清理老单表失败', e) }
 }
+// S24-3 · 进度表里不该出现「合成 id」。今日页 / 待办列表为了排版会造出
+// 's_st_001'（句子行）、'f_en_001'（口语重点行）、'w_en_001'（错词行）、's_more'（溢出占位）
+// 这类 id —— 它们对应的真词条是 'st_001' / 'en_001'。以前 knownItem 直接拿它们写库，
+// 于是进度表里凭空长出 level 5、dueAt +180 天的假词：已掌握数虚增、knownIds 被灌满、
+// 错词本清不掉，而且这些假 id 永远不可能被真词条覆盖。
+// 这里做一次性清洗（老用户手机里已经有的脏数据），review() 里另有入口拦截防新增。
+const SYNTH_ID_RE = /^(s_|f_|w_)/
+function dropSyntheticIds(map) {
+  let dropped = 0
+  Object.keys(map).forEach(function (id) {
+    // 只认「剥掉前缀后是个已知词条」的键。真词条的 id 形态是 en_001 / st_s001 / dl_x_01，
+    // 没有一个以 s_ / f_ / w_ 开头（自建词是 cu_ 前缀），所以不会误删。
+    const base = id.slice(2)
+    if (!SYNTH_ID_RE.test(id) || !base || !lookupItemId(base)) return
+    delete map[id]
+    dropped++
+  })
+  return dropped
+}
+// 词库 4 门语言共 1790 条（1168 词 + 622 句/台词）加自建词，建一次索引常驻内存。
+// 词库模块只依赖 lang / online-data，不依赖 storage，所以这里 require 不会成环。
+let _realIds = null
+function lookupItemId(id) {
+  if (!_realIds) {
+    _realIds = {}
+    try {
+      const LANG_KEYS = require('./lang').LANG_KEYS
+      const sentences = require('./sentences')
+      for (let i = 0; i < LANG_KEYS.length; i++) {
+        const lang = LANG_KEYS[i]
+        require('./words').getWords(lang).forEach(function (w) { _realIds[w.id] = true })
+        sentences.getAllItems(lang).forEach(function (it) { _realIds[it.id] = true })
+      }
+      try {
+        // 自建词 id 形如 cu_xxx，是本机词条的一部分，不能被当成合成 id 清掉
+        getCustomItems().forEach(function (c) { _realIds[c.id] = true })
+      } catch (e) { /* 自建词没有真进度记录，缺了也不影响判断 */ }
+    } catch (e) {
+      logger.warn('[storage] 建词条索引失败，跳过合成 id 清洗', e)
+      _realIds = false
+    }
+  }
+  return !!_realIds && !!_realIds[id]
+}
+
 function loadProgress() {
   if (_progress) return _progress
   const merged = {}
@@ -148,7 +193,15 @@ function loadProgress() {
     return _progress
   }
   _progress = merged
-  if (shardSeen) _progress = merged
+  if (shardSeen) {
+    // 只在这一条路径上清洗：磁盘上确实有分片 = 有历史数据要收拾。
+    // 清掉了就把清洗后的分片写回去，否则下次启动又洗一遍（白跑一次 Object.keys）。
+    const dropped = dropSyntheticIds(_progress)
+    if (dropped > 0) {
+      logger.warn('[storage] 清掉 ' + dropped + ' 条合成 id 写出来的假进度')
+      writeProgressAll(_progress)
+    }
+  }
   return _progress
 }
 
@@ -176,6 +229,9 @@ function dropRetry(k) {
 }
 
 function _persist(k, value) {
+  // S24-4：档案已经被删掉 → 这个命名空间是孤儿，落盘只会永久占配额（用户看不见也清不掉）。
+  // 各模块的脏值是按「写入时算好的完整 key」缓存的，切档案/删档案后仍可能被 flush 写回来。
+  if (!profile.isLiveKey(k)) { dropRetry(k); return true }
   try {
     wx.setStorageSync(k, JSON.stringify(value))
     dropRetry(k)   // 新值已落盘，队列里同 key 的旧快照一律作废
@@ -214,6 +270,8 @@ function retryPending() {
   const still = []
   for (let i = 0; i < total; i++) {
     const it = _retryQueue[i]
+    // S24-4：档案删了就不再重试它的旧快照（见 _persist 里同一条规则）
+    if (!profile.isLiveKey(it.k)) continue
     try {
       wx.setStorageSync(it.k, JSON.stringify(it.value))
     } catch (e) {
@@ -637,7 +695,14 @@ function clearLapse(wordId) {
   return next.lapses
 }
 
-function review(wordId, quality) {
+function review(wordId, quality, opts) {
+  // S24-3 兜底：今日页的合成行（'s_xxx' / 'f_xxx' / 'w_xxx' / 's_more'）不是真词条。
+  // 以前 knownItem 拿它直接 review → 进度表里凭空长出一条 level 5、dueAt +180 天的假词，
+  // getMasteredCount 虚增、knownIds 被灌满、错词本永远清不掉。这里直接拦住。
+  if (!wordId || /^(s_|f_|w_)|^s_more$/.test(wordId)) {
+    logger.warn('[storage] review 收到合成 id，已拦下', wordId)
+    return null
+  }
   const prog = loadProgress()   // 直接用合并视图，避免 440 条整表克隆
   const stats = getStats()
   const daily = getDaily()
@@ -645,12 +710,25 @@ function review(wordId, quality) {
   const old = prog[wordId] || { level: 0, reps: 0, lapses: 0, ef: 2.5, dueAt: Date.now() }
   const p = Object.assign({}, old)
 
-  // 用 fsrs 计算动态间隔
-  const sched = fsrs.schedule(old, quality)
+  // 用 fsrs 计算动态间隔。
+  // S24-5：单词以前不传 opts —— fsrs 为「同日只按 1.2 倍前移」写的保护和
+  // 「自评只算八成」的折扣对单词永久失效（句子侧 utils/sentence-progress.js 一直在传）。
+  // 同日判断连 review 的时间都没有，只能从 dueAt 反推：上一次到期就在今天 = 今天已经练过。
+  const o = opts || {}
+  const sameDay = o.sameDay != null ? !!o.sameDay : (old.dueAt > 0 && todayKey(new Date(old.dueAt)) === tk)
+  const sched = fsrs.schedule(old, quality, { weight: o.weight, sameDay: sameDay })
   p.level = sched.level
   p.ef = sched.ef
   p.reps = sched.reps
   p.lapses = sched.lapses
+  // S24-2 第二道锁：真答对（满分档）一律不许留下新的 lapse，不依赖 fsrs 内部怎么写。
+  // 以前 fsrs 把测验的「答对」判成「不记得」（quality 2 落进 return 0 那行），
+  // 于是 review 白记一格 lapse，紧跟着 clearLapse 又销一格 —— 净效果 0，
+  // 第十二轮承诺的「答对一次销一格、减到 0 毕业」在测验/听写路径其实从未发生。
+  if (quality >= 4 && p.lapses > (old.lapses || 0)) p.lapses = old.lapses || 0
+  // S24-5：间隔本身要落盘。以前算完就扔（只留 dueAt），
+  // 于是「上次间隔几天」这个信息永久丢失，同日再练无法按前次外推。
+  p.intervalDays = sched.intervalDays
   p.dueAt = fsrs.dueAt(sched.intervalDays)
   prog[wordId] = p
 
@@ -832,9 +910,17 @@ function exportData() {
 // 迁移：把 v1（无 ef 字段）的 progress 补齐 ef 默认值
 function migrateProgress(prog) {
   if (!prog || typeof prog !== 'object') return {}
+  dropSyntheticIds(prog)   // S24-3：导入的备份里也可能带着历史脏键
   Object.keys(prog).forEach(id => {
     if (prog[id].ef == null) prog[id].ef = 2.5
     if (prog[id].level > 8) prog[id].level = 8
+    // S24-5：老数据只存了 dueAt，没存 intervalDays。fsrs 的同日保护要读它
+    // （fsrs.js:51 `old.intervalDays || 1`），缺了就退化成「同日再练只挪 1 天」。
+    // 按 dueAt 反推一个近似值：够同日判断用，不影响首次正常评分（正常评分会重算覆盖）。
+    if (prog[id].intervalDays == null) {
+      const rest = (prog[id].dueAt || 0) - Date.now()
+      prog[id].intervalDays = rest > 0 ? Math.max(1, Math.round(rest / fsrs.DAY)) : 1
+    }
   })
   return prog
 }

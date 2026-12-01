@@ -1070,7 +1070,7 @@ recordings.save('wxfile://tmp_abc.mp3', { label: 'hi' }).then((entry) => {
 }).then((entry) => {
   eq(entry, null, 'save resolves null when saveFile fails and nothing can be freed')
   return runExtraTests()
-}).then(() => runTailTests()).then(() => runSmokeTests()).then(() => runRound20Tests()).then(() => runKidArtTests()).then(() => runRound22Tests()).then(() => runRound23Tests()).then(() => {
+}).then(() => runTailTests()).then(() => runSmokeTests()).then(() => runRound20Tests()).then(() => runKidArtTests()).then(() => runRound22Tests()).then(() => runRound23Tests()).then(() => runRound24Tests()).then(() => {
   console.log(`\n单元测试结果：${pass} 通过 / ${fail} 失败`)
   if (fail) {
     failures.forEach(f => console.log('  ✗ ' + f))
@@ -4553,4 +4553,179 @@ async function runRound23Tests() {
   eq((appJson23.tabBar && appJson23.tabBar.list || []).filter(function (t) {
     return /语音|录音|导入/.test(t.text || '')
   }).length, 0, 'tabBar 里没有语音入口')
+}
+
+// 第二十四轮 · 数据正确性（S24-1 ~ S24-5）
+// 写法刻意和历轮相反：先把「错的结果」写进断言跑一遍确认它失败，再修代码让它通过。
+// 理由见 优化方案-第二十四轮.md 第七节 —— 这五个 bug 都不 crash、不报错，
+// 只让数据悄悄变坏，五道门禁一道都拦不住。
+async function runRound24Tests() {
+  const fs24 = require('fs')
+  const path24 = require('path')
+  const R24 = function (p) { return fs24.readFileSync(path24.join(__dirname, '..', p), 'utf8') }
+  const fsrs24 = require('../utils/fsrs')
+  const storage24 = storage
+  const sp24 = require('../utils/sentence-progress')
+
+  // ---- S24-1-a 评分档位：注释口径必须和实现一致 ----
+  // fsrs.normalize 的真实档位是 0 / 1 / 3 / 5；2 落在「其余」那行 = 判成「不记得」。
+  // 测验/听写原来传的就是 2（right ? 2 : 0），于是「答对」被复习算法判成「答错」。
+  eq(fsrs24.normalize(2), 1, 'S24-1 回归：二档 2 必须是「模糊」，不能落到「不记得」')
+  eq(fsrs24.normalize(4), 2, 'S24-1 回归：4 与 5 同属「记得」档')
+  eq(fsrs24.normalize(0), 0, 'S24-1 回归：0 仍是不记得')
+  eq(fsrs24.normalize(1), 1, 'S24-1 回归：1 仍是勉强')
+  eq(fsrs24.normalize(3), 1, 'S24-1 回归：3 仍是模糊')
+  eq(fsrs24.normalize(5), 2, 'S24-1 回归：5 仍是记得')
+
+  // ---- S24-1-b 已掌握的词被测验答对一次，不该被打回原形 ----
+  const mastered24 = { level: 6, reps: 9, lapses: 0, ef: 2.4, intervalDays: 40 }
+  const after24 = fsrs24.schedule(mastered24, 2)
+  ok(after24.level >= 6, 'S24-1 回归：已掌握(level 6)的词答对一次，level 不能归 0（原实现归 0）')
+  eq(after24.lapses, 0, 'S24-1 回归：答对不能加 lapses')
+  ok(after24.reps > mastered24.reps, 'S24-1 回归：答对要算一次成功复习')
+  eq(fsrs24.schedule(mastered24, 5).level, 7, 'S24-1 锚点：传满分时晋级到 7')
+
+  // ---- S24-1-c 三个调用方必须改传满分口径（与同页句子分支对齐） ----
+  const quizJs24 = R24('pages/quiz/quiz.js')
+  const dictJs24 = R24('pages/dictation/dictation.js')
+  eq((quizJs24.match(/storage\.review\([^)]*,\s*right \? 2 : 0\)/g) || []).length, 0,
+    'S24-1 回归：quiz.js 不再给 storage.review 传 right ? 2 : 0')
+  eq((dictJs24.match(/storage\.review\([^)]*,\s*right \? 2 : 0\)/g) || []).length, 0,
+    'S24-1 回归：dictation.js 不再给 storage.review 传 right ? 2 : 0')
+  ok(/storage\.review\(reviewId, right \? 5 : 0\)/.test(quizJs24), 'S24-1：quiz 的 AI 题改传满分口径')
+  ok(/storage\.review\(cur\.id, right \? 5 : 0\)/.test(quizJs24), 'S24-1：quiz 的词题改传满分口径')
+  ok(/storage\.review\(cur\.id, right \? 5 : 0\)/.test(dictJs24), 'S24-1：听写单词改传满分口径（与同页句子分支同一口径）')
+  // 第十二轮那两道锁的字面不能被顺手改掉（错词本毕业用例还盯着它们）
+  ok(/if \(right\) storage\.clearLapse\(reviewId\)/.test(quizJs24), 'S24-1 改动保住了 quiz 的销账分支')
+  ok(/if \(right\) storage\.clearLapse\(cur\.id\)/.test(dictJs24), 'S24-1 改动保住了听写的销账分支')
+  // 注释必须写明真实档位，别再写「2=记得」
+  const fsrsSrc24 = R24('utils/fsrs.js')
+  ok(!/2=记得/.test(fsrsSrc24), 'S24-1：fsrs 头部注释不再声称「2=记得」（原注释与实现矛盾）')
+  ok(/0\s*\/\s*1\s*\/\s*3\s*\/\s*5/.test(fsrsSrc24), 'S24-1：注释写明真实档位是 0/1/3/5')
+
+  // ---- S24-1-d 真走一遍 storage：测验答对后会不会 10 分钟后重现 ----
+  const probe24 = 's24_probe_word'
+  storage24.invalidate()
+  const seed24 = {}
+  seed24[probe24] = { level: 6, reps: 9, lapses: 0, ef: 2.4, intervalDays: 40, dueAt: Date.now() + 40 * 86400000 }
+  storage24.writeProgressAll(seed24)
+  storage24.review(probe24, 5)   // 测验页改后传的就是 5
+  const pw24 = storage24.getProgress()[probe24]
+  ok(pw24.dueAt > Date.now() + 30 * 86400000, 'S24-1 回归：答对后到期时间还在 30 天以外（原实现 10 分钟后重现）')
+  eq(pw24.lapses, 0, 'S24-1 回归：答对没留下 lapse')
+  ok(pw24.level >= 6, 'S24-1 回归：答对后 level 还在 6 以上')
+  eq(storage24.getDueWords('en').filter(function (w) { return w.id === probe24 }).length, 0,
+    'S24-1 回归：答对完的词不会立刻回到「今日」')
+
+  // ---- S24-2 答对要能销掉一格 lapse，并且不留下新的 lapse ----
+  const lapse24 = 's24_lapse_word'
+  const seed2b = {}
+  seed2b[lapse24] = { level: 2, reps: 3, lapses: 2, ef: 2.4, intervalDays: 2, dueAt: Date.now() }
+  storage24.writeProgressAll(seed2b)
+  storage24.review(lapse24, 5)          // 答对
+  storage24.clearLapse(lapse24)         // 销账
+  const lp24 = storage24.getProgress()[lapse24]
+  eq(lp24.lapses, 1, 'S24-2 回归：review(答对) + clearLapse 后 lapses 必须净减 1（原实现净不变）')
+  ok(lp24.level >= 2, 'S24-2 回归：答对后 level 不能因为 lapse 记账而回退')
+
+  // review 内部单点保证：满分档一律不加 lapses，不依赖 fsrs 内部写法
+  const stSrc24 = R24('utils/storage.js')
+  const reviewSrc24 = stSrc24.slice(stSrc24.indexOf('function review('), stSrc24.indexOf('function quizAnswer('))
+  ok(/lapses/.test(reviewSrc24), 'S24-2：review 里对 lapses 有显式处理')
+
+  // ---- S24-3 今日页「✓ 会了」必须写真词条，不能写合成 id ----
+  const todoSrc24 = R24('utils/todo.js')
+  ok(/'s_' \+ it\.id/.test(todoSrc24), 'S24-3 前提：今日列表确实造了 s_ 前缀的合成 id')
+  ok(/'s_more'/.test(todoSrc24), 'S24-3 前提：溢出占位行没有真 sayId')
+  const todayJs24 = R24('pages/today/today.js')
+  const todayWxml24 = R24('pages/today/today.wxml')
+  ok(/ds\.sayId \|\| ds\.id/.test(todayJs24), 'S24-3 回归：knownItem 用真 id（sayId），不是合成 id')
+  ok(/data-id="\{\{item\.sayId \|\| item\.id\}\}"/.test(todayWxml24), 'S24-3 回归：wxml 把真 id 传进来')
+  const knownBody24 = todayJs24.slice(todayJs24.indexOf('  knownItem('), todayJs24.indexOf('  undoKnown('))
+  ok(/s_more/.test(knownBody24), 'S24-3 回归：溢出占位行（没有真词条）被拦住，不写库')
+  // 写库路径本身也要有兜底：合成前缀键不进进度表
+  const mpBody24 = stSrc24.slice(stSrc24.indexOf('function migrateProgress('), stSrc24.indexOf('function importData('))
+  ok(/dropSyntheticIds\(/.test(mpBody24), 'S24-3：migrateProgress 里挂了一次性清洗合成 id 键')
+  ok(/SYNTH_ID_RE = \/\^\(s_\|f_\|w_\)\//.test(stSrc24), 'S24-3：合成 id 前缀表只认 s_/f_/w_（cu_ 自建词不能误伤）')
+  // 运行时验证：模拟「会了」一条句子行 → 真句子 id 进表、表里没有假键
+  storage24.invalidate()
+  sp24.replaceAll({})
+  const sentRow24 = (require('../utils/todo').build('en', false).items || []).filter(function (it) {
+    return it.type === 'sent' && it.sayId
+  })[0]
+  if (sentRow24) {
+    sp24.review(sentRow24.sayId, 3, 'today')
+    const allSent24 = sp24.all()
+    ok(!!allSent24[sentRow24.sayId], 'S24-3 回归：句子行写的是真句子 id：' + sentRow24.sayId)
+    ok(!allSent24['s_' + sentRow24.sayId], 'S24-3 回归：句子进度表里没有 s_ 前缀的假键')
+  }
+  // 清洗真跑一遍：把历史脏键塞进磁盘，invalidate 后不该再被读出来
+  const dirtyKey24 = shardKeyOfId('s_st_s001')
+  const dirtyRaw24 = global.wx.getStorageSync(dirtyKey24)
+  const dirtyObj24 = dirtyRaw24 ? JSON.parse(dirtyRaw24) : {}
+  dirtyObj24['s_st_s001'] = { level: 5, reps: 1, lapses: 0, ef: 2.5, dueAt: Date.now() + 180 * 86400000 }
+  dirtyObj24['f_en_001'] = { level: 5, reps: 1, lapses: 0, ef: 2.5, dueAt: Date.now() + 180 * 86400000 }
+  dirtyObj24.en_001 = { level: 3, reps: 2, lapses: 0, ef: 2.5, intervalDays: 4, dueAt: Date.now() + 4 * 86400000 }
+  global.wx.setStorageSync(dirtyKey24, JSON.stringify(dirtyObj24))
+  storage24.invalidate()
+  const cleanedMem24 = storage24.getProgress()   // 触发一次真实加载：清洗就发生在这里
+  ok(!cleanedMem24['s_st_s001'], 'S24-3 回归：历史脏键 s_st_s001 读出来就被清掉')
+  const cleaned24 = progFromDisk()               // 清洗要落盘，不能每次启动都重算
+  ok(!cleaned24['s_st_s001'], 'S24-3 回归：历史脏键 s_st_s001 被清掉（磁盘）')
+  ok(!cleaned24['f_en_001'], 'S24-3 回归：历史脏键 f_en_001 被清掉（磁盘）')
+  ok(!!cleaned24.en_001, 'S24-3 回归：清洗不误删真词条（en_001 还在）')
+
+  // ---- S24-4 删掉的档案不能被 storage.invalidate() 复活 ----
+  // 原来 profile.remove 的顺序：删命名空间 key → 改 KEY_LIST → 切当前档案 → 最后才 storage.invalidate()。
+  // 而 invalidate 会先 flush，把 nsKey 已固化成 `...@p_X` 的脏值又写回去 → 刚删的档案凭空复活，
+  // 且它不在 KEY_LIST 里，之后任何清理路径都不会再遍历它 = 永久孤儿配额（实测复活 3 个 key）。
+  const profSrc24 = R24('utils/profile.js')
+  const removeBody24 = profSrc24.slice(profSrc24.indexOf('function remove('), profSrc24.indexOf('function nsKey('))
+  const invAt24 = removeBody24.search(/require\('\.\/storage'\)\.invalidate\(\)|storage\.invalidate\(\)/)
+  const delAt24 = removeBody24.indexOf('removeStorageSync')
+  ok(invAt24 >= 0, 'S24-4：remove 里仍会落盘')
+  ok(invAt24 < delAt24, 'S24-4 回归：storage.invalidate() 必须在删命名空间 key 之前（原顺序反了）')
+  // 运行时复现：非当前档案留脏数据 → 删它 → 断言它的 key 一个都不剩
+  const ap24 = require('../utils/profile')
+  const tmpId24 = ap24.add('第二十四轮临时档案', 'adult')
+  ok(!!tmpId24, 'S24-4：能建临时档案')
+  ap24.switchTo(tmpId24)
+  storage24.invalidate()
+  storage24.review('en_001', 5)   // 制造 _dirty（分片 + stats + daily）
+  const rmRes24 = ap24.remove(tmpId24)
+  ok(rmRes24.ok, 'S24-4：能删掉临时档案')
+  const ghost24 = Object.keys(_store).filter(function (k) { return k.indexOf(tmpId24) >= 0 })
+  eq(ghost24.length, 0, 'S24-4 回归：删掉的档案没有被 invalidate 复活（残留：' + ghost24.join(',') + '）')
+  ap24.switchTo('p_default')
+  storage24.invalidate()
+
+  // ---- S24-5 间隔本身要落盘；同日再练按前次间隔外推，不按 reps 掉回 1 天 ----
+  const s5seed = {}
+  s5seed['s24_same'] = { level: 3, reps: 5, lapses: 0, ef: 2.3, intervalDays: 12, dueAt: Date.now() + 12 * 86400000 }
+  storage24.writeProgressAll(s5seed)
+  const first24 = storage24.review('s24_same', 5)
+  ok('intervalDays' in first24, 'S24-5 回归：progress 里落盘了 intervalDays（原来只有 dueAt，间隔信息丢了）')
+  const second24 = storage24.review('s24_same', 5)
+  ok(second24.intervalDays >= 1, 'S24-5：同日再评也有间隔')
+  ok(second24.intervalDays >= Math.min(12, first24.intervalDays), 'S24-5 回归：同日再评按前次间隔外推，不掉回 1 天')
+  ok(second24.dueAt >= first24.dueAt, 'S24-5 回归：同日再练到期时间单调外推')
+  ok(second24.level <= first24.level + 1, 'S24-5：同日重复练习不无限晋级')
+  ok(/intervalDays/.test(reviewSrc24), 'S24-5：review 里写 intervalDays')
+  // 自评折扣：学习页没有客观对错，权重必须打八折（原来 opts 没传，fsrs 的 weight 分支是死代码）
+  const learnSrc24 = R24('pages/learn/learn.js')
+  ok(/storage\.review\(w\.id, q, \{ weight: 0\.8 \}\)/.test(learnSrc24),
+    'S24-5 回归：学习页自评传 weight 0.8，fsrs 的折扣分支不再失效')
+  ok(/function review\(wordId, quality, opts\)/.test(stSrc24), 'S24-5：review 签名带 opts')
+
+  // ---- 收口：全项目不再有把二值 2 直接喂给复习算法的调用 ----
+  const calls24 = []
+  ;['quiz', 'dictation', 'learn', 'wrong', 'today', 'speak'].forEach(function (p) {
+    const src = R24('pages/' + p + '/' + p + '.js')
+    const re = /storage\.review\([^)]*\)/g
+    let m24
+    while ((m24 = re.exec(src))) calls24.push({ page: p, call: m24[0] })
+  })
+  eq(calls24.filter(function (x) { return /\? 2 : 0/.test(x.call) }).length, 0,
+    'S24-1 收口：六个页面里不再有任何 storage.review 传二值 2')
+  ok(calls24.length > 0, 'S24-1 收口：确实扫到了 review 调用（共 ' + calls24.length + ' 处）')
 }

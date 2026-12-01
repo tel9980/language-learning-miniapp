@@ -1,13 +1,16 @@
 // 复习调度算法：SM-2 风格动态间隔（替代固定 INTERVALS）
 // 保留旧 progress 字段（level/reps/lapses/dueAt）兼容，新增 EF（难度因子）/stability。
-// 评分 quality: 0=不记得 1=模糊 2=记得（口语页三档）；也兼容 3/5（学习页旧档）。
+// 评分 quality：**真实档位只有 0 / 1 / 3 / 5**（0=不记得，1=勉强，3=模糊，5=记得）。
+// 学习页三按钮直接传 0/3/5；口语页三档自评在调用方译成 0/3/5；测验/听写二值译成 0/5。
+// 二值写法 1/2 也兼容（1→勉强、2→模糊），但绝不能再把 2 判成「不记得」——
+// 第二十四轮 S24-1 修的就是这个：测验原来传 `right ? 2 : 0`，于是「答对」被算法判成「答错」，
+// level 归 0、10 分钟后重现、还白记一格 lapse（实测：level 6 的词答对一次 → level 0、lapses 1）。
 
 const DAY = 24 * 60 * 60 * 1000
 
 function normalize(q) {
-  if (q >= 5) return 2
-  if (q === 3) return 1
-  if (q === 1) return 1
+  if (q >= 4) return 2
+  if (q >= 1) return 1
   return 0
 }
 
