@@ -32,10 +32,12 @@ function pad(n) {
 }
 
 // backup-20261128-221530.json（带秒，同一分钟内连按两次也不会互相覆盖）
-function fileName(d) {
+function fileName(d, ext) {
   const t = d || new Date()
+  // 第二十六轮 S26-5：CSV 也走这条通道，扩展名要能换（Excel 只认 .csv）
+  const e = ext || 'json'
   return PREFIX + t.getFullYear() + pad(t.getMonth() + 1) + pad(t.getDate()) +
-    '-' + pad(t.getHours()) + pad(t.getMinutes()) + pad(t.getSeconds()) + '.json'
+    '-' + pad(t.getHours()) + pad(t.getMinutes()) + pad(t.getSeconds()) + '.' + e
 }
 
 // 只留最近 KEEP 份，其余删掉（按文件名排序即时间序）
@@ -45,7 +47,7 @@ function prune() {
   if (!m || !base) return 0
   let names = []
   try { names = m.readdirSync(base) || [] } catch (e) { return 0 }
-  const mine = names.filter(function (n) { return n.indexOf(PREFIX) === 0 && /\.json$/.test(n) }).sort()
+  const mine = names.filter(function (n) { return n.indexOf(PREFIX) === 0 && /\.(json|csv)$/.test(n) }).sort()
   let dropped = 0
   while (mine.length > KEEP) {
     const old = mine.shift()
@@ -55,12 +57,12 @@ function prune() {
 }
 
 // 写一份备份，返回 { ok, filePath, reason }
-function save(json) {
+function save(json, ext) {
   if (typeof json !== 'string' || !json) return { ok: false, reason: 'empty' }
   const m = fs()
   const base = dir()
   if (!m || !base) return { ok: false, reason: 'unsupported' }
-  const name = fileName()
+  const name = fileName(null, ext)
   const filePath = base + '/' + name
   try {
     m.writeFileSync(filePath, json, 'utf8')

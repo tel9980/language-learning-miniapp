@@ -5480,6 +5480,56 @@ async function runRound26Tests() {
   ok(/leech-tip/.test(R26('pages/learn/learn.wxml')), 'S26-2 学习卡片有顽固词提示')
   ok(/顽固/.test(R26('pages/wrong/wrong.wxml')), 'S26-2 错词本标出顽固词')
   ok(/顽固词/.test(R26('utils/todo.js')), 'S26-2 首页待办的错词行带上顽固词标签')
+
+  // ---------- S26-3 周报 ----------
+  const weekly26 = require('../utils/weekly')
+  const daily26 = {
+    '2026-12-01': { learned: 3, reviewed: 5, correct: 6, total: 8 },
+    '2026-11-30': { learned: 1, reviewed: 0, correct: 1, total: 1 }
+  }
+  const wk26 = weekly26.summarize(daily26, '2026-12-01', 7)
+  eq(wk26.learned, 4, 'S26-3 周报新学数 = 7 天累加')
+  eq(wk26.reviewed, 5, 'S26-3 周报复习数 = 7 天累加')
+  eq(wk26.accuracy, 78, 'S26-3 正确率 = correct / total（7/9 → 78%）')
+  eq(wk26.activeDays, 2, 'S26-3 「练了几天」只数有量的天')
+  eq(wk26.bestKey, '2026-12-01', 'S26-3 最勤的一天')
+  eq(wk26.bestTotal, 8, 'S26-3 最勤那天的量 = 新学 + 复习')
+  eq(wk26.streak, 2, 'S26-3 连续天数从今天往前数')
+  const wk26b = weekly26.summarize({ '2026-11-30': { learned: 1, reviewed: 0, correct: 1, total: 1 } }, '2026-12-01', 7)
+  eq(wk26b.streak, 1, 'S26-3 今天还没练时连续天数从昨天算（今天还有一整天）')
+  const wk26c = weekly26.summarize({}, '2026-12-01', 7)
+  eq(wk26c.total, 0, 'S26-3 没有数据时 total = 0')
+  eq(wk26c.accuracy, 0, 'S26-3 没有数据时正确率 0（不是 NaN）')
+  eq(wk26c.streak, 0, 'S26-3 没有数据时连续 0 天')
+  const keys26 = weekly26.lastKeys('2026-12-01', 7)
+  eq(keys26.length, 7, 'S26-3 周报窗口 7 天')
+  eq(keys26[6], '2026-12-01', 'S26-3 窗口最后一天是今天')
+  eq(keys26[0], '2026-11-25', 'S26-3 窗口第一天是 6 天前（跨月也对）')
+  eq(weekly26.dayBefore('2026-03-01'), '2026-02-28', 'S26-3 跨月推算正确（2026 年 2 月 28 天）')
+  ok(/weekly\.summarize\(storage\.getDaily\(\), storage\.todayKey\(\), 7\)/.test(R26('pages/stats/stats.js')),
+    'S26-3 统计页用真实 daily 表算周报')
+  ok(/week-grid/.test(R26('pages/stats/stats.wxml')), 'S26-3 统计页有「这 7 天」卡')
+
+  // ---------- S26-5 CSV 导出 ----------
+  const csv26 = require('../utils/csv')
+  eq(csv26.cell('a"b'), '"a""b"', 'S26-5 CSV 单元格里的双引号翻倍（Excel 才认）')
+  eq(csv26.row(['x', 1]), '"x","1"', 'S26-5 每个字段都加引号')
+  const csvOut26 = csv26.wordsCsv(
+    { en_001: { level: 3, lapses: 5, dueAt: Date.now(), leech: true, reps: 4 } },
+    [{ id: 'en_001', word: 'abandon', meaning: 'v. 放弃；抛弃，舍弃', phonetic: '/x/' },
+      { id: 'en_002', word: 'ability', meaning: 'n. 能力', phonetic: '/y/' }],
+    '英语'
+  )
+  eq(csvOut26.count, 1, 'S26-5 只导练过的词（没练过的不占篇幅）')
+  ok(csvOut26.text.charCodeAt(0) === 0xFEFF, 'S26-5 开头带 BOM（否则 Excel 打开中文乱码）')
+  const csvLines26 = csvOut26.text.slice(1).split('\r\n')
+  eq(csvLines26.length, 2, 'S26-5 表头 + 1 行数据')
+  ok(/顽固词/.test(csvLines26[0]), 'S26-5 表头有顽固词列')
+  eq(csvLines26[1].split('","').length, 8, 'S26-5 释义里的逗号不会把行切乱（8 个字段）')
+  ok(/exportCsv\(\)/.test(R26('pages/stats/stats.js')), 'S26-5 统计页有 exportCsv')
+  ok(/导出 CSV（Excel 打开）/.test(R26('pages/stats/stats.js')), 'S26-5 导出菜单里有 CSV 选项')
+  ok(/function save\(json, ext\)/.test(R26('utils/backup-file.js')), 'S26-5 备份文件支持换扩展名')
+  ok(/\\\.\(json\|csv\)\$/.test(R26('utils/backup-file.js')), 'S26-5 清理旧文件时也算上 .csv')
 }
 
 // 第二批开工时把 .then(() => runRound25bTests()) 接进链里。

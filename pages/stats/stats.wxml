@@ -48,6 +48,20 @@
     </view>
   </view>
 
+  <!-- S26-3 周报：daily 表存了 400 天，以前页面只展示今天 -->
+  <view class="card week-card" wx:if="{{weekly.total > 0}}">
+    <view class="section-title">📅 这 7 天</view>
+    <view class="week-grid">
+      <view class="week-cell"><view class="week-num">{{weekly.learned}}</view><view class="week-label">新学</view></view>
+      <view class="week-cell"><view class="week-num">{{weekly.reviewed}}</view><view class="week-label">复习</view></view>
+      <view class="week-cell"><view class="week-num">{{weekly.accuracy}}%</view><view class="week-label">正确率</view></view>
+      <view class="week-cell"><view class="week-num">{{weekly.activeDays}}/7</view><view class="week-label">练了几天</view></view>
+      <view class="week-cell"><view class="week-num">{{weekly.streak}}</view><view class="week-label">连续天数</view></view>
+    </view>
+    <view class="week-tip" wx:if="{{weekly.bestTotal > 0}}">最勤的一天是 {{weekly.bestKey}}（{{weekly.bestTotal}} 个）</view>
+    <view class="week-tip" wx:else>这周还没开始，练一个词就算。</view>
+  </view>
+
   <view class="card chart-card">
     <view class="section-title">近 7 天复习量</view>
     <view class="chart-wrap">

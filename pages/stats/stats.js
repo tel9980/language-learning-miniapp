@@ -3,6 +3,8 @@ const speaking = require('../../utils/speaking')
 const sentences = require('../../utils/sentences')
 const recordings = require('../../utils/recordings')
 const backupFile = require('../../utils/backup-file')
+const weekly = require('../../utils/weekly')
+const csvUtil = require('../../utils/csv')
 const achievements = require('../../utils/achievements')
 const shareCopy = require('../../utils/share-copy')
 const prompt = require('../../utils/prompt')
@@ -254,6 +256,7 @@ Page({
       practiceMin: practiceMin, langNote: langNote,
       langBars: langBars, starCups: jar.cups, starTotal: jar.total,
       todayLearned: (storage.getToday() || {}).learned || 0,
+      weekly: weekly.summarize(storage.getDaily(), storage.todayKey(), 7),
       kidAiUnlocked: storage.getKidAiUnlocked(),
       kidTip: practiceMin >= 30 ? '今天够啦，休息一下，明天再来。'
         : (practiceMin >= 15 ? '已经 15 分钟了，看看远处，让眼睛歇一会儿。'
@@ -727,15 +730,40 @@ Page({
     const data = storage.exportData()
     const text = JSON.stringify(data)
     wx.showActionSheet({
-      itemList: ['复制到剪贴板', '存成文件发给微信（换手机用这个）'],
+      itemList: ['复制到剪贴板', '存成文件发给微信（换手机用这个）', '导出 CSV（Excel 打开）'],
       success(res) {
         if (res.tapIndex === 0) {
           that.copyText(text, '备份数据已复制。粘贴到备忘录或微信收藏保存，换设备时用「导入进度」恢复。')
+        } else if (res.tapIndex === 2) {
+          // S26-5：JSON 备份是给「导入」用的，CSV 是给人看的（Excel 里排序、筛选）
+          that.exportCsv()
         } else {
           that.shareBackup(text, '学习数据备份')
         }
       },
       fail() {}
+    })
+  },
+
+  // S26-5：导出 CSV（Excel 双击就开）。只导当前语种「练过的词」，没练过的不占篇幅。
+  exportCsv() {
+    const that = this
+    const lang = storage.getCurrentLang()
+    const meta = getLangMeta(lang)
+    const out = csvUtil.wordsCsv(storage.getProgress(), getWords(lang), meta.name || '单词')
+    if (!out.count) {
+      wx.showToast({ title: '这个语种还没练过词', icon: 'none' })
+      return
+    }
+    const r = backupFile.save(out.text, 'csv')
+    if (!r.ok) {
+      that.copyText(out.text, '共 ' + out.count + ' 个词，已复制 CSV 文本。粘到记事本存成 .csv 就能用 Excel 打开。')
+      return
+    }
+    backupFile.share(r.filePath, r.name, function (res) {
+      if (res.ok) { that.markBackupDone(); return }
+      if (res.reason === 'cancelled') return
+      that.copyText(out.text, '共 ' + out.count + ' 个词，已复制 CSV 文本。粘到记事本存成 .csv 就能用 Excel 打开。')
     })
   },
 
