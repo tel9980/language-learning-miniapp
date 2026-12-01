@@ -43,8 +43,12 @@ Page({
     // S24-20 儿童星星罐（近 7 天，纯展示，不新增存储）
     starCups: [], starTotal: 0,
     // S24-23 各语种投入分布（纯 DOM 横条，不动 canvas）
-    langBars: []
+    langBars: [],
+    // 第二十九轮：是不是一次都还没练过（决定要不要显示起步卡）
+    everStudied: true
   },
+  // 第二十九轮：起步卡上的出口
+  goLearn() { wx.switchTab({ url: '/pages/learn/learn' }) },
   // 定时器登记（第十一轮）：导入成功后 800/900ms reLaunch
   later(fn, ms) { return pageTimers.later(this, fn, ms) },
   onHide() { pageTimers.clear(this) },
@@ -259,6 +263,9 @@ Page({
       practiceMin: practiceMin, langNote: langNote,
       langBars: langBars, starCups: jar.cups, starTotal: jar.total,
       todayLearned: (storage.getToday() || {}).learned || 0,
+      // 第二十九轮：全新用户打开统计页看到的是一排 0 和空图。给一个起步卡，
+      // 而不是让人对着一屏「0 / 0 / 0%」猜是不是坏了。
+      everStudied: Object.keys(storage.getProgress()).length > 0,
       weekly: weekly.summarize(storage.getDaily(), storage.todayKey(), 7),
       kidAiUnlocked: storage.getKidAiUnlocked(),
       kidTip: practiceMin >= 30 ? '今天够啦，休息一下，明天再来。'

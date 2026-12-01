@@ -71,6 +71,12 @@ Page({
   load() {
     const lang = storage.getCurrentLang()
     const meta = getLangMeta(lang)
+    // 第二十九轮：新用户第一次点进「学习」，看到的是「🎉 暂无待复习单词」。
+    // 默认模式是 due，而新用户一个到期词都没有 —— 第一屏就把人堵在空态里，
+    // 还得自己发现底部的「去学新词」按钮。没学过任何词时直接落到「学新词」。
+    if (this.data.mode === 'due' && !Object.keys(storage.getProgress()).length) {
+      this.setData({ mode: 'new' })
+    }
     // 到期队列也要过儿童模式：大人学过四级/考研词，切到儿童档案后那些词会一直排在
     // 「待复习」里，首页还显示「N 待复习」，点进去却一条都不该给孩子看。
     const dueWords = kidMode.allowedWords(storage.getDueWords(lang), !!this.data.isKid)

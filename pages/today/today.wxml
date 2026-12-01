@@ -10,7 +10,19 @@
     <view class="undo-btn" bindtap="undoKnown" aria-role="button">↩ 撤销</view>
   </view>
 
-  <view wx:if="{{allDone}}" class="card empty-card">
+  <!-- 第二十九轮：新用户第一次点「今日」，以前看到的是下面的 🎉「今天全部完成！」——
+       什么都没做过却被恭喜，而且这个页面给不出「从哪开始」。还没学过任何词时换成起步态。 -->
+  <view wx:if="{{allDone && !started}}" class="card empty-card first-run-card">
+    <view class="empty-emoji">🌱</view>
+    <view class="empty-title">还差第一步</view>
+    <view class="muted">还没有复习内容 —— 先学 20 个词，明天这里就会出现要复习的词、错词和口语重点。</view>
+    <view class="quick-btns">
+      <view class="quick-btn" bindtap="goLearn" aria-role="button">去学第一批词</view>
+      <view class="quick-btn" bindtap="goSpeak" aria-role="button">先练口语</view>
+    </view>
+  </view>
+
+  <view wx:elif="{{allDone}}" class="card empty-card">
     <view class="empty-emoji">🎉</view>
     <view class="empty-title">今天全部完成！</view>
     <view class="muted">没有到期的复习、口语重点或错词，去自由练习吧</view>

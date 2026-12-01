@@ -1,4 +1,11 @@
 <view class="container {{themeClass}}">
+  <!-- 第二十九轮：一次都没练过时，先给一张起步卡，而不是让人对着 0/0/0% 和空图发愣 -->
+  <view class="card first-run" wx:if="{{!everStudied}}">
+    <view class="first-run-emoji">🌱</view>
+    <view class="first-run-title">还没有练习记录</view>
+    <view class="first-run-text">学 20 个词回来看：正确率、连续打卡、掌握分布、7 天曲线都会长出来。</view>
+    <view class="first-run-btn" bindtap="goLearn" aria-role="button">去学第一批词</view>
+  </view>
   <view class="summary card">
     <view class="summary-item">
       <view class="s-num">{{stats.streak}}</view>

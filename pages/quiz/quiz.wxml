@@ -7,6 +7,13 @@
       </view>
       <view class="progress-track"><view class="progress-fill" style="width:{{progress}}%"></view></view>
       <view class="muted quiz-hint">优先考今天该复习的词和句子，凑不够才用新内容</view>
+      <!-- 第二十九轮：新用户第一次点「测验」，10 道题全是没学过的词，正确率约 25%，
+           结果页因为 learnedCount===0 连「考的是学过的内容」那句都不显示 —— 只剩一个
+           莫名其妙的低分。这里明说一句，并给一条去学词的出口（不挡答题）。 -->
+      <view class="fresh-tip" wx:if="{{!finished && current && learnedCount === 0 && !isKid}}">
+        <text class="fresh-tip-text">这 {{total}} 题都是还没学过的词，答对靠猜，说明不了水平</text>
+        <view class="fresh-tip-go" catchtap="goLearn" aria-role="button">先去学一轮 →</view>
+      </view>
       <!-- AI 动态题：用户主动开启，给今天到期的词现场编语境题；失败自动用本地题 -->
       <view class="ai-quiz-row">
         <button class="btn-{{aiQuiz?'primary':'ghost'}} ai-quiz-btn" bindtap="toggleAiQuiz">{{aiQuiz?'✓ AI 出题已开':'✨ 加 AI 语境题'}}</button>

@@ -25,7 +25,9 @@ Page({
     lang: storage.getCurrentLang(), langName: _firstLangMeta.name,
     items: [], total: 0,
     dueCount: 0, focusCount: 0, wrongCount: 0, sentDueCount: 0,
-    allDone: false, hasMore: false,
+    // 第二十九轮：allDone 之外还需要知道「有没有开始过」，否则新用户一进来
+    // 就是 🎉「今天全部完成！」（其实一个词都没学）
+    allDone: false, started: false, hasMore: false,
     showUndo: false                 // S22-21：「✓ 会了」误触后的撤销条
   },
 
@@ -57,7 +59,7 @@ Page({
       items: this._pager.slice(r.items), total: r.total, hasMore: this._pager.hasMore,
       dueCount: r.dueCount, focusCount: r.focusCount, wrongCount: r.wrongCount,
       sentDueCount: r.sentDueCount,
-      allDone: r.allDone
+      allDone: r.allDone, started: r.started
     })
   },
 

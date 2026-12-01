@@ -1070,7 +1070,7 @@ recordings.save('wxfile://tmp_abc.mp3', { label: 'hi' }).then((entry) => {
 }).then((entry) => {
   eq(entry, null, 'save resolves null when saveFile fails and nothing can be freed')
   return runExtraTests()
-}).then(() => runTailTests()).then(() => runSmokeTests()).then(() => runRound20Tests()).then(() => runKidArtTests()).then(() => runRound22Tests()).then(() => runRound23Tests()).then(() => runRound24Tests()).then(() => runRound25Tests()).then(() => runRound25bTests()).then(() => runRound26Tests()).then(() => runRound27Tests()).then(() => runRound28Tests()).then(() => {
+}).then(() => runTailTests()).then(() => runSmokeTests()).then(() => runRound20Tests()).then(() => runKidArtTests()).then(() => runRound22Tests()).then(() => runRound23Tests()).then(() => runRound24Tests()).then(() => runRound25Tests()).then(() => runRound25bTests()).then(() => runRound26Tests()).then(() => runRound27Tests()).then(() => runRound28Tests()).then(() => runRound29Tests()).then(() => {
   console.log(`\n单元测试结果：${pass} 通过 / ${fail} 失败`)
   if (fail) {
     failures.forEach(f => console.log('  ✗ ' + f))
@@ -5807,4 +5807,53 @@ async function runRound25bTests() {
   // 剩下的上千行都是必须摸 this 的评测/播放状态机（录音器单例、智聆回调、AB 复读计时），
   // 硬拆只是把耦合换个地方，反而更难读 —— 所以没硬凑行数。
   ok(speakLines25 < 1320, 'S25-5 speak.js 拆完别涨回 1320 行以上（现在 ' + speakLines25 + ' 行）')
+}
+
+// ===== 第二十九轮：新用户第一次打开 =====
+// 这一轮不静态看代码，而是按「新用户第一次打开」的路径走一遍：
+// 学习 tab → 今日 → 测验 → 统计。四个落脚页里三个把新用户堵在错的空态上。
+async function runRound29Tests() {
+  const fs29 = require('fs')
+  const R29 = function (p) { return fs29.readFileSync(__dirname + '/../' + p, 'utf8') }
+
+  // ---- 1. 学习页：默认 due，新用户 0 到期 → 一进来就是「暂无待复习单词」 ----
+  const learnSrc29 = R29('pages/learn/learn.js')
+  ok(/if \(this\.data\.mode === 'due' && !Object\.keys\(storage\.getProgress\(\)\)\.length\) \{/.test(learnSrc29),
+    'S29-1 没学过任何词时，学习页要自动落到「学新词」而不是停在「暂无待复习单词」')
+  ok(/S29-1|第二十九轮/.test(learnSrc29), 'S29-1 改动处留了说明注释')
+
+  // ---- 2. 今日页：allDone 分不出「练完了」和「从没开始」 ----
+  const todoSrc29 = R29('utils/todo.js')
+  ok(/started: Object\.keys\(prog\)\.length > 0/.test(todoSrc29),
+    'S29-2 todo.build 要返回 started（进度表非空才算开始过）')
+  const todo29 = require('../utils/todo')
+  const r29 = todo29.build(storage.getCurrentLang(), false)
+  ok(typeof r29.started === 'boolean', 'S29-2 started 是布尔值')
+  const todayWxml29 = R29('pages/today/today.wxml')
+  ok(/allDone && !started/.test(todayWxml29), 'S29-2 今日页要单独处理「还没开始」的空态')
+  ok(/还差第一步/.test(todayWxml29), 'S29-2 新用户看到的是起步文案，不是 🎉「今天全部完成」')
+  const todayJs29 = R29('pages/today/today.js')
+  ok(/started: r\.started/.test(todayJs29), 'S29-2 今日页把 started 传进 data')
+
+  // ---- 3. 测验页：新用户 10 题全没学过，却没有任何说明 ----
+  const quizWxml29 = R29('pages/quiz/quiz.wxml')
+  ok(/learnedCount === 0/.test(quizWxml29), 'S29-3 测验页要在「一题都没学过」时给出说明')
+  ok(/先去学一轮/.test(quizWxml29), 'S29-3 说明里带一条去学词的出口')
+  const quizJs29 = R29('pages/quiz/quiz.js')
+  ok(/goLearn\(\) \{ wx\.switchTab\(\{ url: '\/pages\/learn\/learn' \}\) \}/.test(quizJs29),
+    'S29-3 复用已有的 goLearn 跳转')
+
+  // ---- 4. 统计页：全新用户对着一屏 0 和空图 ----
+  const statsWxml29 = R29('pages/stats/stats.wxml')
+  ok(/wx:if="\{\{!everStudied\}\}"/.test(statsWxml29), 'S29-4 统计页要有起步卡')
+  ok(/还没有练习记录/.test(statsWxml29), 'S29-4 起步卡文案')
+  const statsJs29 = R29('pages/stats/stats.js')
+  ok(/everStudied: Object\.keys\(storage\.getProgress\(\)\)\.length > 0/.test(statsJs29),
+    'S29-4 统计页用「进度表是否为空」判断是不是新用户')
+  ok(/goLearn\(\) \{ wx\.switchTab\(\{ url: '\/pages\/learn\/learn' \}\) \}/.test(statsJs29),
+    'S29-4 起步卡有去学词的出口')
+
+  // ---- 5. 四页的起步卡都不能挡住真实内容（练过之后必须消失） ----
+  ok(!/wx:else/.test(statsWxml29.split('first-run')[1].split('</view>')[0]),
+    'S29-5 起步卡是 wx:if 不是 wx:else（练过之后就不该再出现）')
 }

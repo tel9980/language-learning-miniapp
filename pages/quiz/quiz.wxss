@@ -48,6 +48,13 @@
 }
 .theme-dark .combo-bar { background: #3E3324; color: #F0C070; }
 .quiz-hint { margin-top: 8rpx; }
+/* 第二十九轮：新用户「这 10 题你都没学过」的提示条 */
+.fresh-tip { display: flex; align-items: center; justify-content: space-between; gap: 12rpx; flex-wrap: wrap; margin-top: 12rpx; padding: 12rpx 16rpx; border-radius: 12rpx; background: #FFF6E0; }
+.fresh-tip-text { flex: 1; min-width: 320rpx; font-size: calc(21rpx * var(--fs, 1) * var(--kid, 1)); color: #8A6A2E; }
+.fresh-tip-go { display: inline-flex; align-items: center; justify-content: center; min-height: 64rpx; padding: 0 16rpx; border-radius: 10rpx; font-size: calc(21rpx * var(--fs, 1) * var(--kid, 1)); color: var(--brand-ink); background: #FFFFFF; }
+.theme-dark .fresh-tip { background: #3A3324; }
+.theme-dark .fresh-tip-text { color: #E9C98B; }
+.theme-dark .fresh-tip-go { background: #241F18; color: #8FA8FF; }
 .ai-quiz-row { display: flex; align-items: center; gap: 16rpx; margin-top: 16rpx; flex-wrap: wrap; }
 .ai-quiz-btn { font-size: calc(22rpx * var(--fs, 1) * var(--kid, 1)); padding: 6rpx 20rpx; }
 .ai-quiz-status { font-size: calc(20rpx * var(--fs, 1) * var(--kid, 1)); }
