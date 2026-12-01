@@ -73,3 +73,15 @@
 .item-known { font-size: calc(24rpx * var(--fs, 1) * var(--kid, 1)); color: var(--ok); background: #E8F8F0; border-radius: 999rpx; padding: 8rpx 18rpx; margin-left: 8rpx; white-space: nowrap; }
 .item-known:active { background: #D5F0E3; }
 .theme-dark .item-known { color: #4ADE9B; background: #1B3329; }
+
+/* S24-21：页内分享按钮（open-type="share" 的按钮要自己压掉微信默认灰边/背景） */
+.btn-share {
+  margin-top: 20rpx;
+  background: #EEF1FB;
+  color: var(--brand-ink, #4A6CF7);
+  border-radius: 16rpx;
+  font-size: calc(28rpx * var(--fs, 1) * var(--kid, 1));
+  line-height: 2.6;
+}
+.btn-share::after { border: none; }
+.theme-dark .btn-share { background: #2A3350; color: #AFC0FF; }

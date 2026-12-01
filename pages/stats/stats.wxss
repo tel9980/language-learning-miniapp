@@ -140,3 +140,36 @@
 }
 .share-sentence::after { border: none; }
 .theme-dark .share-sentence { background: #222B45; color: #8FA8FF; }
+
+/* S24-23 各语种投入分布 */
+.lang-bars { margin-top: 24rpx; }
+.lang-bar-row { margin-top: 20rpx; }
+.lang-bar-head { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 10rpx; }
+.lang-bar-name { font-size: calc(28rpx * var(--fs, 1) * var(--kid, 1)); color: var(--ink-1); font-weight: 600; }
+.lang-bar-num { font-size: calc(24rpx * var(--fs, 1) * var(--kid, 1)); color: var(--ink-2); }
+.lang-fill { background: var(--brand); }
+.lang-bar-tip { margin-top: 18rpx; font-size: calc(22rpx * var(--fs, 1) * var(--kid, 1)); line-height: 1.5; }
+
+/* S24-20 儿童星星罐 */
+.star-jar { margin-top: 20rpx; }
+.star-jar-head { font-size: calc(26rpx * var(--fs, 1) * var(--kid, 1)); color: var(--ink-1); margin-bottom: 14rpx; }
+.star-cup-row { display: flex; justify-content: space-between; }
+.star-cup {
+  flex: 1;
+  margin-right: 10rpx;
+  padding: 12rpx 0;
+  border-radius: 14rpx;
+  background: #F2F5FF;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+.star-cup:last-child { margin-right: 0; }
+.star-cup.has { background: #FFF6E0; }
+.cup-star { font-size: calc(28rpx * var(--fs, 1) * var(--kid, 1)); line-height: 1.2; color: #7E8AA3; }
+.star-cup.has .cup-star { color: #B87A12; }
+.cup-n { font-size: calc(22rpx * var(--fs, 1) * var(--kid, 1)); color: var(--ink-2); }
+.theme-dark .star-cup { background: #2A3350; }
+.theme-dark .star-cup.has { background: #3A3220; }
+.theme-dark .star-cup.has .cup-star { color: #F0C070; }
+.theme-dark .lang-fill { background: var(--brand-ink); }

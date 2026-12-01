@@ -31,6 +31,7 @@ Page({
     current: null,
     longWord: false,
     doneCount: 0,
+    clearCelebrate: false,   // S24-25：这一轮把错词清空了才亮
     hasMore: false,
     hasRemaining: false, remainingCount: 0   // S22-17：完成页「继续重练剩余」
   },
@@ -102,7 +103,7 @@ Page({
 
   startReview() {
     if (!this.data.total) return
-    this.setData({ mode: 'review', reviewIndex: 0, doneCount: 0, showAnswer: false })
+    this.setData({ mode: 'review', reviewIndex: 0, doneCount: 0, showAnswer: false, clearCelebrate: false })
     this.loadCurrent()
   },
 
@@ -150,7 +151,14 @@ Page({
       const p = prog[it.id]
       return p && p.lapses > 0
     }).length
-    this.setData({ mode: 'done', hasRemaining: left > 0, remainingCount: left })
+    // S24-25：清掉 3 个以上、且本子一个不剩 —— 这是「清零」的时刻，值得庆祝一下。
+    // 只清 1~2 个就放礼花会显得廉价，所以门槛定在 3。
+    const doneCount = this.data.doneCount || (this.data.items || []).length
+    const cleared = doneCount >= 3 && left === 0
+    this.setData({
+      mode: 'done', hasRemaining: left > 0, remainingCount: left,
+      clearCelebrate: cleared
+    })
   },
 
   // S22-17 完成页出口：去口语页跟读

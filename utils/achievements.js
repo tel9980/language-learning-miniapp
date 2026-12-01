@@ -26,9 +26,33 @@ function compute(data) {
     return {
       id: def.id, name: def.name, icon: def.icon, desc: def.desc,
       unlocked: v >= def.target,
-      progress: Math.min(v, def.target) + '/' + def.target
+      progress: Math.min(v, def.target) + '/' + def.target,
+      // S24-16：还差多少。以前只有「当前/目标」这个字符串，判断「差一点」要自己再拆一遍。
+      remaining: Math.max(0, def.target - v)
     }
   })
+}
+
+// S24-20：儿童「星星罐」—— 近 N 天每天得了几颗星（good），逐日小罐 + 合计。
+// 以前孩子只有一个「今日 N 颗星」，过午夜清零，攒不出任何东西；
+// 而 KEY_DAILY 里每天 { count, good, tiers } 本来就全存着，不用新增存储。
+function starJar(speakingDaily, now, days) {
+  const n = days || 7
+  const base = now instanceof Date ? now : new Date()
+  const daily = speakingDaily || {}
+  const cups = []
+  let total = 0
+  for (let i = n - 1; i >= 0; i--) {
+    const d = new Date(base.getFullYear(), base.getMonth(), base.getDate() - i)
+    const m = String(d.getMonth() + 1).padStart(2, '0')
+    const day = String(d.getDate()).padStart(2, '0')
+    const key = d.getFullYear() + '-' + m + '-' + day
+    const rec = daily[key]
+    const cnt = (rec && rec.good) || 0
+    total += cnt
+    cups.push({ key: key, day: d.getDate(), n: cnt })
+  }
+  return { cups: cups, total: total }
 }
 
 // 生成近 N 天打卡日历（含今天）
@@ -48,4 +72,4 @@ function calendar(daily, speakingDaily, n) {
   return out
 }
 
-module.exports = { DEFS, compute, calendar }
+module.exports = { DEFS, compute, calendar, starJar }

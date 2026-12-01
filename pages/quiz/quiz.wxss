@@ -71,3 +71,19 @@
 .theme-dark .fb-wrong { background: #3A2124; }
 .theme-dark .result-accuracy { color: #8FA8FF; }
 .theme-dark .result-title { color: #E8EAF0; }
+
+/* S24-21：页内分享按钮（open-type="share" 的按钮要自己压掉微信默认灰边/背景） */
+.btn-share {
+  margin-top: 20rpx;
+  background: #EEF1FB;
+  color: var(--brand-ink, #4A6CF7);
+  border-radius: 16rpx;
+  font-size: calc(28rpx * var(--fs, 1) * var(--kid, 1));
+  line-height: 2.6;
+}
+.btn-share::after { border: none; }
+.theme-dark .btn-share { background: #2A3350; color: #AFC0FF; }
+
+/* S24-24 听音辨义题：只给声音，配一个重播按钮 */
+.hear-row { display: flex; justify-content: center; margin: 20rpx 0 8rpx; }
+.hear-btn { font-size: calc(28rpx * var(--fs, 1) * var(--kid, 1)); padding: 14rpx 36rpx; }

@@ -15,6 +15,11 @@
 // 选择题占比，其余出拼写题
 const CHOICE_RATE = 0.6
 
+// S24-24 听音辨义题占比：题目不给单词，只发音，让用户选意思。
+// 只在「认得声音」这件事上练耳朵 —— 释义做选项，所以正确答案一定在选项里。
+// 取值 0.18：一轮 10 题里大约 1~2 道，不至于喧宾夺主，也不会一整个礼拜碰不到。
+const HEAR_RATE = 0.18
+
 function shuffle(arr, rnd) {
   const r = typeof rnd === 'function' ? rnd : Math.random
   const a = (arr || []).slice()
@@ -57,6 +62,24 @@ function buildItems(words, all, prog, rnd) {
   return (words || []).map(function (w) {
     const learned = !!p[w.id]
     const example = w.example + ' ' + w.exampleCn
+    // 听音辨义（S24-24）：题干留空、只给发音，选项仍是释义。
+    // 判定放在最前面，用「>= 1 - HEAR_RATE」而不是「< HEAR_RATE」，
+    // 是为了让随机源只有 0 和 1 两种极端值时也能各自稳定落到选择题 / 拼写题。
+    if (r() >= 1 - HEAR_RATE) {
+      const hearDistractors = shuffle(pool.filter(function (x) {
+        return x.id !== w.id && x.meaning !== w.meaning
+      }), r).slice(0, 3).map(function (x) { return x.meaning })
+      return {
+        id: w.id,
+        learned: learned,
+        type: 'hear',
+        question: '',            // 题干不显示单词，否则就是选择题了
+        answer: w.meaning,
+        options: shuffle([w.meaning].concat(hearDistractors), r),
+        example: example,
+        speakText: w.word        // 页面进题时拿它发音（口语页同一套 audio.speak）
+      }
+    }
     if (r() < CHOICE_RATE) {
       // 干扰项要排除「释义相同的词」，否则会出现两个正确答案
       const distractors = shuffle(pool.filter(function (x) {
@@ -132,5 +155,5 @@ function buildSentenceItems(picked, pool, prog, rnd) {
 }
 
 module.exports = {
-  pickWords, buildItems, pickSentences, buildSentenceItems, shuffle, CHOICE_RATE
+  pickWords, buildItems, pickSentences, buildSentenceItems, shuffle, CHOICE_RATE, HEAR_RATE
 }

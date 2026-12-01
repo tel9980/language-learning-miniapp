@@ -34,9 +34,13 @@ Page({
     stats: {}, mastered: 0, accuracy: 0, dailyGoal: 20,
     levels: [], days: [], speak: {},
     calendar: [], unlockedCount: 0, badges: [], shareTitle: '',
-    feedbackEnabled: true, fontScale: 1, darkMode: false, ttsCacheKb: 0, voiceprintAgreed: false,
+    feedbackEnabled: true, feedbackSound: true, fontScale: 1, darkMode: false, ttsCacheKb: 0, voiceprintAgreed: false,
     recCount: 0, recKb: 0, recMaxMb: 6, recText: '还没录过', aiCacheCount: 0, backupText: '',
-    langNote: ''
+    langNote: '',
+    // S24-20 儿童星星罐（近 7 天，纯展示，不新增存储）
+    starCups: [], starTotal: 0,
+    // S24-23 各语种投入分布（纯 DOM 横条，不动 canvas）
+    langBars: []
   },
   // 定时器登记（第十一轮）：导入成功后 800/900ms reLaunch
   later(fn, ms) { return pageTimers.later(this, fn, ms) },
@@ -118,6 +122,38 @@ Page({
     const langNote = langCount > 1
       ? '「总正确率」是 ' + langCount + ' 个语种合计的；下面的词汇分布只看「' + getLangMeta(lang).name + '」。'
       : ''
+
+    // S24-23：把「学了哪几门」从一句备注升级成能看的分布。
+    // 只统计学过的条目（词 + 句子），level >= 4 算掌握；percent 相对最多的那门，
+    // 所以横条永远有一根是满的 —— 比按总词数算更直观（看得出精力花在哪）。
+    const langAgg = {}
+    function aggLang(id, lvl) {
+      const l = langOfId(id)
+      if (!l) return
+      const a = langAgg[l] || (langAgg[l] = { learned: 0, mastered: 0 })
+      a.learned += 1
+      if (lvl >= 4) a.mastered += 1
+    }
+    Object.keys(prog).forEach(function (id) { aggLang(id, prog[id].level || 0) })
+    Object.keys(sentenceProgress.all()).forEach(function (id) { aggLang(id, 0) })
+    const langKeys = Object.keys(langAgg)
+    const langMax = langKeys.reduce(function (m, k) { return Math.max(m, langAgg[k].learned) }, 0)
+    const langBars = langKeys
+      .map(function (k) {
+        const a = langAgg[k]
+        const meta = getLangMeta(k)
+        return {
+          lang: k,
+          name: (meta && meta.name) || k,
+          learned: a.learned,
+          mastered: a.mastered,
+          percent: langMax > 0 ? Math.max(4, Math.round(a.learned / langMax * 100)) : 0
+        }
+      })
+      .sort(function (x, y) { return y.learned - x.learned })
+
+    // S24-20：儿童星星罐 —— 近 7 天每天「说得不错」的个数，一眼看出这周练得匀不匀。
+    const jar = achievements.starJar(speakDaily, new Date(), 7)
 
     // 掌握分布：按 level 0..6 分桶
     const names = ['生词', '初识', '熟悉', '巩固', '掌握', '熟练', '精通']
@@ -213,8 +249,10 @@ Page({
       mastered: mastered,
       dailyGoal: settings.dailyGoal || 20,
       feedbackEnabled: settings.feedbackEnabled !== false,
+      feedbackSound: settings.feedbackSound !== false,
       voiceprintAgreed: !!settings.voiceprintAgreed,
       practiceMin: practiceMin, langNote: langNote,
+      langBars: langBars, starCups: jar.cups, starTotal: jar.total,
       todayLearned: (storage.getToday() || {}).learned || 0,
       kidAiUnlocked: storage.getKidAiUnlocked(),
       kidTip: practiceMin >= 30 ? '今天够啦，休息一下，明天再来。'
@@ -490,6 +528,15 @@ Page({
     storage.setFeedbackEnabled(v)
     this.setData({ feedbackEnabled: v })
     wx.showToast({ title: v ? '反馈已开启' : '反馈已关闭', icon: 'none' })
+  },
+
+  // S24-22：震动之外再加一路声音（无震动设备上正反馈为零，只有声音能补）
+  toggleSound() {
+    const v = !this.data.feedbackSound
+    storage.setFeedbackSound(v)
+    this.setData({ feedbackSound: v })
+    if (v) require('../../utils/feedback').ping('success')
+    wx.showToast({ title: v ? '提示音已开启' : '提示音已关闭', icon: 'none' })
   },
 
   setFontSize() {

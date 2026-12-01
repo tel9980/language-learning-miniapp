@@ -119,6 +119,11 @@
     <view class="mission-card" wx:if="{{track==='dialogue' && mission}}">
       <view class="mission-head">🎯 本组任务 <text class="mission-done" wx:if="{{missionDone}}">✓ 已达成</text></view>
       <view class="mission-goal">{{mission.goal}}</view>
+      <!-- S24-17：任务进度条。原来只有「✓ 已达成」一个开关，用户不知道离过关还差几条 -->
+      <view class="mission-progress">
+        <view class="mission-track"><view class="mission-fill" style="width:{{missionPercent}}%"></view></view>
+        <text class="mission-count">{{missionSpoken}}/{{missionNeed}}</text>
+      </view>
       <view class="mission-success">过关：{{mission.success}}</view>
     </view>
 
@@ -222,6 +227,8 @@
             <text wx:if="{{scoreDetail.fluency}}">流畅 {{scoreDetail.fluency}}</text>
             <text wx:if="{{scoreDetail.completion}}">完整 {{scoreDetail.completion}}</text>
           </view>
+          <!-- S24-18：跟历史最佳比一句（第一次评分时 bestLine 为空，不占地方） -->
+          <view class="best-chip" wx:if="{{bestLine}}">{{bestLine}}</view>
           <view class="score-recognized" wx:if="{{recognized}}">识别到：{{recognized}}</view>
           <view class="wrong-words" wx:if="{{wrongWords.length}}">
             <text class="wrong-title">需要练的词：</text>

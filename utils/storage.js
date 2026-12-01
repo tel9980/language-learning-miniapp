@@ -30,7 +30,7 @@ function defaults() {
   return {
     progress: {},
     stats: { totalLearned: 0, totalReviews: 0, totalCorrect: 0, streak: 0, lastActive: '', firstDay: '' },
-    settings: { lang: 'en', dailyGoal: 20, feedbackEnabled: true, guideSeen: false, aiEvalAgreed: false, voiceprintAgreed: false, voiceprintAgreedAt: '', guardianAgreed: false, guardianAgreedAt: '', kidAiUnlocked: false, kidAiUnlockedAt: '', kidRest: '', firstTipClosed: false, lastBackupAt: 0, backupTipAt: 0 },
+    settings: { lang: 'en', dailyGoal: 20, feedbackEnabled: true, feedbackSound: true, guideSeen: false, aiEvalAgreed: false, voiceprintAgreed: false, voiceprintAgreedAt: '', guardianAgreed: false, guardianAgreedAt: '', kidAiUnlocked: false, kidAiUnlockedAt: '', kidRest: '', firstTipClosed: false, lastBackupAt: 0, backupTipAt: 0 },
     daily: {},
     custom: [],
     theme: { fontScale: 1, darkMode: false }
@@ -442,6 +442,7 @@ function init() {
   const s = getSettings()
   let changed = false
   if (s.feedbackEnabled == null) { s.feedbackEnabled = true; changed = true }
+  if (s.feedbackSound == null) { s.feedbackSound = true; changed = true }
   if (s.guideSeen == null) { s.guideSeen = false; changed = true }
   if (changed) write(KEY_SETTINGS, s)
 }
@@ -451,6 +452,9 @@ function setLang(lang) { const s = getSettings(); s.lang = lang; write(KEY_SETTI
 function getCurrentLang() { return getSettings().lang || 'en' }
 function setDailyGoal(n) { const s = getSettings(); s.dailyGoal = n; write(KEY_SETTINGS, s) }
 function setFeedbackEnabled(v) { const s = getSettings(); s.feedbackEnabled = !!v; write(KEY_SETTINGS, s) }
+// S24-22：声音反馈单独一个开关（震动与声音是两种手感，有人要一个不要另一个）
+function setFeedbackSound(v) { const s = getSettings(); s.feedbackSound = !!v; write(KEY_SETTINGS, s) }
+function getFeedbackSound() { return getSettings().feedbackSound !== false }
 function setGuideSeen(v) { const s = getSettings(); s.guideSeen = !!v; write(KEY_SETTINGS, s) }
 // 首页新手提示条（第十三轮）：只在「刚开始用」的那几天出现，点一次永久关掉
 function getFirstTipClosed() { return !!getSettings().firstTipClosed }
@@ -1011,7 +1015,7 @@ function importData(data) {
 
 module.exports = {
   init, todayKey, getSettings, setLang, getCurrentLang, setDailyGoal,
-  setFeedbackEnabled, setGuideSeen, setLearnCat, setAiEvalAgreed, getVoiceprintAgreed, setVoiceprintAgreed, getTheme, setFontScale, setDarkMode,
+  setFeedbackEnabled, setFeedbackSound, getFeedbackSound, setGuideSeen, setLearnCat, setAiEvalAgreed, getVoiceprintAgreed, setVoiceprintAgreed, getTheme, setFontScale, setDarkMode,
   addPracticeSeconds, getPracticeSeconds, getGuardianAgreed, setGuardianAgreed, getKidAiUnlocked, setKidAiUnlocked, kidRestSeen, markKidRestSeen, getFirstTipClosed, setFirstTipClosed, getKidPrivacySeen, setKidPrivacySeen, getPracticeDayCount,
   getLastBackupAt, setLastBackupAt, getBackupTipAt, setBackupTipAt,
   getComebackFor, getComebackTipAt, setComebackSeen,

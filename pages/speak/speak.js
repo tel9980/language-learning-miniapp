@@ -52,6 +52,10 @@ Page({
     maskOn: false, masked: true,            // 遮罩复习：先盲听盲说，点开才看原文
     // 情景对话任务制：当前场景的小目标 + 过关状态
     mission: null, missionDone: false, missionCelebrate: false, missionCelebrateTitle: '',
+    // S24-17 任务进度（练了几条 / 需要几条）
+    missionSpoken: 0, missionNeed: 0, missionFluent: 0, missionPercent: 0,
+    // S24-18 与历史最佳对比的一句话（第一次评分时为空）
+    bestLine: '',
     // 统一流利度反馈（机评/AI/自评归一成「等级 + 一句可执行建议」）
     fluency: null,
     queueLen: 0, dots: [], index: 0, current: null, longWord: false,
@@ -304,9 +308,15 @@ Page({
 
   // 情景对话任务制：进组时按场景名配一个小目标，并按已练台词算是否过关
   _refreshMission() {
-    if (this.data.track !== 'dialogue') { this.setData({ mission: null, missionDone: false, missionCelebrate: false }); return }
+    if (this.data.track !== 'dialogue') {
+      this.setData({ mission: null, missionDone: false, missionCelebrate: false, missionSpoken: 0, missionNeed: 0, missionPercent: 0 })
+      return
+    }
     const name = this._sceneName()
-    if (!name) { this.setData({ mission: null, missionDone: false, missionCelebrate: false }); return }
+    if (!name) {
+      this.setData({ mission: null, missionDone: false, missionCelebrate: false, missionSpoken: 0, missionNeed: 0, missionPercent: 0 })
+      return
+    }
     const lines = this._queue.map(function (q) { return { id: q.id } })
     // 台词（dl_ 前缀）的复习记录写在 sentence-progress 的独立表里（见 _reviewItem
     // 的分流），不在 storage 的单词 FSRS 表 —— 以前读错表，passed 恒为 false。
@@ -321,6 +331,10 @@ Page({
       progress[l.id] = p
       if (typeof p.lastQ === 'number') reviews[l.id] = p.lastQ
     })
+    // S24-17 要 spoken/need，所以留一份完整结果；passed 单独取一次是给
+    // S22-11 的静态断言用的（它盯的正是 `const passed = missions.check` 这个写法）。
+    // check 是纯函数、台词一二十条，多算一次可以忽略。
+    const chk = missions.check(lines, progress, reviews)
     const passed = missions.check(lines, progress, reviews).passed
     // S22-11：passed 由 false→true 的那一刻弹庆祝横幅 + 分享出口（只弹一次，不每次进页都弹）。
     const wasDone = !!this.data.missionDone
@@ -334,7 +348,14 @@ Page({
     }
     this.setData({
       mission: missions.missionFor(name),
-      missionDone: passed
+      missionDone: passed,
+      // S24-17：把「练了几条 / 需要几条」也放进 data。
+      // 以前只有一个「✓ 已达成」的开关，用户完全不知道离过关还有多远 ——
+      // 任务卡写着目标，却没有任何进度感，等于摆设。
+      missionSpoken: chk.spoken,
+      missionNeed: chk.need,
+      missionFluent: chk.fluent,
+      missionPercent: chk.need > 0 ? Math.min(100, Math.round(chk.spoken / chk.need * 100)) : 0
     })
   },
 
@@ -420,7 +441,7 @@ Page({
       longWord: textFit.speakNeedsSmall(w && w.word),
       // 第十五轮：scoring 必须一起复位。原来的坑是某次评分没收到回调，
       // 切到下一句时「正在识别发音…」还挂在上面，用户以为新这句已经在识别了。
-      score: null, scoring: false, recognized: '', playingMine: false, scoreDetail: null, wrongWords: [],
+      score: null, scoring: false, recognized: '', playingMine: false, scoreDetail: null, wrongWords: [], bestLine: '',
       comparing: false, shadowTip: '',
       aiLoading: false, aiFeedback: null,
       trainRecording: false, trainBusy: false, trainResult: null, trainErr: '',
@@ -856,6 +877,7 @@ Page({
             scoring: false,
             hasRecording: !!res.filePath,
             score: res.score,
+            bestLine: that._bestLine(that._prevBest(cur.id), res.score),
             scoreDetail: { accuracy: res.accuracy, fluency: res.fluency, completion: res.completion },
             // 把音素分排成一行人话：「θ 34 分 / ð 52 分」，页面就不用写复杂表达式
             wrongWords: (res.wrongWords || []).slice(0, 6).map(function (w) {
@@ -905,6 +927,7 @@ Page({
           that._lastRecognized = res.recognized
           that.setData({
             scoring: false, score: res.score, recognized: res.recognized,
+            bestLine: that._bestLine(that._prevBest(cur.id), res.score),
             fluency: fluency.summarize({ score: res.score })
           })
           that._reviewByScore(cur.id, res.score)
@@ -1082,6 +1105,21 @@ Page({
   },
 
   // 机评出分就直接记一次：不用等用户再点自评（用户点了自评以自评为准）
+  // S24-18：history 里的 bestScore 一直是「写了没人读」的死字段（speaking.record 维护它，
+  // 全项目零消费者）。出分时拿它跟这次比一句，用户才知道自己在进步还是在原地。
+  // 注意必须在 _reviewByScore 之前读 —— 那次调用会把 bestScore 更新成新值。
+  _prevBest(id) {
+    if (!id) return 0
+    const rec = (speaking.getRecords() || {})[id]
+    return (rec && rec.bestScore) || 0
+  },
+  _bestLine(best, score) {
+    if (!best || !score) return ''
+    if (score > best) return '🏔 破纪录了！上次最好 ' + best + ' 分'
+    if (score >= best) return '🏔 追平历史最好 ' + best + ' 分'
+    return '🏔 历史最好 ' + best + ' 分，这次 ' + score + ' 分'
+  },
+
   _reviewByScore(id, score) {
     if (!id || typeof score !== 'number' || score <= 0) return
     const q = score >= 80 ? 5 : (score >= 60 ? 3 : 0)

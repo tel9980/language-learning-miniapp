@@ -76,6 +76,12 @@
       <view class="done-icon">✅</view>
       <view class="done-title">重练完成！</view>
       <view class="done-sub">共复习 {{doneCount}} 个错词</view>
+      <!-- S24-25：错词本清零的那一次，给一个明确的庆祝态（平时不出现，免得变成背景噪音） -->
+      <view class="clear-celebrate" wx:if="{{clearCelebrate}}">
+        <view class="clear-emoji">🎉</view>
+        <view class="clear-title">错词本清零了！</view>
+        <view class="clear-sub">这一轮清掉 {{doneCount}} 个，一个不剩 —— 下次打开还是空的</view>
+      </view>
       <button class="primary-btn" bindtap="goSpeak">去口语跟读</button>
       <button class="secondary-btn" wx:if="{{hasRemaining}}" bindtap="retrainRemaining">继续重练剩余（{{remainingCount}}）</button>
       <button class="secondary-btn" bindtap="backToList">返回错词本</button>

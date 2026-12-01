@@ -122,7 +122,14 @@ function check(quiet) {
   const fresh = badges.filter(function (b) {
     return b.unlocked && seen.indexOf(b.id) < 0
   })
-  if (!fresh.length) return []
+  // S24-16：没有新解锁时，看看有没有「差一点就拿到」的（还差 ≤3）。
+  // 以前练到第 49 次口语毫无临门一脚信号，练到第 50 次才突然弹一条。
+  if (!fresh.length) {
+    const near = nearMiss(badges, seen)
+    fresh.near = near
+    if (near.length && !quiet) toastNear(near)
+    return fresh
+  }
   writeSeen(seen.concat(fresh.map(function (b) { return b.id })))
   // 解锁快照（第二十轮 F3）：toast 只活 2.2 秒，用户事后完全不知道这枚徽章是怎么来的。
   // 记下「什么时候、当时的数字是多少」，统计页可以点开看回放。
@@ -138,7 +145,59 @@ function check(quiet) {
       // toast 弹不出来不影响徽章解锁，静默跳过（页面自己还有徽章列表）
     }
   }
+  fresh.near = nearMiss(badges, seen)
   return fresh
+}
+
+// ---- S24-16 「差一点就拿到」----
+// 同一枚徽章每天最多提示一次：练 10 句口语会调 10 次 check()，
+// 不去重就会连弹 10 条「再 1 次解锁」，比不提示更烦。
+const NEAR_KEY = 'lp_badges_near_v1'
+const NEAR_GAP = 3
+
+function nearKey() {
+  try { return profile.nsKey(NEAR_KEY) } catch (e) { return NEAR_KEY }
+}
+function todayText() {
+  const d = new Date()
+  return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' +
+    String(d.getDate()).padStart(2, '0')
+}
+function readNearSeen() {
+  try {
+    const v = wx.getStorageSync(nearKey())
+    return v && typeof v === 'object' ? v : {}
+  } catch (e) { return {} }
+}
+function nearMiss(badges, seen) {
+  const done = readNearSeen()
+  const tk = todayText()
+  const out = []
+  ;(badges || []).forEach(function (b) {
+    if (b.unlocked) return
+    if (typeof b.remaining !== 'number' || b.remaining > NEAR_GAP) return
+    if ((seen || []).indexOf(b.id) >= 0) return
+    if (done[b.id] === tk) return        // 今天已经提示过这枚
+    out.push(b)
+  })
+  return out
+}
+function toastNear(near) {
+  const b = near[0]
+  const done = readNearSeen()
+  const tk = todayText()
+  near.forEach(function (x) { done[x.id] = tk })
+  try { wx.setStorageSync(nearKey(), done) } catch (e) {
+    require('./logger').warn('[badges] 临门一脚记录写不进去', e && e.message)
+  }
+  let isKid = false
+  try { isKid = !!require('./kid-mode').isKidOf({ data: {} }) } catch (e) { isKid = false }
+  const title = isKid
+    ? '还差 ' + b.remaining + ' 次就有新徽章啦！'
+    : '🎯 再 ' + b.remaining + ' 次解锁「' + b.name + '」'
+  try { wx.showToast({ title: title, icon: 'none', duration: 2000 }) } catch (e) {
+    require('./logger').warn('[badges] 临门一脚提示弹不出来', e && e.message)
+  }
 }
 
 // 解锁故事：{ [id]: { at, name, when } }，上限 40 条（超出丢最老的）
@@ -179,4 +238,4 @@ function storyOf(id) {
   return '你在 ' + (s.when || '') + ' 解锁了「' + (s.name || id) + '」'
 }
 
-module.exports = { check, snapshot, storyOf, invalidate, KEY, STORY_KEY }
+module.exports = { check, snapshot, storyOf, invalidate, KEY, STORY_KEY, NEAR_KEY, NEAR_GAP, nearMiss }

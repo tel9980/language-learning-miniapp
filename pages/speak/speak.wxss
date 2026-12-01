@@ -501,3 +501,30 @@
 .kid-art-hint { font-size: calc(24rpx * var(--fs, 1) * var(--kid, 1)); color: var(--ink-2); margin-left: 20rpx; }
 .to-art { font-size: calc(52rpx * var(--fs, 1) * var(--kid, 1)); line-height: 1; }
 .theme-dark .kid-art-emoji { background: #2A3350; }
+
+/* S24-17 任务进度条 */
+.mission-progress { display: flex; align-items: center; margin-top: 12rpx; }
+.mission-track {
+  flex: 1;
+  height: 14rpx;
+  margin-right: 16rpx;
+  background: #EEF1FB;
+  border-radius: 999rpx;
+  overflow: hidden;
+}
+.mission-fill { height: 100%; background: var(--brand); border-radius: 999rpx; transition: width 0.3s; }
+.mission-count { font-size: calc(22rpx * var(--fs, 1) * var(--kid, 1)); color: var(--ink-2); }
+.theme-dark .mission-track { background: #2A3350; }
+.theme-dark .mission-fill { background: var(--brand-ink); }
+
+/* S24-18 历史最佳 */
+.best-chip {
+  display: inline-block;
+  margin-top: 12rpx;
+  padding: 8rpx 18rpx;
+  border-radius: 999rpx;
+  background: #FFF6E0;
+  color: #8A5B00;
+  font-size: calc(24rpx * var(--fs, 1) * var(--kid, 1));
+}
+.theme-dark .best-chip { background: #3A3220; color: #F0D08A; }

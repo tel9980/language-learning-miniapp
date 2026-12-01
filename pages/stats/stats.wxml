@@ -16,6 +16,20 @@
   <!-- 第十五轮：学了不止一门语言时才出现，说明这个「总正确率」是跨语种合计的 -->
   <view class="lang-note" wx:if="{{langNote}}">ℹ️ {{langNote}}</view>
 
+  <!-- S24-23：各语种投入分布。只学过一门时整卡不渲染（那时候看「掌握分布」就够了，
+       多一张只有一根柱子的图纯属噪音）。纯 DOM，不动 canvas，跟着主题走。 -->
+  <view class="card lang-bars" wx:if="{{langBars.length > 1}}">
+    <view class="section-title">🌍 精力花在哪几门</view>
+    <view class="lang-bar-row" wx:for="{{langBars}}" wx:key="lang">
+      <view class="lang-bar-head">
+        <text class="lang-bar-name">{{item.name}}</text>
+        <text class="lang-bar-num">{{item.learned}} 条 · 掌握 {{item.mastered}}</text>
+      </view>
+      <view class="level-track"><view class="level-fill lang-fill" style="width:{{item.percent}}%"></view></view>
+    </view>
+    <view class="muted lang-bar-tip">横条长度按「学得最多的那门」算满格，能看出精力怎么分</view>
+  </view>
+
   <view class="card speak-card">
     <view class="section-title">🎤 口语练习</view>
     <view class="speak-stats">
@@ -136,6 +150,17 @@
   <view class="card kid-card" wx:if="{{isKid}}">
     <view class="section-title">👦 今天（儿童模式）</view>
     <view class="kid-line">练了 <text class="kid-num">{{practiceMin}}</text> 分钟 · 学了 <text class="kid-num">{{todayLearned}}</text> 个新词</view>
+    <!-- S24-20 星星罐：近 7 天每天「说得不错」的个数，一格一天。
+         孩子看得懂「今天比昨天多一颗」，家长看得懂这周练得匀不匀。 -->
+    <view class="star-jar">
+      <view class="star-jar-head">这周攒了 <text class="kid-num">{{starTotal}}</text> 颗星</view>
+      <view class="star-cup-row">
+        <view class="star-cup {{item.n > 0 ? 'has' : ''}}" wx:for="{{starCups}}" wx:key="key">
+          <text class="cup-star">{{item.n > 0 ? '⭐' : '·'}}</text>
+          <text class="cup-n">{{item.n}}</text>
+        </view>
+      </view>
+    </view>
     <view class="kid-tip">{{kidTip}}</view>
   </view>
 
@@ -190,6 +215,12 @@
     <view class="setting-row" bindtap="toggleFeedback" aria-role="button">
       <view class="setting-label">📳 触感反馈</view>
       <view class="switch {{feedbackEnabled?'on':''}}"><view class="knob"></view></view>
+    </view>
+
+    <!-- S24-22：没有震动马达的设备（多数平板、开发者工具）上，声音是唯一的正反馈 -->
+    <view class="setting-row" bindtap="toggleSound" aria-role="button">
+      <view class="setting-label">🔔 提示音</view>
+      <view class="switch {{feedbackSound?'on':''}}"><view class="knob"></view></view>
     </view>
   </view>
 </view>

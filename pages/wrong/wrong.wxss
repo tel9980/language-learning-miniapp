@@ -116,3 +116,17 @@
 .theme-dark .answer-placeholder { color: #5A6478; }
 .theme-dark .primary-btn { background: #4A6CF7; }
 .theme-dark .load-more { color: #8FA8FF; }
+
+/* S24-25 错词清零庆祝 */
+.clear-celebrate {
+  margin: 28rpx 0 8rpx;
+  padding: 28rpx 24rpx;
+  border-radius: 20rpx;
+  background: #FFF6E0;
+  text-align: center;
+}
+.clear-emoji { font-size: calc(56rpx * var(--fs, 1) * var(--kid, 1)); line-height: 1.2; }
+.clear-title { margin-top: 8rpx; font-size: calc(32rpx * var(--fs, 1) * var(--kid, 1)); font-weight: 700; color: #8A5B00; }
+.clear-sub { margin-top: 8rpx; font-size: calc(24rpx * var(--fs, 1) * var(--kid, 1)); color: #8A5B00; line-height: 1.5; }
+.theme-dark .clear-celebrate { background: #3A3220; }
+.theme-dark .clear-title, .theme-dark .clear-sub { color: #F0D08A; }

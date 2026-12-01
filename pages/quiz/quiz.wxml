@@ -21,15 +21,21 @@
     </view>
 
     <view class="card question-card">
-      <view class="q-type">{{current.type==='choice'?(current.kind==='ai'?'AI 语境题':'选择题'):(current.type==='sent'?'句子题':'拼写题')}}</view>
+      <view class="q-type" wx:if="{{current.type==='hear'}}">🎧 听力题</view>
+      <view class="q-type" wx:else>{{current.type==='choice'?(current.kind==='ai'?'AI 语境题':'选择题'):(current.type==='sent'?'句子题':'拼写题')}}</view>
       <view class="q-prompt" wx:if="{{current.type==='choice' && current.kind==='ai'}}">这个场景该用哪个词？「{{current.question}}」</view>
       <view class="q-prompt" wx:elif="{{current.type==='choice'}}">“{{current.question}}” 的意思是？</view>
       <view class="q-prompt" wx:elif="{{current.type==='sent'}}">选出「{{current.question}}」对应的英文</view>
+      <view class="q-prompt" wx:elif="{{current.type==='hear'}}">听一遍，选出它的意思</view>
       <view class="q-prompt" wx:else>根据释义拼写单词</view>
+      <!-- S24-24：听力题只给声音，另配一个重播按钮（听不清就再听一次） -->
+      <view class="hear-row" wx:if="{{current.type==='hear'}}">
+        <button class="btn-ghost hear-btn" bindtap="replayHear">🔊 再听一遍</button>
+      </view>
       <view class="q-hint" wx:if="{{current.type==='spell'}}">{{current.question}}</view>
 
       <!-- 选择题 -->
-      <view class="options" wx:if="{{current.type==='choice'||current.type==='sent'}}">
+      <view class="options" wx:if="{{current.type==='choice'||current.type==='sent'||current.type==='hear'}}">
         <view wx:for="{{current.options}}" wx:key="*this" wx:for-index="oi"
               class="option {{selected===item?'selected':''}} {{revealed?(item===current.answer?'right':(selected===item?'wrong':'')):''}}"
               bindtap="choose" data-val="{{item}}" aria-role="button">
@@ -49,7 +55,7 @@
         <view class="fb-example">{{current.example}}</view>
       </view>
 
-      <button class="btn-primary action-btn" wx:if="{{(current.type==='choice'||current.type==='sent') && selected && !revealed}}" bindtap="submitChoice">提交答案</button>
+      <button class="btn-primary action-btn" wx:if="{{(current.type==='choice'||current.type==='sent'||current.type==='hear') && selected && !revealed}}" bindtap="submitChoice">提交答案</button>
       <button class="btn-primary action-btn" wx:if="{{current.type==='spell' && !revealed}}" bindtap="submitSpell">提交答案</button>
       <button class="btn-primary action-btn" wx:if="{{revealed}}" bindtap="nextQuestion">{{index===total-1?'查看结果':'下一题 ›'}}</button>
     </view>
@@ -79,6 +85,8 @@
     <!-- 第二十轮：答错的句子只写回复习表太浪费 —— 直接把用户送进口语页练这几句。
          仅当错题里真有句子时才出现，避免点进去没东西练。 -->
     <button class="btn-ghost result-btn" wx:if="{{wrongSentCount>0}}" bindtap="goSpeakWrong">🗣 去跟读错的 {{wrongSentCount}} 句</button>
+    <!-- S24-21：quiz.js 的 onShareAppMessage 早写好了（用 shareCopy 拼真实数据），页内没有出口 -->
+    <button class="btn-share result-btn" wx:if="{{accuracy >= 80 || lastDelta > 0}}" open-type="share" aria-role="button">{{isKid ? '📣 给爸爸妈妈看看' : '📤 分享这次成绩'}}</button>
     <button class="btn-{{wrongCount>0?'ghost':'primary'}} result-btn" bindtap="restart">再来一组</button>
     <button class="btn-ghost result-btn" bindtap="goStats">查看统计</button>
   </view>

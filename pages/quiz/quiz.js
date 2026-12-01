@@ -13,6 +13,7 @@ const badges = require('../../utils/badges')
 const aiQuiz = require('../../utils/ai-quiz')
 const nav = require('../../utils/nav')
 const net = require('../../utils/net')
+const audio = require('../../utils/audio')
 
 Page({
   behaviors: [theme],
@@ -49,7 +50,7 @@ Page({
     // 做到第 5 题切到日语再回来，还是那 10 道英语题。
     const lang = storage.getCurrentLang()
     if (this.data.queue.length && !this.data.finished &&
-        this._quizKid === !!this.data.isKid && this._quizLang === lang) return
+        this._quizKid === !!this.data.isKid && this._quizLang === lang) { this._speakIfHear(); return }
     this.buildQuiz()
   },
   onHide() { this._dead = true; aiQuiz.abortAll(); practiceTimer.stop(); storage.flushAll() },
@@ -128,6 +129,24 @@ Page({
       correctCount: 0, wrongCount: 0, finished: false, accuracy: 0, progress: 0,
       learnedCount, wrongList: [], wrongSentCount: 0
     })
+    this._speakIfHear()
+  },
+  // S24-24 听音辨义题：题目不给单词，进题就把单词念出来。
+  // 放在 setData 回调之后调用（这里 setData 是同步落 data 的），
+  // 这样切题、重做错题、接着做都能走到同一处，不用在每个入口各写一遍。
+  _speakIfHear() {
+    const cur = this.data.current
+    if (!cur || cur.type !== 'hear' || !cur.speakText) return
+    try {
+      audio.speak(cur.speakText, false, { onError: function () {} })
+    } catch (e) {
+      // 发音失败不影响答题：题面本来就没写字，用户还能靠选项形状判断
+      console.warn('[quiz] 听力题发音失败', e && e.errMsg)
+    }
+  },
+  // 用户点了「🔊 再听一遍」
+  replayHear() {
+    this._speakIfHear()
   },
   // 用户点「AI 出题」：重新组题并带上 AI 语境题。关掉时恢复本地题。
   toggleAiQuiz() {
@@ -210,6 +229,7 @@ Page({
         revealed: false, isRight: false,
         progress: Math.round(i / this.data.total * 100)
       })
+      this._speakIfHear()
     } else {
       const acc = Math.round(this.data.correctCount / this.data.total * 100)
       // 只有错题里有句子类条目，才给「去跟读」这个出口 —— 否则点了没东西练
@@ -240,6 +260,7 @@ Page({
       wrongList: [],
       learnedCount: list.filter(function (q) { return q && q.learned }).length
     })
+    this._speakIfHear()
   },
   goStats() { wx.switchTab({ url: '/pages/stats/stats' }) },
   goLearn() { wx.switchTab({ url: '/pages/learn/learn' }) },

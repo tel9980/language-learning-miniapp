@@ -19,6 +19,8 @@
       <view class="quick-btn" bindtap="goSpeak" aria-role="button">练口语</view>
       <view class="quick-btn" bindtap="goWrong" aria-role="button">错词本</view>
     </view>
+    <!-- S24-21：清空今天的待练是当天最高光的时刻，但页内没有分享出口（onShareAppMessage 早写好了） -->
+    <button class="btn-share share-all-done" open-type="share" aria-role="button">{{isKid ? '📣 告诉爸爸妈妈今天练完了' : '📤 分享今天的完成'}}</button>
   </view>
 
   <block wx:else>

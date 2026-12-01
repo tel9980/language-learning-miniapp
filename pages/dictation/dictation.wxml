@@ -26,6 +26,11 @@
 
       <view class="feedback {{isRight?'fb-right':'fb-wrong'}}" wx:if="{{revealed}}">
         <view class="fb-title">{{isRight?'✅ 写对了':'❌ 差一点'}}</view>
+        <!-- S24-19：差在哪要说清。漏写的词可以单独播放，用户才知道该补哪个词 -->
+        <view class="fb-diff" wx:if="{{!isRight && missingText}}">{{missingText}}</view>
+        <view class="fb-missing" wx:if="{{!isRight && missingWords.length}}">
+          <view wx:for="{{missingWords}}" wx:key="*this" class="miss-chip" data-word="{{item}}" catchtap="playMissing" aria-role="button">🔊 {{item}}</view>
+        </view>
         <view class="fb-answer">正确答案：{{current.word}}</view>
         <view class="fb-example" wx:if="{{current.meaning}}">{{current.meaning}}</view>
       </view>
@@ -57,6 +62,8 @@
     <view class="result-detail" wx:else>写对 {{correctCount}} 题 · 共 {{total}} 题</view>
     <view class="result-delta" wx:if="{{lastDelta !== null}}">{{lastDelta > 0 ? '📈 比上次多对 ' + lastDelta + ' 题' : (lastDelta < 0 ? '比上次少对 ' + (-lastDelta) + ' 题，再来一次就追回来' : '和上次打平，稳住')}}</view>
     <view class="result-detail">写错的已经按「忘了」记进复习计划，明天会更早出现</view>
+    <!-- S24-21：onShareAppMessage 早就写好了，但页内一直没有按钮，出口白建 -->
+    <button class="btn-share result-btn" wx:if="{{accuracy >= 80 || lastDelta > 0}}" open-type="share" aria-role="button">{{isKid ? '📣 给爸爸妈妈看看' : '📤 分享这次成绩'}}</button>
     <button class="btn-primary result-btn" bindtap="restart">再来一轮</button>
     <button class="btn-ghost result-btn" bindtap="goLearn">去学新词</button>
   </view>

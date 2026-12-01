@@ -4993,4 +4993,143 @@ async function runRound24Tests() {
   ok(ignore24.indexOf('.github') >= 0, 'S24-15：.github 不再随包上传（CI 配置 4KB 白发给每个用户）')
   ok(/\.github/.test(R24('tools/validate.js')), 'S24-15：validate 的排除口径同步加 .github')
   ok(!/lp_theme_applied/.test(R24('app.js')), 'S24-15 回归：app.js 不再写没人读的 lp_theme_applied')
+  // ================= 第四批 S24-16 ~ S24-25（趣味） =================
+  // ---- S24-16 徽章「差一点就拿到」 ----
+  const badgesSrc24d = R24('utils/badges.js')
+  const achSrc24d = R24('utils/achievements.js')
+  ok(/remaining/.test(achSrc24d), 'S24-16：成就计算要给出「还差多少」')
+  ok(/near/.test(badgesSrc24d) && /NEAR_KEY|_nearKey|nearKey/.test(badgesSrc24d),
+    'S24-16：badges 有 near 计算与每日去重存储')
+  ;(function () {
+    const ach16 = require('../utils/achievements')
+    const one16 = ach16.compute({ speakTimes: 49, fluent: 0, streak: 0, mastered: 0, dialogues: 0, recordings: 0 })
+    const sp16 = one16.filter(function (b) { return b.id === 'speak_50' })[0]
+    eq(sp16.remaining, 1, 'S24-16：49/50 时 remaining 是 1')
+    eq(sp16.unlocked, false, 'S24-16：还没解锁')
+    const far16 = ach16.compute({ speakTimes: 3, fluent: 0, streak: 0, mastered: 0, dialogues: 0, recordings: 0 })
+      .filter(function (b) { return b.id === 'speak_50' })[0]
+    eq(far16.remaining, 47, 'S24-16：3/50 时 remaining 是 47（离得远就不提示）')
+    const bd16 = require('../utils/badges')
+    const res16 = typeof bd16.check === 'function' ? bd16.check(true) : []
+    ok(Array.isArray(res16), 'S24-16：check() 仍返回数组（老调用点不用改）')
+    ok(Array.isArray(res16.near), 'S24-16：数组上挂 near（差一点的徽章）')
+  })()
+
+  // ---- S24-17 对话任务进度条 ----
+  const speakSrc24d = R24('pages/speak/speak.js')
+  const speakWxml24d = R24('pages/speak/speak.wxml')
+  ok(/missionSpoken/.test(speakSrc24d) && /missionNeed/.test(speakSrc24d),
+    'S24-17：_refreshMission 要把 spoken/need 放进 data')
+  ok(/mission-track/.test(speakWxml24d) && /mission-fill/.test(speakWxml24d),
+    'S24-17：任务卡要有进度条')
+  ok(/\{\{missionSpoken\}\}\/\{\{missionNeed\}\}/.test(speakWxml24d), 'S24-17：进度条旁边写清「已练/需要」')
+
+  // ---- S24-18 历史最佳 ----
+  ok(/bestScore/.test(speakSrc24d), 'S24-18：口语页要读 bestScore（原来这字段写了没人读）')
+  ok(/best-chip/.test(speakWxml24d) && /bestLine/.test(speakWxml24d), 'S24-18：结果区要有历史最佳提示')
+
+  // ---- S24-19 听写差异 ----
+  const dictSrc24d = R24('utils/dictation.js')
+  ok(/function diffAnswer\(/.test(dictSrc24d), 'S24-19：听写要有 diffAnswer')
+  ;(function () {
+    const d19 = require('../utils/dictation')
+    if (typeof d19.diffAnswer !== 'function') { ok(false, 'S24-19：diffAnswer 还没实现'); return }
+    const r19 = d19.diffAnswer('could you help', 'Could you help me please?')
+    eq(r19.missing.join(','), 'me,please', 'S24-19：漏写的词要列出来（大小写与标点不计）')
+    eq(r19.extra.length, 0, 'S24-19：没有多写的词')
+    ok(r19.sim > 0.5 && r19.sim < 1, 'S24-19：相似度是介于 0 和 1 之间的比例')
+    const ok19 = d19.diffAnswer('Could you help me please', 'Could you help me please?')
+    eq(ok19.missing.length, 0, 'S24-19：全对时没有漏词')
+    eq(ok19.sim, 1, 'S24-19：全对时相似度 1')
+    const extra19 = d19.diffAnswer('could you help me please now', 'Could you help me please?')
+    eq(extra19.extra.join(','), 'now', 'S24-19：多写的词也要指出')
+  })()
+  const dictWxml24d = R24('pages/dictation/dictation.wxml')
+  const dictPage24d = R24('pages/dictation/dictation.js')
+  ok(/fb-diff/.test(dictWxml24d) && /missingText/.test(dictWxml24d), 'S24-19：反馈区渲染漏词')
+  ok(/playMissing/.test(dictWxml24d) && /playMissing\(/.test(dictPage24d), 'S24-19：漏词可以单独播放')
+  ok(!/'❌ 差一点'/.test(dictWxml24d) || /missingText/.test(dictWxml24d),
+    'S24-19：「差一点」必须带上差在哪')
+
+  // ---- S24-20 儿童星星罐 ----
+  ok(/function starJar\(/.test(achSrc24d), 'S24-20：星星罐做成纯函数（可测）')
+  ;(function () {
+    const ach20 = require('../utils/achievements')
+    if (typeof ach20.starJar !== 'function') { ok(false, 'S24-20：starJar 还没实现'); return }
+    const now20 = new Date('2026-03-10T12:00:00')
+    const mk20 = function (d, n) {
+      const t = new Date('2026-03-10T12:00:00')
+      t.setDate(t.getDate() - d)
+      const m = String(t.getMonth() + 1).padStart(2, '0')
+      const day = String(t.getDate()).padStart(2, '0')
+      return { key: t.getFullYear() + '-' + m + '-' + day, n: n }
+    }
+    const daily20 = {}
+    ;[0, 1, 2, 3, 4, 5, 6, 7].forEach(function (d) { const x = mk20(d, d + 1); daily20[x.key] = { count: 3, good: x.n } })
+    const jar20 = ach20.starJar(daily20, now20, 7)
+    eq(jar20.cups.length, 7, 'S24-20：星星罐是 7 格')
+    eq(jar20.total, 1 + 2 + 3 + 4 + 5 + 6 + 7, 'S24-20：合计只算最近 7 天（第 8 天的不算）')
+    eq(jar20.cups[6].n, 1, 'S24-20：最后一格是今天')
+    const empty20 = ach20.starJar({}, now20, 7)
+    eq(empty20.total, 0, 'S24-20：没练过时合计 0')
+    eq(empty20.cups.length, 7, 'S24-20：没练过也要显示 7 个空罐')
+  })()
+  const statsWxml24d = R24('pages/stats/stats.wxml')
+  ok(/star-jar/.test(statsWxml24d) && /starCups/.test(statsWxml24d), 'S24-20：家长卡里要有星星罐')
+
+  // ---- S24-21 高光时刻页内分享 ----
+  const quizWxml24d = R24('pages/quiz/quiz.wxml')
+  ok(/open-type="share"/.test(quizWxml24d), 'S24-21：测验结果页要有页内分享按钮')
+  ok(/accuracy\s*>=\s*80/.test(quizWxml24d) || /lastDelta\s*>\s*0/.test(quizWxml24d),
+    'S24-21：分享按钮只在高光时刻出现')
+  ok(/open-type="share"/.test(dictWxml24d), 'S24-21：听写结果页也要有分享按钮')
+  const todayWxml24d = R24('pages/today/today.wxml')
+  ok(/open-type="share"/.test(todayWxml24d), 'S24-21：今日练完的卡片也要有分享出口')
+
+  // ---- S24-22 声音反馈 ----
+  const fbSrc24d = R24('utils/feedback.js')
+  ok(/function ping\(/.test(fbSrc24d), 'S24-22：反馈要有声音出口 ping()')
+  ok(/createWebAudioContext/.test(fbSrc24d), 'S24-22：用 WebAudio 发短音（不引音频文件）')
+  ok(!/playTone/.test(fbSrc24d), 'S24-22：新函数不能叫 playTone（第十五轮删过那个假函数）')
+  ok(/feedbackSound/.test(R24('utils/storage.js')), 'S24-22：设置里要有「声音反馈」开关')
+  ;(function () {
+    const fb22 = require('../utils/feedback')
+    let threw = false
+    try { if (typeof fb22.ping === 'function') fb22.ping('success'); else threw = true } catch (e) { threw = true }
+    ok(!threw, 'S24-22：拿不到 WebAudio 时 ping 不能抛错（降级成静默）')
+    ok(typeof fb22.ping === 'function', 'S24-22：feedback 要导出 ping')
+  })()
+
+  // ---- S24-23 语种投入分布 ----
+  const statsSrc24d = R24('pages/stats/stats.js')
+  ok(/langBars/.test(statsSrc24d), 'S24-23：统计页要算各语种投入分布')
+  ok(/lang-bars/.test(statsWxml24d), 'S24-23：要有分布卡片')
+  ok(/langBars\.length\s*>\s*1/.test(statsWxml24d), 'S24-23：只学过一门语言时整卡不渲染')
+
+  // ---- S24-24 听音辨义题 ----
+  const quizUtil24d = R24('utils/quiz.js')
+  ok(/HEAR_RATE/.test(quizUtil24d), 'S24-24：要有听力题占比常量')
+  ok(/type: 'hear'/.test(quizUtil24d) || /type: 'hear'/.test(quizUtil24d), 'S24-24：出题器要能产出 hear 题')
+  ;(function () {
+    const q24 = require('../utils/quiz')
+    const pool24 = require('../utils/words.ja').words.slice(0, 8)
+    if (typeof q24.buildItems !== 'function') { ok(false, 'S24-24：buildItems 不可用'); return }
+    const items24 = q24.buildItems(pool24.slice(0, 4), pool24, {}, function () { return 0.99 })
+    const it24 = items24[0] || {}
+    eq(it24.type, 'hear', 'S24-24：随机值落进听力档时出 hear 题')
+    eq(it24.question, '', 'S24-24：听力题题干不显示单词')
+    ok(Array.isArray(it24.options) && it24.options.indexOf(it24.answer) >= 0, 'S24-24：选项里仍有正确答案（按释义选）')
+    const items24b = q24.buildItems(pool24.slice(0, 4), pool24, {}, function () { return 0 })
+    eq((items24b[0] || {}).type, 'choice', 'S24-24：低随机值仍是原来的选择题')
+  })()
+  const quizPage24d = R24('pages/quiz/quiz.js')
+  ok(/audio\.speak\(/.test(quizPage24d), 'S24-24：听力题进题要自动发音')
+  ok(/🎧/.test(quizWxml24d), 'S24-24：题面要标出这是听力题')
+
+  // ---- S24-25 错词本清零庆祝 ----
+  const wrongSrc24d = R24('pages/wrong/wrong.js')
+  const wrongWxml24d = R24('pages/wrong/wrong.wxml')
+  ok(/clearCelebrate/.test(wrongSrc24d), 'S24-25：清零瞬间要有庆祝态')
+  ok(/clearCelebrate/.test(wrongWxml24d), 'S24-25：庆祝卡要渲染')
+  ok(/doneCount\s*>=\s*3/.test(wrongSrc24d), 'S24-25：至少清了 3 个才值得庆祝')
 }

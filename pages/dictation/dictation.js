@@ -27,7 +27,9 @@ Page({
     correctCount: 0, wrongCount: 0, finished: false, accuracy: 0, progress: 0,
     playing: false, hasAnswer: false,
     combo: 0,               // S22-13 连对（与学习页/测验页共用 utils/combo.js）
-    lastDelta: null         // S22-13 结果页「比上次多对 N 题」
+    lastDelta: null,        // S22-13 结果页「比上次多对 N 题」
+    missingText: '',        // S24-19：差在哪（漏写/多写的词）
+    missingWords: []        // S24-19：漏写的词（可单独播放）
   },
 
   onLoad() {
@@ -128,6 +130,18 @@ Page({
     })
   },
 
+  // S24-19：只播放漏写的词，让用户知道到底少了哪几个（复用现成的 audio.speak）
+  playMissing(e) {
+    const w = e && e.currentTarget && e.currentTarget.dataset ? e.currentTarget.dataset.word : ''
+    if (!w) return
+    practiceTimer.touch()
+    this.stopAudio()
+    this._player = audio.speak(String(w), false, {
+      lang: getLangMeta(storage.getCurrentLang()).voice,
+      onError() { wx.showToast({ title: '这个词暂时读不出来', icon: 'none' }) }
+    })
+  },
+
   stopAudio() {
     if (this._player) {
       try { this._player.stop() } catch (e) {}
@@ -170,9 +184,29 @@ Page({
     const combo = comboUtil.bump(this, right)
     // 徽章解锁提示（第十二轮）：以前只有统计页会算，解锁了当时看不到
     badges.check()
+    // S24-19：答错时说清差在哪。以前一律「❌ 差一点」，
+    // 对 5% 匹配和 95% 匹配说同一句话，反而抹掉了真努力。
+    let missingText = ''
+    let missingWords = []
+    if (!right) {
+      const d = dictation.diffAnswer(this.data.input || '', cur.word)
+      missingWords = d.missing
+      if (missingWords.length) {
+        missingText = '漏写 ' + missingWords.length + ' 词：' +
+          missingWords.slice(0, 4).join(' · ') + (missingWords.length > 4 ? ' 等' : '')
+      } else if (d.extra.length) {
+        missingText = '多写了：' + d.extra.slice(0, 3).join(' · ')
+      } else if (gaveUp) {
+        missingText = '整句还没写，先听两遍再试'
+      } else {
+        missingText = '顺序或拼写不对，再听一遍'
+      }
+    }
     this.setData({
       revealed: true, isRight: right,
       combo: combo,
+      missingText: missingText,
+      missingWords: missingWords,
       hasAnswer: gaveUp && !right,
       correctCount: this.data.correctCount + (right ? 1 : 0),
       wrongCount: this.data.wrongCount + (right ? 0 : 1),
@@ -185,7 +219,7 @@ Page({
     if (i < this.data.total) {
       const nxt = this.data.queue[i + 1]
       if (nxt && nxt.id) audio.prefetch(nxt.id)
-      this.setData({ index: i, current: this.data.queue[i], input: '', revealed: false, isRight: false, hasAnswer: false }, () => this.play())
+      this.setData({ index: i, current: this.data.queue[i], input: '', revealed: false, isRight: false, hasAnswer: false, missingText: '', missingWords: [] }, () => this.play())
       return
     }
     const done = this.data.correctCount + this.data.wrongCount
