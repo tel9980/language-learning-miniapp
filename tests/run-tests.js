@@ -1070,7 +1070,7 @@ recordings.save('wxfile://tmp_abc.mp3', { label: 'hi' }).then((entry) => {
 }).then((entry) => {
   eq(entry, null, 'save resolves null when saveFile fails and nothing can be freed')
   return runExtraTests()
-}).then(() => runTailTests()).then(() => runSmokeTests()).then(() => runRound20Tests()).then(() => runKidArtTests()).then(() => runRound22Tests()).then(() => runRound23Tests()).then(() => runRound24Tests()).then(() => runRound25Tests()).then(() => runRound25bTests()).then(() => runRound26Tests()).then(() => runRound27Tests()).then(() => runRound28Tests()).then(() => runRound29Tests()).then(() => runRound29bTests()).then(() => runRound30Tests()).then(() => runRound31Tests()).then(() => runRound32Tests()).then(() => runRound33Tests()).then(() => runRound34Tests()).then(() => runRound35Tests()).then(() => runRound36Tests()).then(() => runRound37Tests()).then(() => runRound38Tests()).then(() => runRound39Tests()).then(() => runRound40Tests()).then(() => runRound41Tests()).then(() => runRound42Tests()).then(() => runRound43Tests()).then(() => runRound44Tests()).then(() => runRound45Tests()).then(() => runRound46Tests()).then(() => runRound47Tests()).then(() => runRound48Tests()).then(() => runRound49Tests()).then(() => runRound50Tests()).then(() => {
+}).then(() => runTailTests()).then(() => runSmokeTests()).then(() => runRound20Tests()).then(() => runKidArtTests()).then(() => runRound22Tests()).then(() => runRound23Tests()).then(() => runRound24Tests()).then(() => runRound25Tests()).then(() => runRound25bTests()).then(() => runRound26Tests()).then(() => runRound27Tests()).then(() => runRound28Tests()).then(() => runRound29Tests()).then(() => runRound29bTests()).then(() => runRound30Tests()).then(() => runRound31Tests()).then(() => runRound32Tests()).then(() => runRound33Tests()).then(() => runRound34Tests()).then(() => runRound35Tests()).then(() => runRound36Tests()).then(() => runRound37Tests()).then(() => runRound38Tests()).then(() => runRound39Tests()).then(() => runRound40Tests()).then(() => runRound41Tests()).then(() => runRound42Tests()).then(() => runRound43Tests()).then(() => runRound44Tests()).then(() => runRound45Tests()).then(() => runRound46Tests()).then(() => runRound47Tests()).then(() => runRound48Tests()).then(() => runRound49Tests()).then(() => runRound50Tests()).then(() => runRound51Tests()).then(() => {
   console.log(`\n单元测试结果：${pass} 通过 / ${fail} 失败`)
   if (fail) {
     failures.forEach(f => console.log('  ✗ ' + f))
@@ -7445,14 +7445,16 @@ async function runRound49Tests() {
 async function runRound50Tests() {
   const R50 = function (p) { return require('fs').readFileSync(require('path').join(__dirname, '..', p), 'utf8') }
   const w50 = R50('pages/wrong/wrong.js')
-  ok(/title: '练哪一批？'/.test(w50), 'S50-1 点「开始重练」先问练哪一批')
-  ok(/confirmText: '今天 ' \+ suggestN \+ ' 个'/.test(w50) && /cancelText: '整本 ' \+ allN \+ ' 个'/.test(w50),
-    'S50-1 两个选项都写清数量（不是「确定 / 取消」这种没有信息量的词）')
-  ok(/if \(res\.confirm\) that\.startSuggested\(\)/.test(w50) && /else that\._startAll\(\)/.test(w50),
-    'S50-1 选「今天」进建议子集，选「整本」进全部')
-  ok(/fail\(\) \{ that\._startAll\(\) \}/.test(w50), 'S50-1 弹窗被打断（来电/切后台）也要能进复习，不能点不动')
-  ok(/_startAll\(\)/.test(w50), 'S50-1 整本入口抽成独立方法')
-  ok(/if \(suggestN > 0 && suggestN < allN\)/.test(w50), 'S50-1 建议就是全部时不再多问一句')
+  // 第五十一轮把二选一弹窗升级成了多选面板（多了「按时间练」），
+  // 但第四十九轮那个「只练建议的」入口还在，这里验「入口只有一个、点开先问」这件事没丢。
+  ok(/wx\.showActionSheet\(/.test(w50), 'S50-1 点「开始重练」先问练哪一批（多选面板）')
+  ok(/label: '约 3 分钟（' \+ n3 \+ ' 个）'/.test(w50) && /label: '整本 ' \+ allN \+ ' 个'/.test(w50),
+    'S50-1 每个选项都写清「练几个」（不是「确定 / 取消」这种没有信息量的词）')
+  ok(/if \(!o \|\| o\.kind === 'all'\) that\._startAll\(\)/.test(w50) && /else that\._startBudget\(o\.ms\)/.test(w50),
+    'S50-1 选「整本」进全部、选时间档进预算子集')
+  ok(/fail\(\) \{ that\._startAll\(\) \}/.test(w50), 'S50-1 面板被打断（来电/切后台）也要能进复习，不能点不动')
+  ok(/_startAll\(\) \{/.test(w50), 'S50-1 整本入口抽成独立方法')
+  ok(/if \(opts\.length <= 1\) \{ this\._startAll\(\); return \}/.test(w50), 'S50-1 只有一种选择时不再多问一句')
 
   const wl50 = R50('pages/wrong/wrong.wxml')
   ok(!/bindtap="startSuggested"/.test(wl50), 'S50-2 建议条上不再单独放按钮（已并入询问面板）')
@@ -7481,8 +7483,8 @@ async function runRound50Tests() {
   })
   let def50 = null
   const savedPage50 = global.Page
-  const savedModal50 = global.wx.showModal
-  let modal50 = null
+  const savedSheet50 = global.wx.showActionSheet
+  let sheet50 = null
   global.Page = function (o) { def50 = o; return o }
   try {
     delete require.cache[require.resolve('../pages/wrong/wrong.js')]
@@ -7500,25 +7502,27 @@ async function runRound50Tests() {
       inst.onShow()
       return inst
     }
-    global.wx.showModal = function (o) { modal50 = o }
+    global.wx.showActionSheet = function (o) { sheet50 = o }
     const inst = make50()
     const allN = (inst.data.items || []).length
     const suggestN = (inst.data.suggestIds || []).length
     ok(allN >= 7 && suggestN === 5, 'S50-3 前置：错词 ' + allN + ' 个、建议 ' + suggestN + ' 个')
 
     inst.startReview()
-    ok(!!modal50, 'S50-3 点「开始重练」会先弹选择面板')
-    ok(!!modal50 && /今天建议先练 5 个/.test(modal50.content || ''), 'S50-3 面板里说清「今天 5 个」')
-    ok(!!modal50 && /整本还有 7 个/.test(modal50.content || ''), 'S50-3 面板里也说清「整本 7 个」')
-    modal50.success({ confirm: true })
+    ok(!!sheet50, 'S50-3 点「开始重练」会先弹选择面板')
+    const labels50 = (sheet50 && sheet50.itemList) || []
+    const iSug50 = labels50.indexOf('今天建议的 5 个')
+    ok(iSug50 >= 0, 'S50-3 面板里有「今天建议的 5 个」这一项')
+    ok(labels50[labels50.length - 1] === '整本 7 个', 'S50-3 最后一项是「整本 7 个」')
+    sheet50.success({ tapIndex: iSug50 })
     eq((inst.data.items || []).length, 5, 'S50-3 选「今天」只排 5 个')
     eq(inst.data.mode, 'review', 'S50-3 选完直接进复习')
     ok(inst._suggestOnly === true, 'S50-3 标记为「只练建议的」')
 
     inst.backToList()
-    modal50 = null
+    sheet50 = null
     inst.startReview()
-    modal50.success({ confirm: false })
+    sheet50.success({ tapIndex: ((sheet50 && sheet50.itemList) || []).length - 1 })
     eq((inst.data.items || []).length, 7, 'S50-4 选「整本」排全部 7 个')
     ok(inst._suggestOnly === false, 'S50-4 整本不算「只练建议的」')
 
@@ -7535,6 +7539,104 @@ async function runRound50Tests() {
     ok(false, 'S50-3/4 合并入口：' + e.message)
   } finally {
     global.Page = savedPage50
-    global.wx.showModal = savedModal50
+    global.wx.showActionSheet = savedSheet50
+  }
+}
+
+// ── 第五十一轮：按时间预算给量 ────────────────────────────────────
+// 固定「5 个」对等电梯的 1 分钟太多、对睡前 10 分钟太少。这轮把「你有几分钟」
+// 换算成「练几个」，换算比例写成一个常量，别散落在各处。
+async function runRound51Tests() {
+  const wp51 = require('../utils/wrong-pick')
+  eq(wp51.CARD_MS, 20000, 'S51-1 一张卡按 20 秒估算（看清 → 回忆 → 评分）')
+  eq(wp51.countFor(3 * 60000, 20), 9, 'S51-1 3 分钟 ≈ 9 个')
+  eq(wp51.countFor(10 * 60000, 20), 20, 'S51-1 10 分钟要多于可选数时，按可选数封顶')
+  eq(wp51.countFor(10000, 20), 1, 'S51-1 不到一张卡的时间也给至少 1 个（来了就练一个）')
+  eq(wp51.countFor(3 * 60000, 0), 0, 'S51-1 没有可选词就是 0 个，不能凭空造')
+  eq(wp51.countFor(-1000, 5), 1, 'S51-1 负数按至少 1 个处理，不返回负数')
+
+  const now51 = Date.now()
+  const items51 = []
+  for (let i = 1; i <= 12; i++) {
+    items51.push({
+      id: 'en_0' + (i < 10 ? '0' + i : i),
+      word: 'w' + i,
+      lapses: 1,
+      dueAt: now51 - i * 24 * 3600 * 1000  // 编号越大逾期越久
+    })
+  }
+  const plan51 = wp51.minutesPlan(3 * 60000, items51, now51)
+  eq(plan51.n, 9, 'S51-2 3 分钟从 12 个里挑 9 个')
+  eq(plan51.list.length, 9, 'S51-2 挑出来的就是 9 条')
+  eq(plan51.list[0].id, 'en_012', 'S51-2 第一条是最该练的（逾期最久）')
+  const rankedIds51 = wp51.rank(items51, now51).map(function (x) { return x.id }).slice(0, 9)
+  eq(plan51.list.map(function (x) { return x.id }).join(','), rankedIds51.join(','),
+    'S51-2 时间档挑的必须是建议顺序的前 N 个，不能另起一套排序')
+  ok(/3 分钟/.test(plan51.line) && /9 个/.test(plan51.line), 'S51-2 给用户的那句人话说清「几分钟、几个」')
+
+  const w51 = require('fs').readFileSync(require('path').join(__dirname, '..', 'pages/wrong/wrong.js'), 'utf8')
+  ok(/_startBudget\(ms\)/.test(w51), 'S51-3 页面有「按时间练」的入口方法')
+  ok(/minutesPlan\(ms, this\._all, Date\.now\(\)\)/.test(w51), 'S51-3 走 minutesPlan，不自己算一遍')
+  ok(/st\.countFor\(3 \* 60000, allN\)/.test(w51) && /st\.countFor\(10 \* 60000, allN\)/.test(w51),
+    'S51-3 两个时间档都用 countFor 换算（数字写在按钮上）')
+  ok(/if \(n10 < allN && n10 !== n3\)/.test(w51), 'S51-3 两个档位算出同样数量时只留一个，别摆两个一样的选项')
+
+  const st51 = require('../utils/storage')
+  const prof51 = require('../utils/profile')
+  prof51.setMode(prof51.current(), 'normal')
+  st51.setLang('en')
+  const base51 = Date.now()
+  const prog51 = {}
+  for (let i = 1; i <= 12; i++) {
+    const id = 'en_0' + (i < 10 ? '0' + i : i)
+    prog51[id] = { level: 1, reps: 1, lapses: 1, ef: 2.5, dueAt: base51 - i * 12 * 3600 * 1000, intervalDays: 1 }
+  }
+  st51.writeProgressAll(prog51)
+
+  let def51 = null
+  const savedPage51 = global.Page
+  const savedSheet51 = global.wx.showActionSheet
+  let sheet51 = null
+  global.Page = function (o) { def51 = o; return o }
+  try {
+    delete require.cache[require.resolve('../pages/wrong/wrong.js')]
+    require('../pages/wrong/wrong.js')
+    const inst = Object.assign({}, def51)
+    inst.data = JSON.parse(JSON.stringify(def51.data || {}))
+    inst.setData = function (o, cb) { Object.assign(this.data, o); if (cb) cb.call(this) }
+    ;(def51.behaviors || []).forEach(function (b) {
+      Object.assign(inst.data, b.data || {})
+      Object.assign(inst, b.methods || {})
+    })
+    inst.data.isKid = false
+    global.wx.showActionSheet = function (o) { sheet51 = o }
+    inst.onLoad({})
+    inst.onShow()
+    eq(inst.data.total, 12, 'S51-4 前置：错词本 12 个')
+
+    inst.startReview()
+    const labels51 = (sheet51 && sheet51.itemList) || []
+    ok(labels51[0] === '约 3 分钟（9 个）', 'S51-4 第一项就是「约 3 分钟（9 个）」（当前得到：' + labels51[0] + '）')
+    ok(labels51.indexOf('约 10 分钟（12 个）') < 0, 'S51-4 10 分钟档等于整本时不再出现（不重复摆同一个选择）')
+
+    sheet51.success({ tapIndex: 0 })
+    eq(inst.data.mode, 'review', 'S51-4 选时间档直接进复习')
+    eq((inst.data.items || []).length, 9, 'S51-4 队列就是 9 个')
+    eq((inst.data.current || {}).id, 'en_012', 'S51-4 从最该练的那个开始')
+
+    inst.backToList()
+    // 再验一次「顺序」：把 _all 故意打乱，按时间练仍要从最该练的开始。
+    // 不加这条的话，「随便取前 N 个」也能过——因为 _all 平时本来就是排好序的。
+    inst._all = (inst._all || []).slice().reverse()
+    inst._startBudget(3 * 60000)
+    eq((inst.data.current || {}).id, 'en_012', 'S51-4 _all 被打乱后，仍然从最该练的开始（不是随便取前 N 个）')
+    inst.backToList()
+    eq(inst.data.mode, 'list', 'S51-4 能返回列表')
+    ok((inst.data.items || []).length >= 1, 'S51-4 返回列表后列表还在（不是只剩那 9 个空壳）')
+  } catch (e) {
+    ok(false, 'S51-4 按时间练：' + e.message)
+  } finally {
+    global.Page = savedPage51
+    global.wx.showActionSheet = savedSheet51
   }
 }

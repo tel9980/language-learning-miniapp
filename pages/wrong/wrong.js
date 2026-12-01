@@ -205,25 +205,46 @@ Page({
   // 用户得先分辨差别再决定点哪个；现在只有一个「开始重练」，点开先问练哪一批。
   startReview() {
     if (!this.data.total) return
-    const suggestN = (this.data.suggestIds || []).length
     const allN = this.data.total
-    if (suggestN > 0 && suggestN < allN) {
-      const that = this
-      wx.showModal({
-        title: '练哪一批？',
-        content: '今天建议先练 ' + suggestN + ' 个（逾期最久、错得最多的），整本还有 ' + allN + ' 个。',
-        confirmText: '今天 ' + suggestN + ' 个',
-        cancelText: '整本 ' + allN + ' 个',
-        success(res) {
-          if (res.confirm) that.startSuggested()
-          else that._startAll()
-        },
-        fail() { that._startAll() }
-      })
-      return
-    }
-    // 没有建议、或建议就是全部时没必要问
-    this._startAll()
+    const suggestN = (this.data.suggestIds || []).length
+    const st = require('../../utils/wrong-pick')
+    const n3 = st.countFor(3 * 60000, allN)
+    const n10 = st.countFor(10 * 60000, allN)
+    // 第五十一轮：选项按「你可能有多少时间」排，数字直接写在标签上。
+    // 只有一种选择时不再问（多问一句纯属打扰）。
+    const opts = []
+    if (n3 < allN) opts.push({ kind: 'budget', ms: 3 * 60000, label: '约 3 分钟（' + n3 + ' 个）' })
+    if (n10 < allN && n10 !== n3) opts.push({ kind: 'budget', ms: 10 * 60000, label: '约 10 分钟（' + n10 + ' 个）' })
+    if (suggestN > 0 && suggestN < allN) opts.push({ kind: 'suggest', label: '今天建议的 ' + suggestN + ' 个' })
+    opts.push({ kind: 'all', label: '整本 ' + allN + ' 个' })
+    if (opts.length <= 1) { this._startAll(); return }
+
+    const that = this
+    wx.showActionSheet({
+      itemList: opts.map(function (o) { return o.label }),
+      success(res) {
+        const o = opts[res.tapIndex]
+        if (!o || o.kind === 'all') that._startAll()
+        else if (o.kind === 'suggest') that.startSuggested()
+        else that._startBudget(o.ms)
+      },
+      // 被来电/切后台打断也要能进复习，不能出现「点了没反应」
+      fail() { that._startAll() }
+    })
+  },
+
+  // 按时间预算练：列表换成挑出来的那一批，返回列表时 refresh() 复原
+  _startBudget(ms) {
+    const st = require('../../utils/wrong-pick')
+    const plan = st.minutesPlan(ms, this._all, Date.now())
+    if (!plan.list.length) { this._startAll(); return }
+    this._suggestOnly = false
+    this._pager.reset(plan.list.length)
+    this.setData({
+      items: plan.list, total: plan.list.length, mode: 'review',
+      reviewIndex: 0, doneCount: 0, showAnswer: false, clearCelebrate: false, suggestOnly: false
+    })
+    this.loadCurrent()
   },
 
   _startAll() {

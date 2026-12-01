@@ -8,6 +8,9 @@ const DAY = 24 * 3600 * 1000
 const OVERDUE_W = 2     // 每逾期一天折算 2 分
 const LAPSE_W = 3       // 每错一次折算 3 分
 const LEECH_BONUS = 6   // 顽固词（连错 4 次以上）额外加权
+// 第五十一轮：按时间给量。一张卡（看清 → 回忆 → 评分）大约 20 秒，
+// 用它把「你有几分钟」换算成「练几个」。固定 5 个对等电梯的 1 分钟太多、对睡前 10 分钟太少。
+const CARD_MS = 20000
 
 function days(ms) { return Math.max(0, Math.floor(ms / DAY)) }
 
@@ -66,4 +69,30 @@ function pick(items, now, n) {
   }
 }
 
-module.exports = { pick, rank, score, why, overdueDays, DAILY_PICK, OVERDUE_W, LAPSE_W, LEECH_BONUS }
+// 几分钟够练几个：向下取整到整数张，至少 1 张，最多不超过可选词数
+function countFor(ms, available) {
+  const n = Math.floor((Number(ms) || 0) / CARD_MS)
+  const cap = Number(available) || 0
+  if (cap <= 0) return 0
+  return Math.max(1, Math.min(n, cap))
+}
+
+// 按时间预算挑：先按建议顺序排，再取前 N 个
+function minutesPlan(ms, items, now) {
+  const t = typeof now === 'number' ? now : Date.now()
+  const ranked = rank(items, t).filter(function (x) { return score(x, t) > 0 })
+  const n = countFor(ms, ranked.length)
+  const chosen = ranked.slice(0, n)
+  return {
+    ids: chosen.map(function (x) { return x.id }),
+    list: chosen,
+    total: ranked.length,
+    n: n,
+    minutes: Math.round((ms / 60000) * 10) / 10,
+    line: chosen.length
+      ? '按 ' + Math.round((ms / 60000) * 10) / 10 + ' 分钟挑了 ' + chosen.length + ' 个（先练最该练的）'
+      : '今天没有特别该补的词，随便挑几个巩固一下也行'
+  }
+}
+
+module.exports = { pick, rank, score, why, overdueDays, minutesPlan, countFor, DAILY_PICK, OVERDUE_W, LAPSE_W, LEECH_BONUS, CARD_MS }
