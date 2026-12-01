@@ -75,6 +75,9 @@ function report(storage, onlineData) {
   lines.push('今日：新学 ' + (today.learned || 0) + ' / 复习 ' + (today.reviewed || 0))
   lines.push('词库版本：' + (dataVersion || '内置'))
   lines.push('日志（最近 ' + logger.recent().length + ' 条）：')
+  // 第四十三轮：错误单独计数 —— 降级类的 warn 再多，也不会把 error 挤掉，
+  // 所以「错误 N 条」这句话在有噪音的情况下依然可信。
+  lines.push('错误：' + (typeof logger.errorCount === 'function' ? logger.errorCount() : 0) + ' 条（error 不会被降级日志挤掉）')
   const rec = logger.recent()
   if (!rec.length) lines.push('  （没有记录）')
   for (let i = 0; i < rec.length; i++) lines.push('  ' + rec[i])

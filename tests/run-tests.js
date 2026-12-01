@@ -1070,7 +1070,7 @@ recordings.save('wxfile://tmp_abc.mp3', { label: 'hi' }).then((entry) => {
 }).then((entry) => {
   eq(entry, null, 'save resolves null when saveFile fails and nothing can be freed')
   return runExtraTests()
-}).then(() => runTailTests()).then(() => runSmokeTests()).then(() => runRound20Tests()).then(() => runKidArtTests()).then(() => runRound22Tests()).then(() => runRound23Tests()).then(() => runRound24Tests()).then(() => runRound25Tests()).then(() => runRound25bTests()).then(() => runRound26Tests()).then(() => runRound27Tests()).then(() => runRound28Tests()).then(() => runRound29Tests()).then(() => runRound29bTests()).then(() => runRound30Tests()).then(() => runRound31Tests()).then(() => runRound32Tests()).then(() => runRound33Tests()).then(() => runRound34Tests()).then(() => runRound35Tests()).then(() => runRound36Tests()).then(() => runRound37Tests()).then(() => runRound38Tests()).then(() => runRound39Tests()).then(() => runRound40Tests()).then(() => runRound41Tests()).then(() => runRound42Tests()).then(() => {
+}).then(() => runTailTests()).then(() => runSmokeTests()).then(() => runRound20Tests()).then(() => runKidArtTests()).then(() => runRound22Tests()).then(() => runRound23Tests()).then(() => runRound24Tests()).then(() => runRound25Tests()).then(() => runRound25bTests()).then(() => runRound26Tests()).then(() => runRound27Tests()).then(() => runRound28Tests()).then(() => runRound29Tests()).then(() => runRound29bTests()).then(() => runRound30Tests()).then(() => runRound31Tests()).then(() => runRound32Tests()).then(() => runRound33Tests()).then(() => runRound34Tests()).then(() => runRound35Tests()).then(() => runRound36Tests()).then(() => runRound37Tests()).then(() => runRound38Tests()).then(() => runRound39Tests()).then(() => runRound40Tests()).then(() => runRound41Tests()).then(() => runRound42Tests()).then(() => runRound43Tests()).then(() => {
   console.log(`\n单元测试结果：${pass} 通过 / ${fail} 失败`)
   if (fail) {
     failures.forEach(f => console.log('  ✗ ' + f))
@@ -6789,4 +6789,62 @@ async function runRound42Tests() {
   ok(joined42.indexOf('[favorites]') >= 0, 'S42-4 缓冲里能看到是哪个模块失败的（[favorites]）')
   const rep42 = diag42.report(require('../utils/storage'), require('../utils/online-data'))
   ok(rep42.indexOf('[favorites]') >= 0, 'S42-4 「复制诊断信息」里能看到这条（以前只写了 console，用户永远拿不到）')
+}
+
+// ===== 第四十三轮：错误不能被降级日志挤掉 =====
+// 日志统一到 logger 之后，一次「发音全失败」会连写七八条 warn，
+// 把更早那条真正的 error（「录音没保存」）挤出 20 条环形缓冲 ——
+// 用户来报问题时，诊断文本里恰好只剩一堆「改为直接流播」。
+async function runRound43Tests() {
+  const fs43 = require('fs')
+  const p43 = __dirname + '/../utils/logger.js'
+  const src43 = fs43.readFileSync(p43, 'utf8')
+  eq(require('../utils/logger').ERROR_KEEP, 10, 'S43-1 error 单独留 10 条配额')
+  eq(require('../utils/logger').RECENT_MAX, 20, 'S43-1 总缓冲仍是 20 条')
+  ok(/function trimRecent\(\)/.test(src43), 'S43-1 有专门的淘汰函数')
+  ok(/if \(_recent\[i\]\.indexOf\('error '\) !== 0\) \{ cut = i; break \}/.test(src43),
+    'S43-1 淘汰时优先丢 warn/info，不丢 error')
+  ok(/trimRecent\(\)/.test(src43), 'S43-1 写入后走统一淘汰')
+
+  // 行为：用一份干净的 logger（缓存里另存一个实例，避免污染当前缓冲）
+  const key43 = require.resolve('../utils/logger')
+  const saved43 = require.cache[key43]
+  delete require.cache[key43]
+  const fresh43 = require('../utils/logger')
+  // 先写 error、再灌 30 条 warn：只有「优先丢 warn」的实现才能保住它
+  fresh43.error('S43-FIRST')
+  for (let i = 0; i < 30; i++) fresh43.warn('noise-' + i)
+  ok(fresh43.recent().some(function (x) { return x.indexOf('S43-FIRST') >= 0 }),
+    'S43-2 最早写的那条 error，在 30 条 warn 之后仍然在（这是本轮的核心）')
+  fresh43.error('S43-KEY-1')
+  fresh43.error('S43-KEY-2')
+  for (let i = 0; i < 18; i++) fresh43.warn('after-' + i)
+  const rec43 = fresh43.recent()
+  eq(rec43.length, 20, 'S43-2 缓冲到 20 条就封顶（不会无限涨）')
+  ok(rec43.some(function (x) { return x.indexOf('S43-KEY-1') >= 0 }), 'S43-2 早期 error 没被后面的 warn 挤掉')
+  ok(rec43.some(function (x) { return x.indexOf('S43-KEY-2') >= 0 }), 'S43-2 同上（第二条）')
+  eq(fresh43.errorCount(), 3, 'S43-2 errorCount() 报 3（FIRST / KEY-1 / KEY-2 都还在）')
+  // 缓冲里每条都带级别前缀（"warn xxx" / "error xxx"），所以匹配要连前缀一起
+  const noise43 = rec43.filter(function (x) { return x.indexOf('warn noise-') === 0 })
+  eq(noise43.length, 0, 'S43-2 被丢掉的确实是最旧的 warn（noise-* 全没了）')
+  const after43 = rec43.filter(function (x) { return x.indexOf('warn after-') === 0 })
+  eq(after43.length, rec43.length - 3, 'S43-2 缓冲里除 3 条 error 外，剩下的全是较新的 warn')
+  ok(rec43[rec43.length - 1].indexOf('after-17') >= 0, 'S43-2 顺序没乱（最新一条排在最后）')
+
+  for (let i = 0; i < 20; i++) fresh43.error('batch-' + i)
+  ok(fresh43.errorCount() <= 10, 'S43-3 error 自己也有上限（最多 10 条），不会把缓冲撑爆')
+  const last43 = fresh43.recent().filter(function (x) { return x.indexOf('error batch-') === 0 })
+  ok(last43.length === 10 && last43[last43.length - 1].indexOf('batch-19') >= 0,
+    'S43-3 error 超限时丢最旧的、留最新的')
+  require.cache[key43] = saved43
+
+  // 诊断文本：多一行错误计数（且这行在「日志」行之后）
+  const logger43 = require('../utils/logger')
+  logger43.error('S43-DIAG-MARK')
+  const rep43 = require('../utils/diagnostics').report(require('../utils/storage'), require('../utils/online-data'))
+  ok(/错误：\d+ 条（error 不会被降级日志挤掉）/.test(rep43), 'S43-4 诊断文本里有错误计数那一行')
+  const iLog43 = rep43.indexOf('日志（最近')
+  const iErr43 = rep43.indexOf('错误：')
+  ok(iLog43 >= 0 && iErr43 > iLog43, 'S43-4 这一行排在「日志」之后（先看总量再看严重程度）')
+  ok(rep43.indexOf('S43-DIAG-MARK') >= 0, 'S43-4 刚写的那条 error 也在报告里')
 }

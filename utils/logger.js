@@ -8,6 +8,12 @@ const MAX_LEN = 400
 // 第二十六轮 S26-6：最近 20 条留在内存里，供「复制诊断信息」用。
 // 实时日志在微信后台，用户没法自己捞；出问题时要的是「现在这几条」，所以本地也留一份。
 const RECENT_MAX = 20
+// 第四十三轮：错误单独留一份配额。
+// 起因：日志统一到 logger 之后写入方变多，一次「发音全失败」会连写七八条 warn，
+// 把更早那条真正的 error（比如「录音没保存」）挤出环形缓冲 —— 用户来报问题时，
+// 诊断文本里恰好剩一堆「改为直接流播」，最关键的那行没了。
+// 所以：error 最多留 ERROR_KEEP 条，且「满了要淘汰」时优先淘汰 warn/info。
+const ERROR_KEEP = 10
 const _recent = []
 let _lm = null
 
@@ -47,7 +53,7 @@ function write(level, args) {
   const line = flatten(args)
   try {
     _recent.push(level + ' ' + line)
-    if (_recent.length > RECENT_MAX) _recent.shift()
+    trimRecent()
   } catch (e) {
     // 环形缓冲自身出问题也不能把日志变成异常源
   }
@@ -66,6 +72,32 @@ function write(level, args) {
   }
 }
 
+// 淘汰时先丢最旧的 warn/info，实在没有可丢的才丢最旧的 error；
+// 另外 error 总数超过 ERROR_KEEP 时先削到 ERROR_KEEP。
+function trimRecent() {
+  while (_recent.length > RECENT_MAX) {
+    let cut = -1
+    for (let i = 0; i < _recent.length; i++) {
+      if (_recent[i].indexOf('error ') !== 0) { cut = i; break }
+    }
+    if (cut < 0) cut = 0
+    _recent.splice(cut, 1)
+  }
+  let errors = 0
+  for (let i = _recent.length - 1; i >= 0; i--) {
+    if (_recent[i].indexOf('error ') === 0) {
+      errors += 1
+      if (errors > ERROR_KEEP) _recent.splice(i, 1)
+    }
+  }
+}
+
+function errorCount() {
+  let n = 0
+  for (let i = 0; i < _recent.length; i++) if (_recent[i].indexOf('error ') === 0) n += 1
+  return n
+}
+
 function info() { write('info', Array.prototype.slice.call(arguments)) }
 function warn() { write('warn', Array.prototype.slice.call(arguments)) }
 function error() { write('error', Array.prototype.slice.call(arguments)) }
@@ -78,4 +110,4 @@ function withPage(page, msg) {
 // 最近日志（旧 → 新）
 function recent() { return _recent.slice() }
 
-module.exports = { info, warn, error, withPage, recent, available: function () { return !!lm() } }
+module.exports = { info, warn, error, withPage, recent, errorCount, ERROR_KEEP, RECENT_MAX, available: function () { return !!lm() } }
