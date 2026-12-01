@@ -1070,7 +1070,7 @@ recordings.save('wxfile://tmp_abc.mp3', { label: 'hi' }).then((entry) => {
 }).then((entry) => {
   eq(entry, null, 'save resolves null when saveFile fails and nothing can be freed')
   return runExtraTests()
-}).then(() => runTailTests()).then(() => runSmokeTests()).then(() => runRound20Tests()).then(() => runKidArtTests()).then(() => runRound22Tests()).then(() => runRound23Tests()).then(() => runRound24Tests()).then(() => runRound25Tests()).then(() => runRound25bTests()).then(() => runRound26Tests()).then(() => runRound27Tests()).then(() => runRound28Tests()).then(() => runRound29Tests()).then(() => runRound29bTests()).then(() => runRound30Tests()).then(() => runRound31Tests()).then(() => {
+}).then(() => runTailTests()).then(() => runSmokeTests()).then(() => runRound20Tests()).then(() => runKidArtTests()).then(() => runRound22Tests()).then(() => runRound23Tests()).then(() => runRound24Tests()).then(() => runRound25Tests()).then(() => runRound25bTests()).then(() => runRound26Tests()).then(() => runRound27Tests()).then(() => runRound28Tests()).then(() => runRound29Tests()).then(() => runRound29bTests()).then(() => runRound30Tests()).then(() => runRound31Tests()).then(() => runRound32Tests()).then(() => {
   console.log(`\n单元测试结果：${pass} 通过 / ${fail} 失败`)
   if (fail) {
     failures.forEach(f => console.log('  ✗ ' + f))
@@ -6007,4 +6007,73 @@ async function runRound31Tests() {
   if (snapshot31) global.wx.setStorageSync(statsKey31, snapshot31)
   else global.wx.removeStorageSync(statsKey31)
   storageMod31.invalidate(); storageMod31.init()
+}
+
+// ===== 第三十二轮：数据迁移与恢复（导出 → 换手机导入 → 重复导入 → 损坏文件） =====
+async function runRound32Tests() {
+  const fs32 = require('fs')
+  const R32 = function (p) { return fs32.readFileSync(__dirname + '/../' + p, 'utf8') }
+  const stSrc32 = R32('utils/storage.js')
+  const bgSrc32 = R32('utils/badges.js')
+  const st32 = require('../utils/storage')
+  const bg32 = require('../utils/badges')
+
+  // ---- S32-1 损坏的备份不能把数据写坏 ----
+  ok(/备份内容损坏，无法导入/.test(stSrc32), 'S32-1 形状不对的备份要明确拒掉')
+  ok(/function isPlain|const isPlain = function/.test(stSrc32), 'S32-1 importData 用 isPlain 判断是不是普通对象')
+  ok(/Array\.isArray\(prog\)/.test(stSrc32), 'S32-1 migrateProgress 也拒绝数组')
+
+  const before32 = st32.exportData()
+  const nBefore32 = Object.keys(st32.getProgress()).length
+  const arrBackup32 = Object.assign({}, before32, { progress: [1, 2, 3] })
+  const rArr32 = st32.importData(arrBackup32)
+  eq(rArr32.ok, false, 'S32-1 progress 是数组 → 拒绝导入')
+  eq(Object.keys(st32.getProgress()).length, nBefore32, 'S32-1 被拒的导入不能改动现有进度')
+
+  const direct32 = st32.importData('{"format":"yuban-lang')
+  eq(direct32.ok, false, 'S32-1 断裂的 JSON 字符串 → 拒绝，且不抛错')
+  eq(st32.importData(null).ok, false, 'S32-1 null → 拒绝')
+  eq(st32.importData({}).reason, '不是语伴的备份数据', 'S32-1 空对象 → 报「不是语伴的备份数据」')
+  const v99 = Object.assign({}, before32, { version: 99 })
+  ok(/请先更新/.test(st32.importData(v99).reason), 'S32-1 高版本备份 → 提示先更新')
+
+  // 条目级：progress 里混进 null / 数字，只丢坏的那条，不能抛 TypeError
+  const partly32 = Object.assign({}, before32, { progress: { shell_a: null, shell_b: 5, shell_c: { level: 1 } } })
+  const rPart32 = st32.importData(partly32)
+  eq(rPart32.ok, true, 'S32-1 混进坏条目时整体仍可导入')
+  const kept32 = Object.keys(st32.getProgress())
+  eq(kept32.length, 1, 'S32-1 只留下那条正常的（坏条目被丢掉，不是抛错中断）')
+  eq(kept32[0], 'shell_c', 'S32-1 留下的是 shell_c')
+
+  // ---- S32-2 徽章「看过的」与「解锁故事」跟着备份走 ----
+  ok(/badges: badges/.test(stSrc32), 'S32-2 exportData 里带 badges 字段')
+  ok(/require\('\.\/badges'\)\.importData\(data\.badges\)/.test(stSrc32), 'S32-2 importData 恢复徽章')
+  ok(/function exportData\(\)/.test(bgSrc32) && /exportData, importData/.test(bgSrc32),
+    'S32-2 badges 提供 exportData / importData')
+
+  // 往返：把一份带 seen + stories 的备份导进去，再读回来要一致
+  const withBadges32 = Object.assign({}, before32, {
+    badges: { seen: ['streak_7', 'first_word'], stories: { streak_7: { at: 1700000000000, name: '坚持一周', desc: '', when: '2026-01-01' } } }
+  })
+  eq(st32.importData(withBadges32).ok, true, 'S32-2 带徽章的备份能导入')
+  const bgAfter32 = bg32.exportData()
+  ok(bgAfter32 && bgAfter32.seen.indexOf('streak_7') >= 0, 'S32-2 已见徽章恢复')
+  ok(bgAfter32 && bgAfter32.stories && bgAfter32.stories.streak_7, 'S32-2 解锁故事恢复')
+  ok(/解锁了「坚持一周」|坚持一周/.test(bg32.storyOf('streak_7')), 'S32-2 storyOf 能读出恢复后的故事')
+
+  // ---- S32-3 故事表的读写必须是同一个键 ----
+  ok(/wx\.setStorageSync\(storyKey\(\), all\)/.test(bgSrc32),
+    'S32-3 写故事用 storyKey()（以前写裸 STORY_KEY，读却是 storyKey()，故事永远读不出来）')
+  ok(!/wx\.setStorageSync\(STORY_KEY, all\)/.test(bgSrc32), 'S32-3 不能再用裸 STORY_KEY 写故事')
+
+  // ---- 幂等：同一份备份导入两次，数据不该翻倍 ----
+  eq(st32.importData(before32).ok, true, '重复导入第一次 ok')
+  const n1_32 = Object.keys(st32.getProgress()).length
+  const c1_32 = st32.getCustomItems().length
+  eq(st32.importData(before32).ok, true, '重复导入第二次 ok')
+  eq(Object.keys(st32.getProgress()).length, n1_32, '重复导入后进度条数不变（幂等）')
+  eq(st32.getCustomItems().length, c1_32, '重复导入后自建词不翻倍（幂等）')
+
+  // 收尾：把开始时那份备份导回去，别把后面的用例带脏
+  st32.importData(before32)
 }

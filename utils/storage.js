@@ -1022,6 +1022,8 @@ function exportData() {
   let sentences = null
   try { sentences = require('./sentence-progress').all() } catch (e) { logger.warn('[storage] 导出时读句子进度失败', e) }
   let reminder = null
+  let badges = null
+  try { badges = require('./badges').exportData() } catch (e) { badges = null }
   try {
     const raw = wx.getStorageSync('lp_reminder_v1')
     // 存的是 JSON 字符串，备份里放对象更好读；导入时再序列化回去
@@ -1039,15 +1041,21 @@ function exportData() {
     theme: getTheme(),
     speak: speak,
     sentences: sentences,
-    reminder: reminder
+    reminder: reminder,
+    // S32-2：v4 的可选字段（老版本读到会忽略，不拦；这里也不升 version，
+    // 免得新版导出的备份被旧版直接拒掉「请先更新」）。
+    badges: badges
   }
 }
 
 // 迁移：把 v1（无 ef 字段）的 progress 补齐 ef 默认值
 function migrateProgress(prog) {
-  if (!prog || typeof prog !== 'object') return {}
+  if (!prog || typeof prog !== 'object' || Array.isArray(prog)) return {}
   dropSyntheticIds(prog)   // S24-3：导入的备份里也可能带着历史脏键
   Object.keys(prog).forEach(id => {
+    // S32-1：单个条目也验一遍。备份被手工改过时这里是 `null` 或一个数字，
+    // 直接读 .ef 会抛 TypeError，整次导入半路中断（前面的已经写进去了）。
+    if (!prog[id] || typeof prog[id] !== 'object' || Array.isArray(prog[id])) { delete prog[id]; return }
     if (prog[id].ef == null) prog[id].ef = 2.5
     if (prog[id].level > 8) prog[id].level = 8
     // S24-5：老数据只存了 dueAt，没存 intervalDays。fsrs 的同日保护要读它
@@ -1065,8 +1073,21 @@ function migrateProgress(prog) {
 function importData(data) {
   if (!data || typeof data !== 'object') return { ok: false, reason: '数据格式不正确' }
   if (data.format !== 'yuban-lang-backup') return { ok: false, reason: '不是语伴的备份数据' }
+  const isPlain = function (v) { return !!v && typeof v === 'object' && !Array.isArray(v) }
   if (!data.progress || !data.stats || !data.settings || !data.daily) {
     return { ok: false, reason: '备份内容不完整' }
+  }
+  // S32-1：只判「有没有」不判「是不是对象」，一份被改坏的备份（progress 写成数组）
+  // 会一路写下去 —— 实测 30 条真进度被 3 条 {"0":1,"1":2,"2":3} 覆盖，且返回 ok。
+  // 导入是「一锤子覆盖」，宁可拒掉，也不能把用户仅有的数据换成一堆垃圾。
+  if (!isPlain(data.progress) || !isPlain(data.stats) || !isPlain(data.settings) || !isPlain(data.daily)) {
+    return { ok: false, reason: '备份内容损坏，无法导入' }
+  }
+  if (data.custom != null && !Array.isArray(data.custom)) {
+    return { ok: false, reason: '备份内容损坏，无法导入' }
+  }
+  if (data.theme != null && !isPlain(data.theme)) {
+    return { ok: false, reason: '备份内容损坏，无法导入' }
   }
   // 新版本导出的备份里可能有旧版认不出的字段，硬吃会写出半坏的数据。
   // 宁可让用户先更新小程序，也不要把好数据写坏。
@@ -1091,6 +1112,10 @@ function importData(data) {
   }
   if (data.reminder && ver >= 4) {
     try { wx.setStorageSync('lp_reminder_v1', data.reminder) } catch (e) { logger.warn('[storage] 导入提醒偏好失败', e) }
+  }
+  // S32-2：徽章「看过的」与「解锁故事」也要跟着走，否则换手机后全丢
+  if (data.badges) {
+    try { require('./badges').importData(data.badges) } catch (e) { logger.warn('[storage] 导入徽章数据失败', e) }
   }
   // S22-8：导入会大幅改变掌握数/口语数，徽章快照缓存必须作废，否则解锁提示对不上
   try { require('./badges').invalidate() } catch (e) {}

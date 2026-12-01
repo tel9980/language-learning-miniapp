@@ -56,6 +56,13 @@ function readSeen() {
   return null   // null = 从来没记过（首次运行）
 }
 
+// 清掉「看过哪些徽章」的记录，回到「首次运行」状态（导入一份没有徽章历史的备份时用）
+function clearSeen() {
+  try { wx.removeStorageSync(seenKey()) } catch (e) { /* 删不掉就下次再删 */ }
+  _seenCache = null
+  _seenKey = ''
+}
+
 function writeSeen(ids) {
   _seenKey = seenKey()
   _seenCache = ids
@@ -240,7 +247,9 @@ function writeStories(fresh) {
   if (keys.length > STORY_MAX) {
     keys.slice(0, keys.length - STORY_MAX).forEach(function (k) { delete all[k] })
   }
-  try { wx.setStorageSync(STORY_KEY, all) } catch (e) {
+  // S32-3：这里原来写的是裸 STORY_KEY，而 readStories() 读的是 storyKey()（按档案命名空间）。
+  // 读写不同键 → 解锁的故事写进去以后永远读不出来，统计页的故事卡一直是空的。
+  try { wx.setStorageSync(storyKey(), all) } catch (e) {
     require('./logger').warn('[badges] 徽章故事写不进去', e && e.message)
   }
 }
@@ -257,4 +266,26 @@ function storyOf(id) {
   return '你在 ' + (s.when || '') + ' 解锁了「' + (s.name || id) + '」'
 }
 
-module.exports = { check, snapshot, storyOf, invalidate, KEY, STORY_KEY, NEAR_KEY, NEAR_GAP, nearMiss }
+// S32-2：备份用。以前备份里没有徽章这两张表，「换手机导入」之后解锁过的故事、
+// 以及「已经很熟的徽章别再弹」的记录全丢，一进统计页所有徽章又当成新的弹一遍。
+function exportData() {
+  try { return { seen: readSeen() || [], stories: readStories() || {} } } catch (e) { return null }
+}
+
+function importData(v) {
+  if (!v || typeof v !== 'object') return false
+  // S32-2：空数组 = 这份备份里没有徽章历史（新用户导出的就是空的）。
+  // 写成 [] 会让 readSeen() 认为「已经记录过」，首次 check 就不再静默建档、
+  // 下次练完一口气弹一堆 toast；所以空的时候要把键删掉，回到首次运行状态。
+  if (Array.isArray(v.seen) && v.seen.length) writeSeen(v.seen)
+  else if (Array.isArray(v.seen)) clearSeen()
+  if (v.stories && typeof v.stories === 'object' && !Array.isArray(v.stories)) {
+    try { wx.setStorageSync(storyKey(), v.stories) } catch (e) {
+      require('./logger').warn('[badges] 导入徽章故事失败', e && e.message)
+    }
+  }
+  invalidate()
+  return true
+}
+
+module.exports = { check, snapshot, storyOf, invalidate, KEY, STORY_KEY, NEAR_KEY, NEAR_GAP, nearMiss, exportData, importData }
