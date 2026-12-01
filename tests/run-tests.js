@@ -1070,7 +1070,7 @@ recordings.save('wxfile://tmp_abc.mp3', { label: 'hi' }).then((entry) => {
 }).then((entry) => {
   eq(entry, null, 'save resolves null when saveFile fails and nothing can be freed')
   return runExtraTests()
-}).then(() => runTailTests()).then(() => runSmokeTests()).then(() => runRound20Tests()).then(() => runKidArtTests()).then(() => runRound22Tests()).then(() => runRound23Tests()).then(() => runRound24Tests()).then(() => runRound25Tests()).then(() => runRound25bTests()).then(() => runRound26Tests()).then(() => runRound27Tests()).then(() => runRound28Tests()).then(() => runRound29Tests()).then(() => runRound29bTests()).then(() => runRound30Tests()).then(() => runRound31Tests()).then(() => runRound32Tests()).then(() => runRound33Tests()).then(() => runRound34Tests()).then(() => runRound35Tests()).then(() => runRound36Tests()).then(() => runRound37Tests()).then(() => runRound38Tests()).then(() => runRound39Tests()).then(() => runRound40Tests()).then(() => runRound41Tests()).then(() => runRound42Tests()).then(() => runRound43Tests()).then(() => runRound44Tests()).then(() => runRound45Tests()).then(() => runRound46Tests()).then(() => runRound47Tests()).then(() => {
+}).then(() => runTailTests()).then(() => runSmokeTests()).then(() => runRound20Tests()).then(() => runKidArtTests()).then(() => runRound22Tests()).then(() => runRound23Tests()).then(() => runRound24Tests()).then(() => runRound25Tests()).then(() => runRound25bTests()).then(() => runRound26Tests()).then(() => runRound27Tests()).then(() => runRound28Tests()).then(() => runRound29Tests()).then(() => runRound29bTests()).then(() => runRound30Tests()).then(() => runRound31Tests()).then(() => runRound32Tests()).then(() => runRound33Tests()).then(() => runRound34Tests()).then(() => runRound35Tests()).then(() => runRound36Tests()).then(() => runRound37Tests()).then(() => runRound38Tests()).then(() => runRound39Tests()).then(() => runRound40Tests()).then(() => runRound41Tests()).then(() => runRound42Tests()).then(() => runRound43Tests()).then(() => runRound44Tests()).then(() => runRound45Tests()).then(() => runRound46Tests()).then(() => runRound47Tests()).then(() => runRound48Tests()).then(() => {
   console.log(`\n单元测试结果：${pass} 通过 / ${fail} 失败`)
   if (fail) {
     failures.forEach(f => console.log('  ✗ ' + f))
@@ -7133,6 +7133,11 @@ async function runRound46Tests() {
   ok(/_askedOnboard/.test(i46src), 'S46-4 有一次性守卫（onShow 会多次触发，不能反复 navigateTo）')
   ok(/navigateTo\(\{ url: '\/pages\/welcome\/welcome' \}\)/.test(i46src), 'S46-4 跳的是欢迎页')
 
+  // 档案模式的合法值是 normal / kid / elder —— 没有 'adult'，传错会静默返回 false
+  ok(/setMode\(profile\.current\(\), 'normal'\)/.test(w46src),
+    'S46-7 选「我自己」要传 normal（传 adult 会静默失败，儿童档案切不回来）')
+  ok(!/setMode\([^)]*'adult'/.test(w46src), 'S46-7 没有任何地方把 adult 当模式名传进 setMode')
+
   const wxml46 = R46('pages/welcome/welcome.wxml')
   ok(/step === 0/.test(wxml46) && /step === 1/.test(wxml46) && /step === 2/.test(wxml46), 'S46-5 三步用 step 切换')
   ok(/pickLang/.test(wxml46) && /pickGoal/.test(wxml46) && /pickMode/.test(wxml46), 'S46-5 模板绑定的就是这三个方法名')
@@ -7189,7 +7194,7 @@ async function runRound46Tests() {
     global.Page = saved46.Page
   }
   // 复原，别影响后面的用例
-  prof46.setMode(prof46.current(), 'adult')
+  prof46.setMode(prof46.current(), 'normal')
   st46.setLang('en'); st46.setDailyGoal(20); st46.setOnboarded(false)
 }
 
@@ -7246,4 +7251,104 @@ async function runRound47Tests() {
   ok(/bindtap="startNextRound"/.test(lw47), 'S47-5 「再来一轮」按钮接了方法')
   ok(/roundSummary\.hard/.test(lw47) && /roundSummary\.tomorrow/.test(lw47), 'S47-5 最难与明天两块都渲染')
   ok(/roundSummary\.tomorrowCount > roundSummary\.tomorrow\.length/.test(lw47), 'S47-5 只列 3 个时要提示「等 N 个」')
+}
+
+// ── 第四十八轮：错词本的复习节奏 ──────────────────────────────────
+// 排序从「只按错几次」换成「逾期天数 + 错误次数」。这里先验算分（纯函数），
+// 再验页面真的标了、真的排了 —— 只改算法不改页面等于没做。
+async function runRound48Tests() {
+  const wp48 = require('../utils/wrong-pick')
+  const DAY48 = 24 * 3600 * 1000
+  const now48 = 1767225600000
+
+  const items48 = [
+    { id: 'a', word: 'apple', lapses: 3, dueAt: now48 - 1 * DAY48 },
+    { id: 'b', word: 'banana', lapses: 2, dueAt: now48 - 10 * DAY48 },   // 逾期最久：该排第一
+    { id: 'c', word: 'cat', lapses: 5, dueAt: now48 + 2 * DAY48, leech: true },
+    { id: 'd', word: 'dog', lapses: 1, dueAt: now48 + 1 * DAY48 },
+    { id: 'e', word: 'egg', lapses: 0, dueAt: now48 + DAY48, lastAt: now48 }  // 刚练过又没错：不该插队
+  ]
+
+  eq(wp48.overdueDays({ dueAt: now48 - 3 * DAY48 }, now48), 3, 'S48-1 逾期天数按 dueAt 算')
+  eq(wp48.overdueDays({ dueAt: now48 + 5 * DAY48 }, now48), 0, 'S48-1 还没到期算 0（不能是负数）')
+  eq(wp48.overdueDays({ lastAt: now48 - 4 * DAY48 }, now48), 4, 'S48-1 没有 dueAt 时用「上次练习」兜底')
+  eq(wp48.score({ lapses: 2, dueAt: now48 - 10 * DAY48 }, now48), 10 * wp48.OVERDUE_W + 2 * wp48.LAPSE_W,
+    'S48-1 分数 = 逾期天数×2 + 错误次数×3')
+  eq(wp48.score({ lapses: 4, dueAt: now48 + DAY48, leech: true }, now48), 4 * wp48.LAPSE_W + wp48.LEECH_BONUS,
+    'S48-1 顽固词额外加权（连错 4 次以上）')
+
+  const ranked48 = wp48.rank(items48, now48)
+  eq(ranked48[0].id, 'b', 'S48-2 逾期最久的排第一（哪怕错得比 cat 少）')
+  eq(ranked48[1].id, 'c', 'S48-2 顽固词排第二')
+  eq(ranked48[ranked48.length - 1].id, 'e', 'S48-2 刚练过又没错的排最后')
+
+  const pk48 = wp48.pick(items48, now48, 3)
+  eq(pk48.ids.length, 3, 'S48-2 建议名单按上限截断')
+  eq(pk48.ids[0], 'b', 'S48-2 建议名单顺序 = 排名顺序')
+  eq(pk48.total, 4, 'S48-2 分数 > 0 的才算「该练」（共 4 个，e 不算）')
+  ok(pk48.ids.indexOf('e') < 0, 'S48-2 刚练过又没错的词不进建议名单')
+  ok(/今天建议先练这 3 个/.test(pk48.line), 'S48-2 给一句人话（' + pk48.line + '）')
+  ok(/错过 2 次，10 天没碰/.test(wp48.why(items48[1], now48)), 'S48-3 说清「为什么是它」（两个因素都要说）')
+  ok(/错过 5 次/.test(wp48.why(items48[2], now48)) && !/天没碰/.test(wp48.why(items48[2], now48)),
+    'S48-3 只逾期 0 天时不要硬塞「0 天没碰」')
+
+  const empty48 = wp48.pick([], now48)
+  eq(empty48.ids.length, 0, 'S48-3 空列表不炸')
+  ok(/没有特别该补的词/.test(empty48.line), 'S48-3 空列表也给一句人话，而不是留空')
+
+  const R48 = function (p) { return require('fs').readFileSync(require('path').join(__dirname, '..', p), 'utf8') }
+  const w48 = R48('pages/wrong/wrong.js')
+  ok(/require\('\.\.\/\.\.\/utils\/wrong-pick'\)/.test(w48), 'S48-4 错词本用公共模块算建议')
+  ok(/wrongPick\.rank\(items/.test(w48) && /wrongPick\.pick\(ranked/.test(w48), 'S48-4 排序与建议都走它')
+  ok(/suggestLine: pk\.line/.test(w48), 'S48-4 提示条文案来自模块（不在页面里拼字符串）')
+  ok(/it\.suggested = !!mark\[it\.id\]/.test(w48), 'S48-4 每行标出「今天先练」')
+  ok(/dueAt: p\.dueAt \|\| 0, lastAt: p\.at \|\| 0/.test(w48), 'S48-4 行数据带上 dueAt / lastAt（排序要用）')
+
+  const wl48 = R48('pages/wrong/wrong.wxml')
+  ok(/suggest-bar/.test(wl48) && /suggest-text/.test(wl48), 'S48-5 列表顶部有建议条')
+  ok(/wx:if="\{\{item\.suggested\}\}"/.test(wl48), 'S48-5 行内标出建议')
+  ok(/item\.why/.test(wl48), 'S48-5 行内说清理由')
+
+  // 行为：真的按新口径排、真的标了、标出的数量不超过上限
+  const st48 = require('../utils/storage')
+  const prof48 = require('../utils/profile')
+  const day48 = function (n) { return now48 - n * DAY48 }
+  // 前面的用例可能把当前档案切成儿童模式，儿童会过滤掉考试类词 —— 这里显式回成人
+  prof48.setMode(prof48.current(), 'normal')
+  st48.setLang('en')
+  st48.writeProgressAll({
+    en_001: { level: 1, reps: 1, lapses: 3, ef: 2.5, dueAt: day48(1), intervalDays: 1 },
+    en_002: { level: 1, reps: 1, lapses: 2, ef: 2.5, dueAt: day48(10), intervalDays: 1 },
+    en_004: { level: 1, reps: 1, lapses: 1, ef: 2.5, dueAt: day48(2), intervalDays: 1 }
+  })
+  let def48 = null
+  const savedP48 = global.Page
+  global.Page = function (o) { def48 = o; return o }
+  try {
+    delete require.cache[require.resolve('../pages/wrong/wrong.js')]
+    require('../pages/wrong/wrong.js')
+    const inst48 = Object.assign({}, def48)
+    inst48.data = JSON.parse(JSON.stringify(def48.data || {}))
+    inst48.setData = function (o, cb) { Object.assign(this.data, o); if (cb) cb.call(this) }
+    ;(def48.behaviors || []).forEach(function (b) {
+      Object.assign(inst48.data, b.data || {})
+      Object.assign(inst48, b.methods || {})
+    })
+    // theme behavior 的 isKid 是在模块加载时算的，前面用例切过儿童模式 ——
+    // 这条用例只验排序，显式回成人，免得被适龄过滤搅乱
+    inst48.data.isKid = false
+    inst48.onLoad({})
+    inst48.onShow()
+    const rows48 = inst48.data.items || []
+    ok(rows48.length >= 3, 'S48-6 前置：错词本里有 ' + rows48.length + ' 个词')
+    eq(rows48[0].id, 'en_002', 'S48-6 逾期 10 天的排第一（原来按错几次会排成 en_001）')
+    const marked48 = rows48.filter(function (r) { return r.suggested })
+    ok(marked48.length > 0 && marked48.length <= 5, 'S48-6 标出今天先练的（' + marked48.length + ' 个，不超过 5）')
+    ok(marked48[0] && /错过 2 次/.test(marked48[0].why), 'S48-6 标出的是 en_002，理由也对得上')
+    ok(/今天建议先练这 \d+ 个/.test(inst48.data.suggestLine), 'S48-6 顶部提示条有文案')
+  } catch (e) {
+    ok(false, 'S48-6 错词本 refresh：' + e.message)
+  } finally {
+    global.Page = savedP48
+  }
 }

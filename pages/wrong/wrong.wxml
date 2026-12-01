@@ -13,6 +13,11 @@
       <view class="clear-all" wx:if="{{total > 0}}" bindtap="clearAll" aria-role="button" aria-label="清空错词本">清空错词本</view>
     </view>
 
+    <!-- 第四十八轮：原来只按「错几次」排，昨天刚错的永远压在半个月没碰的前面。这条说清今天先练哪几个 -->
+    <view class="suggest-bar" wx:if="{{total > 0 && suggestLine}}">
+      <text class="suggest-text">{{suggestLine}}</text>
+    </view>
+
     <view class="word-list">
       <view class="word-item card" wx:for="{{items}}" wx:key="id"
             data-id="{{item.id}}" bindtap="toggleDetail" aria-role="button">
@@ -23,6 +28,7 @@
           </view>
           <view class="lapse-badge">{{item.leech ? '🔥 顽固 · 错 ' + item.lapses + ' 次' : '错 ' + item.lapses + ' 次'}}</view>
         </view>
+        <view class="suggest-tag" wx:if="{{item.suggested}}">💡 今天先练 · {{item.why}}</view>
         <view class="word-meaning">{{item.meaning}}</view>
         <view class="word-meta">当前等级 L{{item.level}} · 复习间隔 {{item.interval}} 天
           <text class="play" data-word="{{item.word}}" data-id="{{item.id}}" catchtap="playWord" aria-role="button" aria-label="播放发音">🔊</text>

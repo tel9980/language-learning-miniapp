@@ -97,7 +97,9 @@ Page({
       // setMode 会顺手 applyMode（字号/深色跟着切换），失败也不挡流程
       try { profile.setMode(profile.current(), 'kid') } catch (e) { /* 家庭成员模式设不上就用默认 */ }
     } else if (d.modepick === 'adult') {
-      try { profile.setMode(profile.current(), 'adult') } catch (e) { /* 同上 */ }
+      // 第四十八轮修正：档案模式的合法值是 normal / kid / elder，没有 'adult'。
+      // 传 'adult' 会静默返回 false —— 儿童档案选「我自己」时切不回来，而且不报错。
+      try { profile.setMode(profile.current(), 'normal') } catch (e) { /* 同上 */ }
     }
     storage.setOnboarded(true)
     wx.showToast({ title: '开始吧：' + (LANGS[d.lang] || LANGS.en).name + ' · 每天 ' + d.goal + ' 个', icon: 'none' })

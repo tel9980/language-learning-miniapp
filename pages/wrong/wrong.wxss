@@ -169,3 +169,23 @@
 }
 .theme-dark .undo-btn { background: #5A4722; }
 .theme-dark .undo-bar { background: #3A4356; }
+
+/* 第四十八轮：今天先练哪几个 */
+.suggest-bar {
+  margin: 16rpx 0 8rpx;
+  padding: 14rpx 18rpx;
+  border-radius: 12rpx;
+  background: #EEF1FB;
+}
+.suggest-text {
+  font-size: calc(24rpx * var(--fs, 1) * var(--kid, 1));
+  color: var(--brand-ink);
+}
+.suggest-tag {
+  margin-top: 6rpx;
+  font-size: calc(22rpx * var(--fs, 1) * var(--kid, 1));
+  color: #8F5E0E;
+}
+.theme-dark .suggest-bar { background: #23304A; }
+.theme-dark .suggest-text { color: #8FB4FF; }
+.theme-dark .suggest-tag { color: #F0C070; }
