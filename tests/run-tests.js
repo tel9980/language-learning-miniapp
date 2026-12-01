@@ -1070,7 +1070,7 @@ recordings.save('wxfile://tmp_abc.mp3', { label: 'hi' }).then((entry) => {
 }).then((entry) => {
   eq(entry, null, 'save resolves null when saveFile fails and nothing can be freed')
   return runExtraTests()
-}).then(() => runTailTests()).then(() => runSmokeTests()).then(() => runRound20Tests()).then(() => runKidArtTests()).then(() => runRound22Tests()).then(() => runRound23Tests()).then(() => runRound24Tests()).then(() => runRound25Tests()).then(() => runRound25bTests()).then(() => runRound26Tests()).then(() => runRound27Tests()).then(() => runRound28Tests()).then(() => runRound29Tests()).then(() => runRound29bTests()).then(() => runRound30Tests()).then(() => runRound31Tests()).then(() => runRound32Tests()).then(() => runRound33Tests()).then(() => runRound34Tests()).then(() => runRound35Tests()).then(() => runRound36Tests()).then(() => runRound37Tests()).then(() => runRound38Tests()).then(() => runRound39Tests()).then(() => runRound40Tests()).then(() => runRound41Tests()).then(() => runRound42Tests()).then(() => runRound43Tests()).then(() => runRound44Tests()).then(() => {
+}).then(() => runTailTests()).then(() => runSmokeTests()).then(() => runRound20Tests()).then(() => runKidArtTests()).then(() => runRound22Tests()).then(() => runRound23Tests()).then(() => runRound24Tests()).then(() => runRound25Tests()).then(() => runRound25bTests()).then(() => runRound26Tests()).then(() => runRound27Tests()).then(() => runRound28Tests()).then(() => runRound29Tests()).then(() => runRound29bTests()).then(() => runRound30Tests()).then(() => runRound31Tests()).then(() => runRound32Tests()).then(() => runRound33Tests()).then(() => runRound34Tests()).then(() => runRound35Tests()).then(() => runRound36Tests()).then(() => runRound37Tests()).then(() => runRound38Tests()).then(() => runRound39Tests()).then(() => runRound40Tests()).then(() => runRound41Tests()).then(() => runRound42Tests()).then(() => runRound43Tests()).then(() => runRound44Tests()).then(() => runRound45Tests()).then(() => {
   console.log(`\n单元测试结果：${pass} 通过 / ${fail} 失败`)
   if (fail) {
     failures.forEach(f => console.log('  ✗ ' + f))
@@ -6931,7 +6931,10 @@ async function runRound44Tests() {
     // —— 在线词库缺释义 ——
     const od44 = require('../utils/online-data')
     const realCache44 = od44.getCache
-    od44.getCache = function () { return { version: 'v44', data: { words: { en: [{ id: 'x', word: 'x', meaning: '' }, { id: 'y', word: 'y', meaning: '有释义' }] } } } }
+    // 真实缓存形状是 { data: { version, words: { en: [...] } }, fetchedAt, checkedAt }
+    od44.getCache = function () {
+      return { data: { version: 'v44', words: { en: [{ id: 'x', word: 'x', meaning: '' }, { id: 'y', word: 'y', meaning: '有释义' }] } }, fetchedAt: 1, checkedAt: 1 }
+    }
     const vc44 = hl44.checkVocab()
     eq(vc44.level, 'warn', 'S44-6 在线词库有空格子 → 留意')
     ok(/1 条缺释义/.test(vc44.value) && /v44/.test(vc44.value), 'S44-6 数得出缺几条，也报版本号')
@@ -6976,4 +6979,107 @@ async function runRound44Tests() {
   ok(/wx:for="\{\{healthItems\}\}"/.test(statsW44) && /h-dot \{\{item.level\}\}/.test(statsW44), 'S44-10 每条带等级色点')
   const wxs44 = R44('pages/stats/stats.wxss')
   ok(/\.h-dot\.warn/.test(wxs44) && /\.h-dot\.bad/.test(wxs44) && /\.theme-dark \.h-dot\.bad/.test(wxs44), 'S44-10 三个等级各有配色（含深色）')
+}
+
+// ── 第四十五轮：自检 + 一键修复 ────────────────────────────────────
+// 修复比检查危险得多：检查错了只是结论错，修复错了是数据没了。
+// 所以这一轮的断言重点全在「只动该动的」：好条目必须留、备份/tts 不能被当孤儿、陌生 id 一律拒绝。
+async function runRound45Tests() {
+  const fs45 = require('fs')
+  const path45 = require('path')
+  const health45 = require('../utils/health')
+  const online45 = require('../utils/online-data')
+  const R45 = function (p) { return fs45.readFileSync(path45.join(__dirname, '..', p), 'utf8') }
+  const save45 = {
+    gsi: wx.getStorageInfoSync, gfm: wx.getFileSystemManager, env: wx.env
+  }
+
+  // —— 1. 修复清单只列能修的 ——
+  ok(!!health45.fixes && !!health45.repair, 'S45-1 模块导出 fixes / repair')
+  eq(Object.keys(health45.FIXES).length, 3, 'S45-1 只有三类可修项（进度 / 录音 / 词库）')
+  Object.keys(health45.FIXES).forEach(function (k) {
+    const f = health45.FIXES[k]
+    ok(!!f.label && !!f.detail && f.detail.length > 8, 'S45-1 ' + k + ' 有名字也有「会动什么」的说明')
+  })
+  ok(!health45.FIXES.backup && !health45.FIXES.logs, 'S45-1 备份与日志不提供自动修（那两个不是能「修」的东西）')
+
+  // —— 2. 进度：清坏数据，好的一条不动 ——
+  const before45 = storage.getProgress()
+  const goodWord = { level: 2, ef: 2.5, reps: 3, lapses: 0, intervalDays: 6, dueAt: Date.now() + 86400000 }
+  storage.writeProgressAll({
+    en_001: goodWord,
+    en_bad1: { level: 99, ef: 2.5, reps: 1, lapses: 0, intervalDays: 1, dueAt: Date.now() + 3600000 },
+    en_bad2: { level: 1, ef: 2.5, reps: 1, lapses: 0, intervalDays: 1, dueAt: 'soon' },
+    en_bad3: null
+  })
+  const chk45 = health45.checkProgress()
+  ok(chk45.hasFix === true, 'S45-2 有坏数据时标记「能修」')
+  const res45 = health45.repair('progress')
+  eq(res45.ok, true, 'S45-2 修复成功')
+  eq(res45.done, 3, 'S45-2 清掉 3 条（越界 / dueAt 非法 / 非对象）')
+  const after45 = storage.getProgress()
+  eq(Object.keys(after45).length, 1, 'S45-2 只剩那条好的')
+  ok(after45.en_001 && after45.en_001.level === 2 && after45.en_001.reps === 3, 'S45-2 好条目一个字段都没动')
+  eq(health45.checkProgress().level, 'ok', 'S45-2 修完之后自检转正常（检查与修复用的是同一把尺子）')
+  eq(health45.repair('progress').done, 0, 'S45-2 再修一次是 0（幂等，不会越修越少）')
+  storage.writeProgressAll(before45)
+
+  // —— 3. 录音：只删孤立文件 ——
+  const usr45 = 'wxfile://usr'
+  const unlinked45 = []
+  global.wx.env = { USER_DATA_PATH: usr45 }
+  global.wx.getFileSystemManager = function () {
+    return {
+      readdirSync: function () { return ['r_keep.mp3', 'backup-20261101-101010.json', 'tts', 'r_ghost.mp3', 'r_ghost2.mp3'] },
+      unlinkSync: function (f) { unlinked45.push(f) }
+    }
+  }
+  const recMod45 = require('../utils/recordings')
+  const realList45 = recMod45.list
+  recMod45.list = function () { return [{ id: 'r1', filePath: usr45 + '/r_keep.mp3', size: 1024 }] }
+  const rc45 = health45.checkRecordings()
+  ok(rc45.hasFix === true && /2 个孤立文件/.test(rc45.value), 'S45-3 数出 2 个孤立文件')
+  const rr45 = health45.repair('recordings')
+  eq(rr45.done, 2, 'S45-3 删掉 2 个')
+  eq(unlinked45.length, 2, 'S45-3 只对孤立文件调了删除')
+  ok(unlinked45.every(function (f) { return /r_ghost/.test(f) }), 'S45-3 表里的录音、备份文件、tts 目录一个都没动')
+  recMod45.list = realList45
+
+  // —— 4. 词库：重拉走 force，结果通过回调回报 ——
+  let forceSeen45 = null
+  const realUpd45 = online45.checkUpdate
+  online45.checkUpdate = function (cb, opts) {
+    forceSeen45 = opts && opts.force
+    if (cb) cb({ ok: true, updated: true })
+  }
+  let cbMsg45 = ''
+  const pv45 = health45.repair('vocab', function (r) { cbMsg45 = r && r.msg })
+  eq(pv45.pending, true, 'S45-4 词库修复是异步的（同步返回 pending）')
+  eq(forceSeen45, true, 'S45-4 重拉必须绕过节流（force: true），否则点了等于没点')
+  eq(cbMsg45, '词库已更新', 'S45-4 回调里给出结论')
+  online45.checkUpdate = function (cb) { if (cb) cb({ ok: false, reason: 'network' }) }
+  let cbMsg45b = ''
+  health45.repair('vocab', function (r) { cbMsg45b = r && r.msg })
+  eq(cbMsg45b, '重拉失败，继续用现在这份', 'S45-4 重拉失败时明说「继续用现在这份」，不假装成功')
+  online45.checkUpdate = realUpd45
+
+  // —— 5. 陌生 id 一律拒绝 ——
+  const bad45 = health45.repair('nope')
+  eq(bad45.ok, false, 'S45-5 未知修复项直接拒绝（不会误删东西）')
+
+  // —— 6. 页面接线 ——
+  const st45 = R45('pages/stats/stats.js')
+  const sw45 = R45('pages/stats/stats.wxml')
+  const sx45 = R45('pages/stats/stats.wxss')
+  ok(/\n  fixOne\(e\) \{/.test(st45) && /\n  fixAll\(\) \{/.test(st45), 'S45-6 有单项修复与一键修复两个方法')
+  ok(/healthFixes: \[\]/.test(st45), 'S45-6 修复清单默认空（不点自检就不显示）')
+  ok(/health\.repair\(id, function \(r\)/.test(st45), 'S45-6 单项修复走回调（词库是异步）')
+  ok(/不碰学习内容和录音本身/.test(st45), 'S45-6 一键修复的确认文案说清「不碰什么」')
+  ok(/catchtap="fixOne"/.test(sw45) && /data-id="\{\{item\.id\}\}"/.test(sw45), 'S45-6 每行修复按钮带 id')
+  ok(/wx:if="\{\{healthFixes\.length > 1\}\}"[\s\S]{0,80}fixAll/.test(sw45), 'S45-6 只有 2 项以上才出「一键修复」')
+  ok(/\.h-fix/.test(sx45) && /\.theme-dark \.h-fix/.test(sx45), 'S45-6 修复按钮有样式（含深色）')
+
+  global.wx.getFileSystemManager = save45.gfm
+  global.wx.env = save45.env
+  global.wx.getStorageInfoSync = save45.gsi
 }

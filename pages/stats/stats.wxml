@@ -183,12 +183,18 @@
       <view class="health-btn" bindtap="runHealth" aria-role="button">运行自检</view>
       <view class="health-btn ghost" wx:if="{{healthItems.length}}" bindtap="copyHealth" aria-role="button">复制结果</view>
     </view>
+    <!-- 第四十五轮：能安全自动修的项目才给按钮（badProgressReason / 孤立文件 / 词库重拉）。
+         绝大多数检查是「只报不修」——修不了的东西给按钮只会让人以为坏了。 -->
+    <view class="health-fix-all" wx:if="{{healthFixes.length > 1}}" bindtap="fixAll" aria-role="button">
+      一键修复这 {{healthFixes.length}} 项
+    </view>
     <view class="health-sum" wx:if="{{healthSummary}}">{{healthSummary}}</view>
     <view class="health-item" wx:for="{{healthItems}}" wx:key="id">
       <view class="h-dot {{item.level}}"></view>
       <view class="h-body">
         <view class="h-line"><text class="h-label">{{item.label}}</text><text class="h-value">{{item.value}}</text></view>
         <view class="h-hint" wx:if="{{item.hint}}">{{item.hint}}</view>
+        <view class="h-fix" wx:if="{{item.fixLabel}}" data-id="{{item.id}}" catchtap="fixOne" aria-role="button">{{item.fixLabel}} ›</view>
       </view>
     </view>
   </view>

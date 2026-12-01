@@ -77,24 +77,7 @@ function checkRecordings() {
   let usage = { bytes: 0, count: 0 }
   try { usage = recordings.usage() || usage } catch (e) { usage = { bytes: 0, count: 0 } }
 
-  let orphans = 0
-  try {
-    const m = wx.getFileSystemManager && wx.getFileSystemManager()
-    const dir = (wx.env && wx.env.USER_DATA_PATH) || ''
-    if (m && dir && typeof m.readdirSync === 'function') {
-      const known = {}
-      list.forEach(function (r) { if (r && r.filePath) known[String(r.filePath)] = true })
-      const names = m.readdirSync(dir) || []
-      names.forEach(function (n) {
-        const full = dir + '/' + n
-        if (known[full]) return
-        // 备份文件是「导出」的产物，属于正常占用；tts 是发音缓存目录
-        if (n.indexOf('backup-') === 0) return
-        if (n === 'tts') return
-        orphans += 1
-      })
-    }
-  } catch (e) { orphans = 0 }
+  const orphans = countOrphans().length
 
   const text = list.length ? (list.length + ' 条 / ' + kb(usage.bytes) + 'KB') : '还没录过'
   return {
@@ -102,8 +85,19 @@ function checkRecordings() {
     label: '录音',
     level: orphans > 0 ? 'warn' : 'ok',
     value: text + (orphans > 0 ? '，另有 ' + orphans + ' 个孤立文件' : ''),
+    hasFix: orphans > 0,
     hint: orphans > 0 ? '有录音文件没记在表里（多半是以前存满时留下的），占着配额且删不掉；不影响现在使用' : ''
   }
+}
+
+// 「这条进度是不是坏的」—— 检查与修复共用同一把尺子。
+// 分开写两遍就容易修完还报异常（或者把好数据删掉），这是最容易出的第二种 bug。
+function badProgressReason(p) {
+  if (!p || typeof p !== 'object' || Array.isArray(p)) return 'not-object'
+  if (typeof p.level !== 'number' || p.level < 0 || p.level > 8) return 'bad-level'
+  if (typeof p.dueAt !== 'number' || !(p.dueAt > 0)) return 'bad-dueAt'
+  if (p.intervalDays != null && typeof p.intervalDays !== 'number') return 'bad-interval'
+  return ''
 }
 
 // —— 3. 进度表一致性 ——
@@ -117,11 +111,10 @@ function checkProgress() {
   let badLevel = 0
   let badTime = 0
   ids.forEach(function (id) {
-    const p = prog[id]
-    if (!p || typeof p !== 'object' || Array.isArray(p)) { broken += 1; return }
-    if (typeof p.level !== 'number' || p.level < 0 || p.level > 8) badLevel += 1
-    if (typeof p.dueAt !== 'number' || !(p.dueAt > 0)) badTime += 1
-    else if (p.intervalDays != null && typeof p.intervalDays !== 'number') badTime += 1
+    const why = badProgressReason(prog[id])
+    if (why === 'not-object') broken += 1
+    else if (why === 'bad-level') badLevel += 1
+    else if (why === 'bad-dueAt' || why === 'bad-interval') badTime += 1
   })
   const bad = broken + badLevel + badTime
   return {
@@ -129,6 +122,7 @@ function checkProgress() {
     label: '学习进度',
     level: bad ? 'bad' : 'ok',
     value: ids.length + ' 个词' + (bad ? '，其中 ' + bad + ' 条数据异常' : ''),
+    hasFix: bad > 0,
     hint: bad ? '异常条目会让「今天该复习什么」算错；到「统计 → 导出进度」备份一份，再重新导入可自动修复' : ''
   }
 }
@@ -195,7 +189,8 @@ function checkVocab() {
     id: 'vocab',
     label: '词库',
     level: holes > 0 ? 'warn' : 'ok',
-    value: '在线版 ' + (cache.version || '未知') + '（' + total + ' 词）' + (holes ? '，其中 ' + holes + ' 条缺释义' : ''),
+    value: '在线版 ' + ((cache.data && cache.data.version) || '未知') + '（' + total + ' 词）' + (holes ? '，其中 ' + holes + ' 条缺释义' : ''),
+    hasFix: holes > 0,
     hint: holes ? '线上词库有空白释义，会盖掉内置的；到「统计 → 立即检查更新」重拉一次' : ''
   }
 }
@@ -212,6 +207,111 @@ function checkLogs() {
     value: n === 0 ? '本次运行没有错误' : '本次运行有 ' + n + ' 条错误',
     hint: n > 0 ? '到「统计 → 复制诊断信息」把日志发出来，能直接定位' : ''
   }
+}
+
+// —— 修复 ——
+// 只做三类「安全」的修复：删坏数据、删孤立文件、重拉词库。
+// 都不碰用户的内容（进度条目里的好数据、录音、设置），也不做理解不了的事：
+// 宁可少修，也不要为了「一键」把不该动的动了。
+const FIXES = {
+  progress: {
+    label: '清理进度里的坏数据',
+    detail: '只删掉 level / dueAt 不合法的条目，正常条目一条不动'
+  },
+  recordings: {
+    label: '清理孤立录音文件',
+    detail: '只删「录音表里没有、也不是备份」的文件；表里的录音一条不动'
+  },
+  vocab: {
+    label: '重新拉一次在线词库',
+    detail: '按主源 → 备源顺序重拉，失败就继续用现在这份'
+  }
+}
+
+// 列出「这次检查里能修的东西」，给页面上做按钮用
+function fixes(res, now) {
+  const r = res || check(now)
+  const out = []
+  ;(r.items || []).forEach(function (it) {
+    if (it.hasFix && FIXES[it.id]) {
+      out.push({ id: it.id, label: FIXES[it.id].label, detail: FIXES[it.id].detail })
+    }
+  })
+  return out
+}
+
+function countOrphans() {
+  let list = []
+  try { list = recordings.list() || [] } catch (e) { list = [] }
+  const known = {}
+  list.forEach(function (r) { if (r && r.filePath) known[String(r.filePath)] = true })
+  const found = []
+  try {
+    const m = wx.getFileSystemManager && wx.getFileSystemManager()
+    const dir = (wx.env && wx.env.USER_DATA_PATH) || ''
+    if (!m || !dir || typeof m.readdirSync !== 'function') return found
+    ;(m.readdirSync(dir) || []).forEach(function (n) {
+      if (n === 'tts' || n.indexOf('backup-') === 0) return
+      const full = dir + '/' + n
+      if (known[full]) return
+      found.push(full)
+    })
+  } catch (e) { /* 读不了目录就当没有孤儿 */ }
+  return found
+}
+
+// 跑一个修复。progress / recordings 同步完成；vocab 是网络操作，用 cb 回报。
+// 返回 { ok, done, msg }；vocab 那次同步返回 { ok: true, pending: true }，结果走 cb。
+function repair(id, cb, now) {
+  const done = typeof cb === 'function' ? cb : function () {}
+  if (id === 'progress') {
+    let prog = {}
+    try { prog = storage.progressPeek() || {} } catch (e) { prog = {} }
+    const kept = {}
+    let dropped = 0
+    Object.keys(prog).forEach(function (k) {
+      const why = badProgressReason(prog[k])
+      if (why) { dropped += 1; return }
+      kept[k] = prog[k]
+    })
+    if (!dropped) { const r = { ok: true, done: 0, msg: '没有需要清理的条目' }; done(r); return r }
+    try { storage.writeProgressAll(kept) } catch (e) {
+      const r = { ok: false, done: 0, msg: '清理失败，数据没动' }
+      done(r)
+      return r
+    }
+    const r = { ok: true, done: dropped, msg: '清掉 ' + dropped + ' 条坏数据' }
+    done(r)
+    return r
+  }
+  if (id === 'recordings') {
+    const found = countOrphans()
+    if (!found.length) { const r = { ok: true, done: 0, msg: '没有孤立文件' }; done(r); return r }
+    let m = null
+    try { m = wx.getFileSystemManager() } catch (e) { m = null }
+    let removed = 0
+    found.forEach(function (f) {
+      try { if (m && m.unlinkSync) { m.unlinkSync(f); removed += 1 } } catch (e) { /* 删不掉的留着，下次再试 */ }
+    })
+    const r = { ok: true, done: removed, msg: '删掉 ' + removed + ' 个孤立文件' }
+    done(r)
+    return r
+  }
+  if (id === 'vocab') {
+    if (!onlineData.configured || !onlineData.configured()) {
+      const r = { ok: false, done: 0, msg: '没有配置在线词库地址' }
+      done(r)
+      return r
+    }
+    onlineData.checkUpdate(function (res) {
+      if (!res || !res.ok) { done({ ok: false, done: 0, msg: '重拉失败，继续用现在这份' }); return }
+      done({ ok: true, done: 1, msg: res.updated ? '词库已更新' : '词库已是最新' })
+    }, { force: true })
+    return { ok: true, pending: true, msg: '正在重拉…' }
+  }
+  const bad = { ok: false, done: 0, msg: '这个项目不能自动修' }
+  done(bad)
+  return bad
 }
 
 // 跑全部检查。任何一条抛错都被兜住并降级成 ok —— 自检本身不能变成新的故障点。
@@ -260,6 +360,10 @@ module.exports = {
   summary,
   text,
   // 单条检查也导出去，测试里可以逐条造场景，不用每次跑全套
+  fixes,
+  repair,
+  badProgressReason,
+  FIXES,
   checkStorage,
   checkRecordings,
   checkProgress,

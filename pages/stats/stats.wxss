@@ -224,3 +224,15 @@
 .theme-dark .h-dot { background: #5FD3A0; }
 .theme-dark .h-dot.warn { background: #E9B45C; }
 .theme-dark .h-dot.bad { background: #FF8A8A; }
+
+.health-fix-all {
+  margin-top: 8rpx; min-height: 64rpx; display: flex; align-items: center; justify-content: center;
+  background: #FFF6E0; color: #8F5E0E; border-radius: 12rpx;
+  font-size: calc(25rpx * var(--fs, 1) * var(--kid, 1));
+}
+.h-fix {
+  margin-top: 8rpx; min-height: 64rpx; display: inline-flex; align-items: center;
+  color: var(--brand-ink, #3B5BE0); font-size: calc(24rpx * var(--fs, 1) * var(--kid, 1));
+}
+.theme-dark .health-fix-all { background: #3A3320; color: #E9B45C; }
+.theme-dark .h-fix { color: #8FA8FF; }

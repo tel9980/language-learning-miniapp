@@ -49,7 +49,7 @@ Page({
     // 第二十九轮：是不是一次都还没练过（决定要不要显示起步卡）
     everStudied: true,
     // 第四十四轮：自检结果（默认空 —— 不点就不跑，省得每次进页面都算一遍）
-    healthItems: [], healthSummary: '', healthAt: 0
+    healthItems: [], healthSummary: '', healthAt: 0, healthFixes: []
   },
   // 第二十九轮：起步卡上的出口
   goLearn() { wx.switchTab({ url: '/pages/learn/learn' }) },
@@ -790,8 +790,73 @@ Page({
       wx.showToast({ title: '自检没跑起来', icon: 'none' })
       return
     }
-    this.setData({ healthItems: res.items, healthSummary: health.summary(res), healthAt: res.at })
+    // 第四十五轮：把「这一项能修」标到条目上，页面才好只给能修的那几行出按钮
+    let fixes = []
+    try { fixes = health.fixes(res) } catch (e) { fixes = [] }
+    const byId = {}
+    fixes.forEach(function (f) { byId[f.id] = f })
+    const items = (res.items || []).map(function (it) {
+      const f = byId[it.id]
+      return f ? Object.assign({}, it, { fixLabel: f.label }) : it
+    })
+    this.setData({
+      healthItems: items, healthSummary: health.summary(res), healthAt: res.at, healthFixes: fixes
+    })
     feedback.tap()
+  },
+
+  // 修一项：先讲清会动什么，再动手；修完自动重跑自检，让结论跟着变
+  fixOne(e) {
+    const id = e && e.currentTarget && e.currentTarget.dataset && e.currentTarget.dataset.id
+    if (!id) return
+    const meta = health.FIXES[id]
+    if (!meta) return
+    const that = this
+    wx.showModal({
+      title: meta.label + '？',
+      content: meta.detail + '。这一步只改上面这一项，别的数据不动。',
+      confirmText: '修复',
+      success(res) {
+        if (!res.confirm) return
+        health.repair(id, function (r) {
+          wx.showToast({ title: (r && r.msg) || '已处理', icon: 'none' })
+          that.runHealth()
+        })
+      }
+    })
+  },
+
+  // 一键修复：把这次能修的按顺序都跑一遍（词库是网络操作，放最后，不挡前两个）
+  fixAll() {
+    const list = this.data.healthFixes || []
+    if (!list.length) return
+    const names = list.map(function (f) { return '· ' + f.label }).join('\n')
+    const that = this
+    wx.showModal({
+      title: '修复这 ' + list.length + ' 项？',
+      content: names + '\n\n都不碰学习内容和录音本身，只清坏数据与孤立文件。',
+      confirmText: '修复',
+      success(res) {
+        if (!res.confirm) return
+        const sync = list.filter(function (f) { return f.id !== 'vocab' })
+        const net = list.filter(function (f) { return f.id === 'vocab' })
+        const msgs = []
+        sync.forEach(function (f) {
+          const r = health.repair(f.id)
+          if (r && r.msg) msgs.push(r.msg)
+        })
+        if (!net.length) {
+          wx.showToast({ title: msgs.join('；') || '已处理', icon: 'none' })
+          that.runHealth()
+          return
+        }
+        health.repair('vocab', function (r) {
+          if (r && r.msg) msgs.push(r.msg)
+          wx.showToast({ title: msgs.join('；') || '已处理', icon: 'none' })
+          that.runHealth()
+        })
+      }
+    })
   },
   copyHealth() {
     let res = null
