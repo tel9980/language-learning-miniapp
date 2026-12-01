@@ -128,8 +128,11 @@ function build(lang, isKid) {
     allDone: list.length === 0,
     // 第二十九轮：allDone 只说明「现在没有待办」，分不出「练完了」和「从没开始」。
     // 新用户一进「今日」看到的是 🎉「今天全部完成！」，其实一个词都没学过。
-    // started = 进度表里有没有任何一条记录，首页用它决定显示哪种空态。
-    started: Object.keys(prog).length > 0
+    // started = 有没有留下过任何练习痕迹：学过词（进度表）、练过句子、录过音。
+    // 只看进度表的话，「只练口语没学词」的人也会被判成新用户。
+    started: Object.keys(prog).length > 0 ||
+      Object.keys(sentProg).length > 0 ||
+      Object.keys(speaking.getRecords() || {}).length > 0
   }
 }
 

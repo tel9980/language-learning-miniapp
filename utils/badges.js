@@ -201,14 +201,33 @@ function toastNear(near) {
 }
 
 // 解锁故事：{ [id]: { at, name, when } }，上限 40 条（超出丢最老的）
-const STORY_KEY = 'lp_badges_seen_v1'
+// 第二十九轮 S29-8：这一份原来叫 'lp_badges_seen_v1'，和上面「看过哪些徽章」的 KEY 同名，
+// 而且读写都没走 profile.nsKey —— 家人共用一台手机时，孩子会在统计页看到家长解锁的徽章故事。
+// 键名改成独立的，并按档案命名空间读写；老版本留下的裸键读一次做迁移。
+const STORY_KEY = 'lp_badges_story_v1'
+const STORY_KEY_LEGACY = 'lp_badges_seen_v1'
 const STORY_MAX = 40
+
+function storyKey() {
+  try { return profile.nsKey(STORY_KEY) } catch (e) { return STORY_KEY }
+}
 
 function readStories() {
   try {
-    const v = wx.getStorageSync(STORY_KEY)
-    return v && typeof v === 'object' ? v : {}
-  } catch (e) { return {} }
+    const v = wx.getStorageSync(storyKey())
+    if (v && typeof v === 'object' && !Array.isArray(v)) return v
+  } catch (e) { /* 落到下面的老键迁移 */ }
+  // 老键（裸 key，不分档案）：只在「它确实是故事表」时迁移一条进来，
+  // 免得把老版本「看过哪些徽章」的数组当成故事表搬错地方。
+  try {
+    const old = wx.getStorageSync(STORY_KEY_LEGACY)
+    if (old && typeof old === 'object' && !Array.isArray(old)) {
+      const ids = Object.keys(old)
+      const looksLikeStories = ids.length > 0 && old[ids[0]] && typeof old[ids[0]] === 'object' && old[ids[0]].at
+      if (looksLikeStories) return old
+    }
+  } catch (e) { /* 迁移失败就当没有 */ }
+  return {}
 }
 
 function writeStories(fresh) {

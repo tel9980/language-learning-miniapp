@@ -142,7 +142,10 @@ function remove(id) {
   const baseKeys = ['lp_progress_v1'].concat(require('./progress-keys').shardKeys()).concat([
     'lp_stats_v1', 'lp_settings_v1', 'lp_daily_v1',
     'lp_custom_items_v1', 'lp_theme_v1', 'lp_speak_records_v1', 'lp_speak_focus_v1',
-    'lp_speak_daily_v1', 'lp_recordings_v1', 'lp_sent_progress_v1'])
+    'lp_speak_daily_v1', 'lp_recordings_v1', 'lp_sent_progress_v1',
+    // 第二十九轮 S29-8：徽章三张表也按档案存（seen/near/story），删档案时一并清掉，
+    // 否则每个删掉的家人档案都会留 3 个孤儿键占着 10MB 配额。
+    'lp_badges_seen_v1', 'lp_badges_near_v1', 'lp_badges_story_v1'])
   baseKeys.forEach(function (k) {
     try { wx.removeStorageSync(nsKey(k, id)) } catch (e) { logger.warn('[profile] 清理档案数据失败', k, e) }
   })

@@ -1070,7 +1070,7 @@ recordings.save('wxfile://tmp_abc.mp3', { label: 'hi' }).then((entry) => {
 }).then((entry) => {
   eq(entry, null, 'save resolves null when saveFile fails and nothing can be freed')
   return runExtraTests()
-}).then(() => runTailTests()).then(() => runSmokeTests()).then(() => runRound20Tests()).then(() => runKidArtTests()).then(() => runRound22Tests()).then(() => runRound23Tests()).then(() => runRound24Tests()).then(() => runRound25Tests()).then(() => runRound25bTests()).then(() => runRound26Tests()).then(() => runRound27Tests()).then(() => runRound28Tests()).then(() => runRound29Tests()).then(() => {
+}).then(() => runTailTests()).then(() => runSmokeTests()).then(() => runRound20Tests()).then(() => runKidArtTests()).then(() => runRound22Tests()).then(() => runRound23Tests()).then(() => runRound24Tests()).then(() => runRound25Tests()).then(() => runRound25bTests()).then(() => runRound26Tests()).then(() => runRound27Tests()).then(() => runRound28Tests()).then(() => runRound29Tests()).then(() => runRound29bTests()).then(() => {
   console.log(`\n单元测试结果：${pass} 通过 / ${fail} 失败`)
   if (fail) {
     failures.forEach(f => console.log('  ✗ ' + f))
@@ -5824,8 +5824,10 @@ async function runRound29Tests() {
 
   // ---- 2. 今日页：allDone 分不出「练完了」和「从没开始」 ----
   const todoSrc29 = R29('utils/todo.js')
-  ok(/started: Object\.keys\(prog\)\.length > 0/.test(todoSrc29),
+  ok(/started: Object\.keys\(prog\)\.length > 0 \|\|/.test(todoSrc29),
     'S29-2 todo.build 要返回 started（进度表非空才算开始过）')
+  ok(/speaking\.getRecords\(\) \|\| \{\}\)\.length > 0/.test(todoSrc29),
+    'S29-2b 只练口语没学词的人也不算新用户（录音/句子/词任一有记录即算开始过）')
   const todo29 = require('../utils/todo')
   const r29 = todo29.build(storage.getCurrentLang(), false)
   ok(typeof r29.started === 'boolean', 'S29-2 started 是布尔值')
@@ -5856,4 +5858,46 @@ async function runRound29Tests() {
   // ---- 5. 四页的起步卡都不能挡住真实内容（练过之后必须消失） ----
   ok(!/wx:else/.test(statsWxml29.split('first-run')[1].split('</view>')[0]),
     'S29-5 起步卡是 wx:if 不是 wx:else（练过之后就不该再出现）')
+}
+
+// ===== 第二十九轮续：儿童模式走查（A-2）=====
+async function runRound29bTests() {
+  const fs29b = require('fs')
+  const R29b = function (p) { return fs29b.readFileSync(__dirname + '/../' + p, 'utf8') }
+  const kidMode29 = require('../utils/kid-mode')
+  const { getWords: getWords29 } = require('../utils/words')
+
+  // ---- S29-5 儿童模式的新词队列没过适龄过滤 ----
+  // 实测：孩子档案第一轮 20 个新词里有 work/工作、state/六级。
+  const realStore = {}
+  const ids = kidMode29.KID_HIDE
+  const allWords29 = getWords29('en')
+  const kidWords29 = kidMode29.allowedWords(allWords29, true)
+  ok(kidWords29.length > 0 && kidWords29.length < allWords29.length,
+    'S29-5 适龄过滤本身有效（' + kidWords29.length + '/' + allWords29.length + '）')
+  ok(kidWords29.every(function (w) { return ids.indexOf(w.category) < 0 }),
+    'S29-5 适龄词里不含被隐藏的分类')
+
+  const learnSrc29b = R29b('pages/learn/learn.js')
+  ok(/kidMode\.allowedWords\(rawNew, true\)\.slice\(0, wantNew\)/.test(learnSrc29b),
+    'S29-5 学新词的队列也要过一遍适龄过滤（以前只有「待复习」那道过了）')
+
+  // ---- S29-6 儿童档案默认落在「全部分类」，不是「日常」 ----
+  // 旧写法：saved 为空串时 indexOf('') 返回 0，于是「indexOf<0 才退回日常」永远不触发。
+  ok(/if \(isKid && !saved\)/.test(learnSrc29b),
+    'S29-6 儿童档案没有存过分类时，要落在「日常」而不是「全部分类」')
+
+  // ---- S29-7 今日页 / 统计页的起步态在儿童档案下同样成立 ----
+  const todoSrc29b = R29b('utils/todo.js')
+  ok(/kidMode\.allowedWords\(getWords\(lang\), !!isKid\)/.test(todoSrc29b),
+    'S29-7 今日待办的词表本来就过适龄过滤（不要回退）')
+
+  // ---- S29-8 徽章故事没按档案隔离，而且键名和「看过哪些徽章」撞了 ----
+  const badgesSrc29b = R29b('utils/badges.js')
+  ok(!/const STORY_KEY = 'lp_badges_seen_v1'/.test(badgesSrc29b),
+    'S29-8 徽章故事的键不能和 lp_badges_seen_v1 同名')
+  ok(/const STORY_KEY = 'lp_badges_story_v1'/.test(badgesSrc29b),
+    'S29-8 徽章故事用独立键名')
+  ok(/function storyKey\(\) \{[\s\S]{0,120}profile\.nsKey\(STORY_KEY\)/.test(badgesSrc29b),
+    'S29-8 徽章故事要按档案命名空间读写（否则孩子会看到家长解锁的徽章故事）')
 }

@@ -89,6 +89,10 @@ Page({
     this._catValues = [''].concat(cats.map(c => c.name))
     const saved = storage.getSettings().learnCat || ''
     let catIndex = this._catValues.indexOf(saved)
+    // S29-6：saved 是空串（这个档案从没选过分类）时 indexOf('') 返回 0，
+    // 会被当成「全部分类」通过检查 —— 下面那条「退回日常」永远不触发。
+    // 于是孩子档案一进来就是全部 828 词，头一批就有 state/六级。空串在儿童模式下按「没选」处理。
+    if (isKid && !saved) catIndex = -1
     if (catIndex < 0) {
       // 儿童模式默认落在「日常」；家长以前存过的分类若被藏掉，也退回日常而不是全部
       const pref = isKid ? kidMode.KID_DEFAULT_CAT : ''
@@ -125,7 +129,12 @@ Page({
     } else {
       // S26-1：一轮学几个新词由「今日目标剩下多少」决定（1–20），
       // 以前固定 5 个 —— 用户把目标设成 10 或 30，行为一模一样，目标等于摆设。
-      list = storage.getNewWords(lang, storage.newWordTarget(), this.data.catValue || '')
+      const wantNew = storage.newWordTarget()
+      // S29-5：学新词也要过适龄过滤。「待复习」那条一直过滤着，新词这条漏了 ——
+      // 孩子档案第一轮 20 个词里就有 work/工作、state/六级（实测）。
+      // 多要一倍的量再筛，免得筛完不够目标数。
+      const rawNew = storage.getNewWords(lang, this.data.isKid ? wantNew * 2 : wantNew, this.data.catValue || '')
+      list = this.data.isKid ? kidMode.allowedWords(rawNew, true).slice(0, wantNew) : rawNew
     }
     // S26-2：把「这个词错了几次 / 是不是顽固词」带在卡片上，页面不用自己再查进度表
     const _prog = storage.progressPeek() || {}
