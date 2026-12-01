@@ -1,4 +1,5 @@
 const theme = require('../../utils/theme')
+const importParse = require('../../utils/import-parse')
 const storage = require('../../utils/storage')
 const pageTimers = require('../../utils/page-timers')
 const nav = require('../../utils/nav')
@@ -12,6 +13,7 @@ Page({
     scene: '我的素材',
     sceneChips: [],      // S24-31：我的素材里用过的场景，点一下就填回去
     count: 0,
+    delimName: '',       // S26-4：识别到的分隔符（竖线 / Tab / 逗号 / 分号 / 整行）
     preview: [],
     mine: [],            // 已保存的自建素材（可单条删除）
     dictRecording: false,
@@ -198,13 +200,15 @@ Page({
   },
 
   updatePreview(text) {
-    // 每行一句；支持「英文|中文」格式
-    const lines = String(text || '').split('\n').map(s => s.trim()).filter(Boolean)
-    const preview = lines.slice(0, 20).map(line => {
-      const parts = line.split('|')
-      return { text: parts[0].trim(), cn: (parts[1] || '').trim() }
+    // S26-4：以前只认「英文|中文」，Excel 复制过来的 Tab / 逗号会让整行变成一个词。
+    // 现在先嗅探分隔符（竖线 / Tab / 分号 / 逗号），再按它切。
+    const r = importParse.parse(text)
+    this.setData({
+      text: text,
+      count: r.total,
+      delimName: importParse.nameOf(r.delimiter),
+      preview: r.items.slice(0, 20)
     })
-    this.setData({ text, count: lines.length, preview })
   },
 
   save() {
@@ -213,11 +217,10 @@ Page({
       wx.showToast({ title: '请先输入素材内容', icon: 'none' })
       return
     }
-    const lines = this.data.text.split('\n').map(s => s.trim()).filter(Boolean)
-    const items = lines.map(line => {
-      const parts = line.split('|')
-      return { text: parts[0].trim(), cn: (parts[1] || '').trim(), scene: that.data.scene }
-    }).filter(x => x.text)
+    // S26-4：和预览用同一套解析，避免「预览看到 3 条、存进去却是 3 个怪词」
+    const items = importParse.parse(this.data.text).items.map(function (x) {
+      return { text: x.text, cn: x.cn, scene: that.data.scene }
+    })
     const lang = storage.getCurrentLang()
     // addCustomItems 现在返回 { added, skipped, capped }（第十四轮）：
     // 以前按 id 判重永远判不出重复，同一份内容导入两次会存两条；也没有上限。

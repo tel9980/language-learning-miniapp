@@ -5,6 +5,7 @@ const recordings = require('../../utils/recordings')
 const backupFile = require('../../utils/backup-file')
 const weekly = require('../../utils/weekly')
 const csvUtil = require('../../utils/csv')
+const diagnostics = require('../../utils/diagnostics')
 const achievements = require('../../utils/achievements')
 const shareCopy = require('../../utils/share-copy')
 const prompt = require('../../utils/prompt')
@@ -765,6 +766,13 @@ Page({
       if (res.reason === 'cancelled') return
       that.copyText(out.text, '共 ' + out.count + ' 个词，已复制 CSV 文本。粘到记事本存成 .csv 就能用 Excel 打开。')
     })
+  },
+
+  // S26-6：把「版本 + 机型 + 进度概况 + 最近日志」拼成一段，一键复制。
+  // 用户报问题时不用截图、不用来回问，粘一段就能定位。
+  copyDiagnostics() {
+    const text = diagnostics.report(storage, onlineData)
+    this.copyText(text, '诊断信息已复制。发给开发者就能定位问题，不含任何学习内容与个人信息。')
   },
 
   importProgress() {

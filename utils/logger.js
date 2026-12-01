@@ -5,6 +5,10 @@
 // 不需要自己的服务器、不需要域名备案，也不占本地存储（保留 7 天，每天有配额）。
 // 基础库 2.7.3+ 才有这个 API，老版本自动退化成只有 console，不影响功能。
 const MAX_LEN = 400
+// 第二十六轮 S26-6：最近 20 条留在内存里，供「复制诊断信息」用。
+// 实时日志在微信后台，用户没法自己捞；出问题时要的是「现在这几条」，所以本地也留一份。
+const RECENT_MAX = 20
+const _recent = []
 let _lm = null
 
 function lm() {
@@ -37,6 +41,10 @@ function flatten(args) {
 function write(level, args) {
   const line = flatten(args)
   try {
+    _recent.push(level + ' ' + line)
+    if (_recent.length > RECENT_MAX) _recent.shift()
+  } catch (e) {}
+  try {
     if (typeof console !== 'undefined' && console[level]) console[level].apply(console, args)
   } catch (e) {}
   const m = lm()
@@ -56,4 +64,7 @@ function withPage(page, msg) {
   return (page ? '[' + page + '] ' : '') + msg
 }
 
-module.exports = { info, warn, error, withPage, available: function () { return !!lm() } }
+// 最近日志（旧 → 新）
+function recent() { return _recent.slice() }
+
+module.exports = { info, warn, error, withPage, recent, available: function () { return !!lm() } }

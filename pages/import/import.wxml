@@ -26,7 +26,7 @@
       <view class="dict-hint">想到什么说什么，会自动去掉「嗯、那个」并拆成一行一句；整理好的先给你看，确认再导入</view>
     </view>
 
-    <view class="hint">已输入 {{count}} 条 · 每行一句，用 | 分隔中文释义</view>
+    <view class="hint">已输入 {{count}} 条 · 每行一句，用 | 分隔中文释义<text wx:if="{{delimName && delimName !== '整行'}}">（识别到按 {{delimName}} 分隔）</text></view>
   </view>
 
   <view class="card preview-card" wx:if="{{preview.length}}">
