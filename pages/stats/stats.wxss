@@ -195,3 +195,32 @@
 .diag-line { margin-top: 14rpx; text-align: center; }
 .diag-btn { font-size: calc(22rpx * var(--fs, 1) * var(--kid, 1)); color: var(--brand-ink); text-decoration: underline; padding: 0 10rpx; display: inline-flex; align-items: center; justify-content: center; min-height: 64rpx; }
 .diag-hint { font-size: calc(20rpx * var(--fs, 1) * var(--kid, 1)); color: var(--ink-2); }
+
+/* 第四十四轮：自检卡。等级只用颜色区分，文字已经说清（不靠颜色单独传达信息） */
+.health-card .health-desc { font-size: calc(24rpx * var(--fs, 1) * var(--kid, 1)); color: var(--ink-2, #5A6472); line-height: 1.5; margin-bottom: 16rpx; }
+.health-btns { display: flex; gap: 16rpx; margin-bottom: 8rpx; }
+.health-btn {
+  flex: 1; min-height: 64rpx; display: inline-flex; align-items: center; justify-content: center;
+  background: var(--brand-ink, #3B5BE0); color: #fff; font-size: calc(26rpx * var(--fs, 1) * var(--kid, 1)); border-radius: 12rpx; padding: 0 16rpx;
+}
+.health-btn.ghost { background: #EEF2FF; color: var(--brand-ink, #3B5BE0); }
+.health-sum { font-size: calc(25rpx * var(--fs, 1) * var(--kid, 1)); color: var(--ink-2, #5A6472); margin: 12rpx 0 8rpx; }
+.health-item { display: flex; gap: 12rpx; padding: 12rpx 0; border-top: 1rpx solid #EEF0F4; }
+.health-item:first-of-type { border-top: 0; }
+.h-dot { width: 14rpx; height: 14rpx; border-radius: 50%; margin-top: 12rpx; flex: 0 0 auto; background: #22A06B; }
+.h-dot.warn { background: #B87A12; }
+.h-dot.bad { background: var(--bad, #C93A3A); }
+.h-body { flex: 1; min-width: 0; }
+.h-line { display: flex; flex-wrap: wrap; gap: 10rpx; align-items: baseline; }
+.h-label { font-size: calc(26rpx * var(--fs, 1) * var(--kid, 1)); color: var(--ink, #262D3D); }
+.h-value { font-size: calc(24rpx * var(--fs, 1) * var(--kid, 1)); color: var(--ink-2, #5A6472); }
+.h-hint { font-size: calc(23rpx * var(--fs, 1) * var(--kid, 1)); color: var(--ink-3, #67707E); margin-top: 4rpx; line-height: 1.5; }
+.theme-dark .health-btn { background: #4869F0; color: #fff; }
+.theme-dark .health-btn.ghost { background: #2A3350; color: #8FA8FF; }
+.theme-dark .health-desc, .theme-dark .health-sum, .theme-dark .h-value { color: #9AA3B5; }
+.theme-dark .h-label { color: #E7EAF2; }
+.theme-dark .h-hint { color: var(--ink-3, #67707E); }
+.theme-dark .health-item { border-top-color: #2A3350; }
+.theme-dark .h-dot { background: #5FD3A0; }
+.theme-dark .h-dot.warn { background: #E9B45C; }
+.theme-dark .h-dot.bad { background: #FF8A8A; }

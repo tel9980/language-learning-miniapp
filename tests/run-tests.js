@@ -1070,7 +1070,7 @@ recordings.save('wxfile://tmp_abc.mp3', { label: 'hi' }).then((entry) => {
 }).then((entry) => {
   eq(entry, null, 'save resolves null when saveFile fails and nothing can be freed')
   return runExtraTests()
-}).then(() => runTailTests()).then(() => runSmokeTests()).then(() => runRound20Tests()).then(() => runKidArtTests()).then(() => runRound22Tests()).then(() => runRound23Tests()).then(() => runRound24Tests()).then(() => runRound25Tests()).then(() => runRound25bTests()).then(() => runRound26Tests()).then(() => runRound27Tests()).then(() => runRound28Tests()).then(() => runRound29Tests()).then(() => runRound29bTests()).then(() => runRound30Tests()).then(() => runRound31Tests()).then(() => runRound32Tests()).then(() => runRound33Tests()).then(() => runRound34Tests()).then(() => runRound35Tests()).then(() => runRound36Tests()).then(() => runRound37Tests()).then(() => runRound38Tests()).then(() => runRound39Tests()).then(() => runRound40Tests()).then(() => runRound41Tests()).then(() => runRound42Tests()).then(() => runRound43Tests()).then(() => {
+}).then(() => runTailTests()).then(() => runSmokeTests()).then(() => runRound20Tests()).then(() => runKidArtTests()).then(() => runRound22Tests()).then(() => runRound23Tests()).then(() => runRound24Tests()).then(() => runRound25Tests()).then(() => runRound25bTests()).then(() => runRound26Tests()).then(() => runRound27Tests()).then(() => runRound28Tests()).then(() => runRound29Tests()).then(() => runRound29bTests()).then(() => runRound30Tests()).then(() => runRound31Tests()).then(() => runRound32Tests()).then(() => runRound33Tests()).then(() => runRound34Tests()).then(() => runRound35Tests()).then(() => runRound36Tests()).then(() => runRound37Tests()).then(() => runRound38Tests()).then(() => runRound39Tests()).then(() => runRound40Tests()).then(() => runRound41Tests()).then(() => runRound42Tests()).then(() => runRound43Tests()).then(() => runRound44Tests()).then(() => {
   console.log(`\n单元测试结果：${pass} 通过 / ${fail} 失败`)
   if (fail) {
     failures.forEach(f => console.log('  ✗ ' + f))
@@ -6847,4 +6847,133 @@ async function runRound43Tests() {
   const iErr43 = rep43.indexOf('错误：')
   ok(iLog43 >= 0 && iErr43 > iLog43, 'S43-4 这一行排在「日志」之后（先看总量再看严重程度）')
   ok(rep43.indexOf('S43-DIAG-MARK') >= 0, 'S43-4 刚写的那条 error 也在报告里')
+}
+
+// ── 第四十四轮：自检 ──────────────────────────────────────────────
+// 自检的价值全在「查得准」：每条都要能造出「正常 / 留意 / 异常」三种结果，
+// 否则它只是又一个说不清结论的按钮。
+async function runRound44Tests() {
+  // 这个文件里 fs / path / logger 都不是全局（前面几轮的教训：别想当然）
+  const fs44 = require('fs')
+  const path44 = require('path')
+  const logger44 = require('../utils/logger')
+  let hl44 = null
+  try { hl44 = require('../utils/health') } catch (e) { hl44 = null }
+  ok(!!hl44, 'S44 自检模块存在（utils/health.js）')
+
+  const R44 = function (p) { return fs44.readFileSync(path44.join(__dirname, '..', p), 'utf8') }
+  const okStub = { getStorageInfoSync: wx.getStorageInfoSync, getFileSystemManager: wx.getFileSystemManager, env: wx.env }
+  const fakeFs = function (names) {
+    return { readdirSync: function () { return names }, unlinkSync: function () {}, accessSync: function () {}, mkdirSync: function () {} }
+  }
+
+  if (hl44) {
+    eq(hl44.STORE_WARN_PCT, 70, 'S44-1 存储提醒线 70%')
+    eq(hl44.STORE_BAD_PCT, 90, 'S44-1 存储红线 90%')
+    eq(hl44.BACKUP_STALE_DAYS, 30, 'S44-1 备份超期 30 天')
+
+    // —— 存储占用三档 ——
+    const at44 = function (pct) {
+      global.wx.getStorageInfoSync = function () { return { keys: ['a', 'b'], currentSize: pct * 100, limitSize: 10000 } }
+      return hl44.checkStorage()
+    }
+    const st44ok = at44(5)
+    eq(st44ok.level, 'ok', 'S44-2 用了 5% 判正常')
+    const st44warn = at44(75)
+    eq(st44warn.level, 'warn', 'S44-2 用了 75% 判留意')
+    ok(/75%/.test(st44warn.value) && st44warn.hint.length > 0, 'S44-2 结论里带百分比，并给了建议')
+    const st44bad = at44(95)
+    eq(st44bad.level, 'bad', 'S44-2 用了 95% 判异常')
+    ok(/导出备份/.test(st44bad.hint), 'S44-2 异常时的建议是「先导出备份」')
+    global.wx.getStorageInfoSync = okStub.getStorageInfoSync
+
+    // —— 进度表坏数据 ——
+    const before44 = storage.getProgress()
+    storage.writeProgressAll({
+      en_001: { level: 2, ef: 2.5, reps: 3, lapses: 0, intervalDays: 6, dueAt: Date.now() + 86400000 },
+      en_bad1: { level: 99, ef: 2.5, reps: 1, lapses: 0, intervalDays: 1, dueAt: Date.now() + 3600000 },
+      en_bad2: { level: 1, ef: 2.5, reps: 1, lapses: 0, intervalDays: 1, dueAt: 'soon' },
+      en_bad3: null
+    })
+    const pr44 = hl44.checkProgress()
+    eq(pr44.level, 'bad', 'S44-3 进度表里有坏条目就判异常')
+    ok(/3 条数据异常/.test(pr44.value), 'S44-3 数得清（level 越界 / dueAt 非法 / 非对象 各 1 条）')
+    storage.writeProgressAll(before44)
+
+    // —— 录音孤儿文件 ——
+    const usr44 = 'wxfile://usr'
+    global.wx.env = { USER_DATA_PATH: usr44 }
+    global.wx.getFileSystemManager = function () {
+      return fakeFs(['r_keep.mp3', 'backup-20261101-101010.json', 'tts', 'r_ghost.mp3'])
+    }
+    const realList44 = require('../utils/recordings').list
+    require('../utils/recordings').list = function () { return [{ id: 'r1', filePath: usr44 + '/r_keep.mp3', size: 1024 }] }
+    const rc44 = hl44.checkRecordings()
+    eq(rc44.level, 'warn', 'S44-4 目录里有表里没有的录音文件 → 留意')
+    ok(/孤立文件/.test(rc44.value) && /1 个/.test(rc44.value), 'S44-4 只数真正的孤儿（备份文件与 tts 目录不算）')
+    require('../utils/recordings').list = realList44
+
+    // —— 备份新鲜度 ——
+    const day44 = 24 * 3600 * 1000
+    global.wx.getFileSystemManager = function () { return fakeFs(['backup-20260101-101010.json']) }
+    const bk44old = hl44.checkBackup(Date.now())
+    eq(bk44old.level, 'warn', 'S44-5 很久没备份 → 留意')
+    const nowD = new Date()
+    const pad44 = function (n) { return n < 10 ? '0' + n : String(n) }
+    const fresh = 'backup-' + nowD.getFullYear() + pad44(nowD.getMonth() + 1) + pad44(nowD.getDate()) + '-080000.json'
+    global.wx.getFileSystemManager = function () { return fakeFs([fresh]) }
+    eq(hl44.checkBackup(Date.now()).level, 'ok', 'S44-5 今天备份过 → 正常')
+    global.wx.getFileSystemManager = function () { return fakeFs([]) }
+    const bk44none = hl44.checkBackup(Date.now())
+    eq(bk44none.level, 'warn', 'S44-5 一份备份都没有 → 留意')
+    ok(/还没导出过备份/.test(bk44none.value), 'S44-5 说清「还没导出过」，不是空着')
+
+    // —— 在线词库缺释义 ——
+    const od44 = require('../utils/online-data')
+    const realCache44 = od44.getCache
+    od44.getCache = function () { return { version: 'v44', data: { words: { en: [{ id: 'x', word: 'x', meaning: '' }, { id: 'y', word: 'y', meaning: '有释义' }] } } } }
+    const vc44 = hl44.checkVocab()
+    eq(vc44.level, 'warn', 'S44-6 在线词库有空格子 → 留意')
+    ok(/1 条缺释义/.test(vc44.value) && /v44/.test(vc44.value), 'S44-6 数得出缺几条，也报版本号')
+    od44.getCache = realCache44
+    od44.getCache = function () { return null }
+    eq(hl44.checkVocab().level, 'ok', 'S44-6 没有在线缓存时判正常（只用内置词库）')
+    od44.getCache = realCache44
+
+    // —— 错误日志 ——
+    logger44.error('S44-MARK')
+    ok(hl44.checkLogs().level === 'warn' && /条错误/.test(hl44.checkLogs().value), 'S44-7 本次运行有 error → 留意')
+
+    // —— 汇总 ——
+    global.wx.getStorageInfoSync = function () { return { keys: [], currentSize: 100, limitSize: 10000 } }
+    global.wx.getFileSystemManager = function () { return fakeFs([]) }
+    const all44 = hl44.check(Date.now())
+    eq(all44.items.length, 6, 'S44-8 六项检查都在')
+    ok(typeof hl44.summary(all44) === 'string' && hl44.summary(all44).length > 0, 'S44-8 有一行总结')
+    ok(/语伴自检/.test(hl44.text(all44)) && /\[正常\]/.test(hl44.text(all44)), 'S44-8 复制文本带标题与分级')
+
+    // —— 自检自己不能变成新故障 ——
+    global.wx.getStorageInfoSync = function () { throw new Error('S44 桩：读存储信息炸了') }
+    global.wx.getFileSystemManager = function () { throw new Error('S44 桩：文件系统炸了') }
+    let crashed44 = false
+    let safe44 = null
+    try { safe44 = hl44.check(Date.now()) } catch (e) { crashed44 = true }
+    ok(!crashed44, 'S44-9 wx 的读取接口抛错时，check() 不抛（自检不能成为新的故障源）')
+    ok(safe44 && safe44.items.length === 6, 'S44-9 炸了也要给出六项（查不了的降级成正常）')
+    global.wx.getStorageInfoSync = okStub.getStorageInfoSync
+    global.wx.getFileSystemManager = okStub.getFileSystemManager
+    global.wx.env = okStub.env
+  }
+
+  // —— 页面接线 ——
+  const stats44 = R44('pages/stats/stats.js')
+  const statsW44 = R44('pages/stats/stats.wxml')
+  ok(/require\('\.\.\/\.\.\/utils\/health'\)/.test(stats44), 'S44-10 统计页接了自检模块')
+  ok(/\n  runHealth\(\) \{/.test(stats44) && /\n  copyHealth\(\) \{/.test(stats44), 'S44-10 有「运行自检」「复制结果」两个方法')
+  ok(/healthItems: \[\], healthSummary: '', healthAt: 0/.test(stats44), 'S44-10 结果默认是空的（不点就不跑）')
+  ok(/🩺 自检/.test(statsW44) && /bindtap="runHealth"/.test(statsW44), 'S44-10 页面上有卡片与按钮')
+  ok(/wx:if="\{\{healthSummary\}\}"/.test(statsW44), 'S44-10 没跑过时不显示总结行')
+  ok(/wx:for="\{\{healthItems\}\}"/.test(statsW44) && /h-dot \{\{item.level\}\}/.test(statsW44), 'S44-10 每条带等级色点')
+  const wxs44 = R44('pages/stats/stats.wxss')
+  ok(/\.h-dot\.warn/.test(wxs44) && /\.h-dot\.bad/.test(wxs44) && /\.theme-dark \.h-dot\.bad/.test(wxs44), 'S44-10 三个等级各有配色（含深色）')
 }

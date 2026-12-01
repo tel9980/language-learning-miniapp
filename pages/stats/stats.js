@@ -6,6 +6,8 @@ const backupFile = require('../../utils/backup-file')
 const weekly = require('../../utils/weekly')
 const csvUtil = require('../../utils/csv')
 const diagnostics = require('../../utils/diagnostics')
+const health = require('../../utils/health')
+const feedback = require('../../utils/feedback')
 const achievements = require('../../utils/achievements')
 const shareCopy = require('../../utils/share-copy')
 const prompt = require('../../utils/prompt')
@@ -45,7 +47,9 @@ Page({
     // S24-23 各语种投入分布（纯 DOM 横条，不动 canvas）
     langBars: [],
     // 第二十九轮：是不是一次都还没练过（决定要不要显示起步卡）
-    everStudied: true
+    everStudied: true,
+    // 第四十四轮：自检结果（默认空 —— 不点就不跑，省得每次进页面都算一遍）
+    healthItems: [], healthSummary: '', healthAt: 0
   },
   // 第二十九轮：起步卡上的出口
   goLearn() { wx.switchTab({ url: '/pages/learn/learn' }) },
@@ -775,6 +779,25 @@ Page({
       if (res.reason === 'cancelled') return
       that.copyText(out.text, '共 ' + out.count + ' 个词，已复制 CSV 文本。粘到记事本存成 .csv 就能用 Excel 打开。')
     })
+  },
+
+  // 第四十四轮：自检。把已知的自毁模式逐条查一遍，直接给结论 + 该怎么办。
+  // 与「复制诊断信息」的分工：那个是原始材料（给开发者看），这个是结论（给用户看）。
+  runHealth() {
+    let res = null
+    try { res = health.check() } catch (e) { res = null }
+    if (!res) {
+      wx.showToast({ title: '自检没跑起来', icon: 'none' })
+      return
+    }
+    this.setData({ healthItems: res.items, healthSummary: health.summary(res), healthAt: res.at })
+    feedback.tap()
+  },
+  copyHealth() {
+    let res = null
+    try { res = health.check() } catch (e) { res = null }
+    if (!res) return
+    this.copyText(health.text(res), '自检结果已复制，发给开发者就能定位。')
   },
 
   // S26-6：把「版本 + 机型 + 进度概况 + 最近日志」拼成一段，一键复制。

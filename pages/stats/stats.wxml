@@ -174,6 +174,25 @@
     </view>
   </view>
 
+  <!-- 第四十四轮：自检。点一下把已知的自毁模式查一遍，直接给结论。
+       不自动跑 —— 每次进统计页都扫一遍进度表没必要，而且用户看不到也白算。 -->
+  <view class="card health-card">
+    <view class="section-title">🩺 自检</view>
+    <view class="health-desc">查存储占用、录音有没有孤立文件、进度有没有坏数据、备份多久没做、词库有没有缺释义。</view>
+    <view class="health-btns">
+      <view class="health-btn" bindtap="runHealth" aria-role="button">运行自检</view>
+      <view class="health-btn ghost" wx:if="{{healthItems.length}}" bindtap="copyHealth" aria-role="button">复制结果</view>
+    </view>
+    <view class="health-sum" wx:if="{{healthSummary}}">{{healthSummary}}</view>
+    <view class="health-item" wx:for="{{healthItems}}" wx:key="id">
+      <view class="h-dot {{item.level}}"></view>
+      <view class="h-body">
+        <view class="h-line"><text class="h-label">{{item.label}}</text><text class="h-value">{{item.value}}</text></view>
+        <view class="h-hint" wx:if="{{item.hint}}">{{item.hint}}</view>
+      </view>
+    </view>
+  </view>
+
   <!-- 儿童模式：给家长一眼看得懂的今天小结（不给孩子看榜单，也不排名） -->
   <view class="card kid-card" wx:if="{{isKid}}">
     <view class="section-title">👦 今天（儿童模式）</view>
