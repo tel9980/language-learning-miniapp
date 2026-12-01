@@ -31,6 +31,7 @@ Page({
     expandedId: '',
     // 第四十八轮：今天建议先练的几个（列表顶部那条提示用）
     suggestLine: '', suggestIds: [],
+    suggestOnly: false,
     mode: 'list', // list | review
     reviewIndex: 0,
     reviewTotal: 0,
@@ -181,7 +182,26 @@ Page({
     this._audio = audio.speak(word, false, { id: e.currentTarget.dataset.id, lang: getLangMeta(lang).voice })
   },
 
+  // 第四十九轮：只练「今天建议先练」的那几个。
+  // 不新建队列字段 —— 直接把 items 换成这几个，复习模式本来就按 items 走，
+  // 返回列表时 refresh() 会重新拼回完整的列表（否则用户会以为错词少了一半）。
+  startSuggested() {
+    const picked = (this._all || []).filter(function (it) { return it.suggested })
+    if (!picked.length) {
+      wx.showToast({ title: '今天没有特别该补的', icon: 'none' })
+      return
+    }
+    this._suggestOnly = true
+    this._pager.reset(picked.length)
+    this.setData({
+      items: picked, total: picked.length, mode: 'review',
+      reviewIndex: 0, doneCount: 0, showAnswer: false, clearCelebrate: false
+    })
+    this.loadCurrent()
+  },
+
   startReview() {
+    this._suggestOnly = false
     if (!this.data.total) return
     this.setData({ mode: 'review', reviewIndex: 0, doneCount: 0, showAnswer: false, clearCelebrate: false })
     this.loadCurrent()
@@ -237,7 +257,9 @@ Page({
     const cleared = doneCount >= 3 && left === 0
     this.setData({
       mode: 'done', hasRemaining: left > 0, remainingCount: left,
-      clearCelebrate: cleared
+      clearCelebrate: cleared,
+      // 第四十九轮：只练今日建议的这几个时，完成页换一句更贴合的话
+      suggestOnly: !!this._suggestOnly
     })
   },
 
@@ -251,7 +273,10 @@ Page({
   },
 
   backToList() {
-    this.setData({ mode: 'list', expandedId: '', hasRemaining: false }, this.refresh)
+    // 第四十九轮：只练建议的几个时 items 被换成了子集，返回列表必须重新 refresh，
+    // 否则列表只剩这几行、错词看起来「少了一大半」
+    this._suggestOnly = false
+    this.setData({ mode: 'list', expandedId: '', hasRemaining: false, suggestOnly: false }, this.refresh)
   },
 
   onHide() { practiceTimer.stop() },

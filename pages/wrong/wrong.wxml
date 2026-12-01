@@ -16,6 +16,8 @@
     <!-- 第四十八轮：原来只按「错几次」排，昨天刚错的永远压在半个月没碰的前面。这条说清今天先练哪几个 -->
     <view class="suggest-bar" wx:if="{{total > 0 && suggestLine}}">
       <text class="suggest-text">{{suggestLine}}</text>
+      <!-- 第四十九轮：光给建议不给入口，等于让用户自己一个个找 -->
+      <view hover-class="tap-hover" class="suggest-go" wx:if="{{suggestIds.length > 0}}" bindtap="startSuggested" aria-role="button" aria-label="只练今天建议的这几个词">只练这 {{suggestIds.length}} 个 ›</view>
     </view>
 
     <view class="word-list">
@@ -88,8 +90,9 @@
   <block wx:if="{{mode === 'done'}}">
     <view class="done-view">
       <view class="done-icon">✅</view>
-      <view class="done-title">重练完成！</view>
-      <view class="done-sub">共复习 {{doneCount}} 个错词</view>
+      <view class="done-title">{{suggestOnly ? '今天该补的补完了' : '重练完成！'}}</view>
+      <!-- 第四十九轮：只练今日建议的这几个时，说清「这是今天的分量」，而不是「重练完成」 -->
+      <view class="done-sub">{{suggestOnly ? '今天建议先练的 ' + doneCount + ' 个都过了一遍' : '共复习 ' + doneCount + ' 个错词'}}</view>
       <!-- S24-25：错词本清零的那一次，给一个明确的庆祝态（平时不出现，免得变成背景噪音） -->
       <view class="clear-celebrate" wx:if="{{clearCelebrate}}">
         <view class="clear-emoji">🎉</view>

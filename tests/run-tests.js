@@ -1070,7 +1070,7 @@ recordings.save('wxfile://tmp_abc.mp3', { label: 'hi' }).then((entry) => {
 }).then((entry) => {
   eq(entry, null, 'save resolves null when saveFile fails and nothing can be freed')
   return runExtraTests()
-}).then(() => runTailTests()).then(() => runSmokeTests()).then(() => runRound20Tests()).then(() => runKidArtTests()).then(() => runRound22Tests()).then(() => runRound23Tests()).then(() => runRound24Tests()).then(() => runRound25Tests()).then(() => runRound25bTests()).then(() => runRound26Tests()).then(() => runRound27Tests()).then(() => runRound28Tests()).then(() => runRound29Tests()).then(() => runRound29bTests()).then(() => runRound30Tests()).then(() => runRound31Tests()).then(() => runRound32Tests()).then(() => runRound33Tests()).then(() => runRound34Tests()).then(() => runRound35Tests()).then(() => runRound36Tests()).then(() => runRound37Tests()).then(() => runRound38Tests()).then(() => runRound39Tests()).then(() => runRound40Tests()).then(() => runRound41Tests()).then(() => runRound42Tests()).then(() => runRound43Tests()).then(() => runRound44Tests()).then(() => runRound45Tests()).then(() => runRound46Tests()).then(() => runRound47Tests()).then(() => runRound48Tests()).then(() => {
+}).then(() => runTailTests()).then(() => runSmokeTests()).then(() => runRound20Tests()).then(() => runKidArtTests()).then(() => runRound22Tests()).then(() => runRound23Tests()).then(() => runRound24Tests()).then(() => runRound25Tests()).then(() => runRound25bTests()).then(() => runRound26Tests()).then(() => runRound27Tests()).then(() => runRound28Tests()).then(() => runRound29Tests()).then(() => runRound29bTests()).then(() => runRound30Tests()).then(() => runRound31Tests()).then(() => runRound32Tests()).then(() => runRound33Tests()).then(() => runRound34Tests()).then(() => runRound35Tests()).then(() => runRound36Tests()).then(() => runRound37Tests()).then(() => runRound38Tests()).then(() => runRound39Tests()).then(() => runRound40Tests()).then(() => runRound41Tests()).then(() => runRound42Tests()).then(() => runRound43Tests()).then(() => runRound44Tests()).then(() => runRound45Tests()).then(() => runRound46Tests()).then(() => runRound47Tests()).then(() => runRound48Tests()).then(() => runRound49Tests()).then(() => {
   console.log(`\n单元测试结果：${pass} 通过 / ${fail} 失败`)
   if (fail) {
     failures.forEach(f => console.log('  ✗ ' + f))
@@ -7350,5 +7350,92 @@ async function runRound48Tests() {
     ok(false, 'S48-6 错词本 refresh：' + e.message)
   } finally {
     global.Page = savedP48
+  }
+}
+
+// ── 第四十九轮：只练今天建议的那几个 ────────────────────────────────
+// 只有建议没有入口，等于让用户自己一个个找。这里验：入口存在、真的只练子集、
+// 练完有「今天补完了」的结论、返回列表时不能只剩子集（否则错词看起来少了一大半）。
+async function runRound49Tests() {
+  const R49 = function (p) { return require('fs').readFileSync(require('path').join(__dirname, '..', p), 'utf8') }
+  const w49 = R49('pages/wrong/wrong.js')
+  ok(/startSuggested\(\)/.test(w49), 'S49-1 错词本有「只练建议的」方法')
+  ok(/filter\(function \(it\) \{ return it\.suggested \}\)/.test(w49), 'S49-1 只取标了 suggested 的那几个')
+  ok(/_suggestOnly = true/.test(w49), 'S49-1 记下「这次只练建议的子集」')
+  ok(/suggestOnly: false/.test(w49) && /_suggestOnly = false/.test(w49), 'S49-1 返回列表时把这个标记清掉')
+  ok(/suggestOnly: !!this\._suggestOnly/.test(w49), 'S49-1 完成页要知道这次是不是「只练建议的」')
+
+  const wl49 = R49('pages/wrong/wrong.wxml')
+  ok(/bindtap="startSuggested"/.test(wl49), 'S49-2 建议条上有入口按钮')
+  ok(/aria-label="只练今天建议的这几个词"/.test(wl49), 'S49-2 按钮有无障碍标签')
+  ok(/wx:if="\{\{suggestIds\.length > 0\}\}"/.test(wl49), 'S49-2 没有建议时不显示这个按钮')
+  ok(/suggestOnly \? '今天该补的补完了'/.test(wl49), 'S49-2 完成页换一句更贴合的话')
+
+  const st49 = require('../utils/storage')
+  const prof49 = require('../utils/profile')
+  const DAY49 = 24 * 3600 * 1000
+  prof49.setMode(prof49.current(), 'normal')
+  st49.setLang('en')
+  const past49 = Date.now()
+  // 特意造 7 个错词：建议上限是 5，这样「只练建议的」和「练整本」才真的不一样
+  st49.writeProgressAll({
+    en_001: { level: 1, reps: 1, lapses: 3, ef: 2.5, dueAt: past49 - 1 * DAY49, intervalDays: 1 },
+    en_002: { level: 1, reps: 1, lapses: 2, ef: 2.5, dueAt: past49 - 10 * DAY49, intervalDays: 1 },
+    en_003: { level: 1, reps: 1, lapses: 2, ef: 2.5, dueAt: past49 - 5 * DAY49, intervalDays: 1 },
+    en_004: { level: 1, reps: 1, lapses: 1, ef: 2.5, dueAt: past49 + 2 * DAY49, intervalDays: 2 },
+    en_005: { level: 1, reps: 1, lapses: 1, ef: 2.5, dueAt: past49 + 3 * DAY49, intervalDays: 3 },
+    en_006: { level: 1, reps: 1, lapses: 1, ef: 2.5, dueAt: past49 + 4 * DAY49, intervalDays: 4 },
+    en_007: { level: 1, reps: 1, lapses: 1, ef: 2.5, dueAt: past49 + 5 * DAY49, intervalDays: 5 }
+  })
+  let def49 = null
+  const savedPage49 = global.Page
+  global.Page = function (o) { def49 = o; return o }
+  try {
+    delete require.cache[require.resolve('../pages/wrong/wrong.js')]
+    require('../pages/wrong/wrong.js')
+    const make49 = function () {
+      const inst = Object.assign({}, def49)
+      inst.data = JSON.parse(JSON.stringify(def49.data || {}))
+      inst.setData = function (o, cb) { Object.assign(this.data, o); if (cb) cb.call(this) }
+      ;(def49.behaviors || []).forEach(function (b) {
+        Object.assign(inst.data, b.data || {})
+        Object.assign(inst, b.methods || {})
+      })
+      inst.data.isKid = false
+      inst.onLoad({})
+      inst.onShow()
+      return inst
+    }
+    const inst = make49()
+    const allN = (inst._all || []).length
+    const suggestN = (inst.data.suggestIds || []).length
+    ok(allN >= 7 && suggestN === 5, 'S49-3 前置：错词 ' + allN + ' 个、建议 ' + suggestN + ' 个（上限 5）')
+
+    inst.startSuggested()
+    eq(inst.data.mode, 'review', 'S49-3 点了就进复习模式')
+    eq((inst.data.items || []).length, suggestN, 'S49-3 复习队列只有建议的那几个（' + suggestN + '）')
+    ok((inst.data.items || []).every(function (it) { return it.suggested }), 'S49-3 队列里没有非建议词混进来')
+    eq((inst.data.current || {}).id, 'en_002', 'S49-3 从最该练的那个开始（逾期 10 天）')
+    ok(inst._suggestOnly === true, 'S49-3 标记住「这次只练建议的」')
+
+    // 全答对，走到完成页
+    let guard = 0
+    while (inst.data.mode === 'review' && guard++ < 20) {
+      inst.showAnswer()
+      inst.grade({ currentTarget: { dataset: { q: 3 } } })
+    }
+    eq(inst.data.mode, 'done', 'S49-4 练完进完成页')
+    eq(inst.data.suggestOnly, true, 'S49-4 完成页知道这次是「只练建议的」')
+    eq(inst.data.doneCount, suggestN, 'S49-4 数量对得上')
+
+    inst.backToList()
+    eq(inst.data.mode, 'list', 'S49-4 能返回列表')
+    eq(inst.data.suggestOnly, false, 'S49-4 返回后标记清掉（下次「开始重练」是整本）')
+    ok((inst.data.total || 0) >= 1, 'S49-4 返回列表后仍有错词（刚答对的已经被销账）')
+    ok((inst.data.items || []).length <= (inst.data.total || 0), 'S49-4 列表行数不超过总数')
+  } catch (e) {
+    ok(false, 'S49-3/4 只练建议的：' + e.message)
+  } finally {
+    global.Page = savedPage49
   }
 }

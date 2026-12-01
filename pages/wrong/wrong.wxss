@@ -189,3 +189,24 @@
 .theme-dark .suggest-bar { background: #23304A; }
 .theme-dark .suggest-text { color: #8FB4FF; }
 .theme-dark .suggest-tag { color: #F0C070; }
+
+/* 第四十九轮：建议条上的「只练这 N 个」 */
+.suggest-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.suggest-text { flex: 1; margin-right: 12rpx; }
+.suggest-go {
+  min-height: 64rpx;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 16rpx;
+  border-radius: 10rpx;
+  background: var(--brand-ink);
+  color: #FFFFFF;
+  font-size: calc(24rpx * var(--fs, 1) * var(--kid, 1));
+  white-space: nowrap;
+}
+.theme-dark .suggest-go { background: #4869F0; }
