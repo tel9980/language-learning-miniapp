@@ -14,6 +14,7 @@ const badges = require('../../utils/badges')
 const textFit = require('../../utils/text-fit')
 const kidArt = require('../../utils/kid-illustration')
 const langPicker = require('../../utils/lang-picker')
+const roundSummary = require('../../utils/round-summary')
 
 // 首帧语言名（第十轮）：初始 data 原来写死 langName: '英语'，onShow 才覆盖，
 // 学日语的用户每次进页面都会先闪一下「英语」。这里在模块加载时就按当前语种算好。
@@ -32,7 +33,9 @@ Page({
     catNames: ['全部分类'], catIndex: 0, catValue: '', catEmpty: false,
     knownCount: 0, nextDue: 0, combo: 0,
     // 第二十七轮：这张卡「这批做几张」，dueShown < dueCount 时页面提示「做完接着来」
-    dueShown: 0
+    dueShown: 0,
+    // 第四十七轮：一轮练完的小结（练了几个 / 记得几个 / 哪几个最难 / 明天先复习什么）
+    roundSummary: null
   },
   onShow() {
     // 让右上角菜单里出现「分享到朋友圈」（第十轮）
@@ -69,6 +72,9 @@ Page({
     return [this.data.mode, storage.getCurrentLang(), this.data.catValue || '', this.data.isKid ? 'kid' : 'std'].join('|')
   },
   load() {
+    // 新一轮开始，上一轮的小结要收起来（否则会叠在新卡片下面）
+    if (this.data.roundSummary) this.setData({ roundSummary: null })
+    this._roundStats = { total: 0, right: 0, wrong: 0 }
     const lang = storage.getCurrentLang()
     const meta = getLangMeta(lang)
     // 第二十九轮：新用户第一次点进「学习」，看到的是「🎉 暂无待复习单词」。
@@ -178,7 +184,8 @@ Page({
   },
   speak() {
     const w = this.data.current
-    if (!w) return
+    // 一轮已经结束（小结卡片立着）时不再评卡：否则同一张卡会被反复记进进度
+    if (!w || this.data.roundSummary) return
     const lang = storage.getCurrentLang()
     if (this._player && this._player.destroy) this._player.destroy()
     this._player = audio.speak(w.word, false, {
@@ -216,6 +223,11 @@ Page({
     // S24-5：学习页是「自己说会了」的自评，没有客观对错，权重打八折；
     // sameDay 交给 review 自己按上次 dueAt 判断（同一天反复自评只外推 1.2 倍，不重复晋级）
     storage.review(w.id, q, { weight: 0.8 })
+    // 第四十七轮：本轮小结要「练了几个、记得几个」，所以按动作累加（重练的那几遍也算，
+    // 因为用户确实又过了一遍；想看单轮干净数字的话看 accuracy 而不是计数）
+    const rs = this._roundStats || (this._roundStats = { total: 0, right: 0, wrong: 0 })
+    rs.total += 1
+    if (q === 0) rs.wrong += 1; else rs.right += 1
     // 第十五轮：记下这一轮答错的词，练完可以立刻重练（见 _advance）
     if (q === 0) {
       // 存的是词对象本身，不是 id —— 重练时队列要直接能被 setData 拿去渲染
@@ -284,14 +296,21 @@ Page({
           })
           return
         }
+        // 第四十七轮：以前这里直接 toast「本轮完成」再自动重开一轮，用户看不到任何数字。
+        // 现在停在本页给个小结（练了几个 / 哪几个最难 / 明天先复习什么），由用户点「再来一轮」。
+        // current 也要收起来：不然卡片还立在那儿，用户再点一下「记得」会把同一张卡又评一遍
+        this.setData({ roundSummary: this._buildSummary(), current: null, queueLen: 0 })
         wx.showToast({ title: '本轮完成！', icon: 'success' })
-        this.later(() => this.load(), 600)
         return
       }
       const that = this
+      const sm = this._buildSummary()
+      this.setData({ roundSummary: sm, current: null, queueLen: 0 })
+      const hardWords = sm.hard.map(function (x) { return x.word }).filter(Boolean).join('、')
       wx.showModal({
         title: '这一轮练完了',
-        content: '有 ' + wrong.length + ' 个词没记住。要不要现在再过一遍？',
+        content: '有 ' + wrong.length + ' 个词没记住。要不要现在再过一遍？' +
+          (hardWords ? '\n最难的：' + hardWords : ''),
         confirmText: '再练一遍',
         cancelText: '先歇会儿',
         success(res) {
@@ -303,10 +322,35 @@ Page({
       })
     }
   },
+  // 第四十七轮：本轮小结。到期词从当前语种里取，按 dueAt 从早到晚排（逾期最久的最该先复习）
+  _buildSummary() {
+    let due = []
+    try {
+      const lang = storage.getCurrentLang()
+      const prog = storage.getProgress() || {}
+      const now = Date.now()
+      due = (getWords(lang) || []).filter(function (w) {
+        const p = prog[w.id]
+        return p && typeof p.dueAt === 'number' && p.dueAt > now
+      }).map(function (w) {
+        return { id: w.id, word: w.word, dueAt: prog[w.id].dueAt }
+      })
+    } catch (e) {
+      // 小结只是锦上添花，取不到就少一块，不能因此让整轮结束流程失败
+      due = []
+    }
+    return roundSummary.build(this._roundStats, this._roundWrong, due, Date.now())
+  },
+  // 小结卡上的「再来一轮」
+  startNextRound() {
+    this.setData({ roundSummary: null })
+    this.load()
+  },
   // 只把这一轮答错的词排成新一轮，不写进度、不动到期时间
   _retryRound(wrong) {
     this._queue = wrong.slice()
     this._roundWrong = []
+    this._roundStats = { total: 0, right: 0, wrong: 0 }
     this._roundSig = this._sig()
     this.setData({
       queueLen: this._queue.length,
@@ -315,7 +359,8 @@ Page({
       art: kidArt.artOf(this._queue[0], !!this.data.isKid),
       longWord: textFit.learnNeedsSmall((this._queue[0] || {}).word),
       flipped: false,
-      catEmpty: false
+      catEmpty: false,
+      roundSummary: null
     })
     if (this._queue[1]) audio.prefetch(this._queue[1].id)
     wx.showToast({ title: '再过一遍这 ' + this._queue.length + ' 个', icon: 'none' })

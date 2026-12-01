@@ -1070,7 +1070,7 @@ recordings.save('wxfile://tmp_abc.mp3', { label: 'hi' }).then((entry) => {
 }).then((entry) => {
   eq(entry, null, 'save resolves null when saveFile fails and nothing can be freed')
   return runExtraTests()
-}).then(() => runTailTests()).then(() => runSmokeTests()).then(() => runRound20Tests()).then(() => runKidArtTests()).then(() => runRound22Tests()).then(() => runRound23Tests()).then(() => runRound24Tests()).then(() => runRound25Tests()).then(() => runRound25bTests()).then(() => runRound26Tests()).then(() => runRound27Tests()).then(() => runRound28Tests()).then(() => runRound29Tests()).then(() => runRound29bTests()).then(() => runRound30Tests()).then(() => runRound31Tests()).then(() => runRound32Tests()).then(() => runRound33Tests()).then(() => runRound34Tests()).then(() => runRound35Tests()).then(() => runRound36Tests()).then(() => runRound37Tests()).then(() => runRound38Tests()).then(() => runRound39Tests()).then(() => runRound40Tests()).then(() => runRound41Tests()).then(() => runRound42Tests()).then(() => runRound43Tests()).then(() => runRound44Tests()).then(() => runRound45Tests()).then(() => runRound46Tests()).then(() => {
+}).then(() => runTailTests()).then(() => runSmokeTests()).then(() => runRound20Tests()).then(() => runKidArtTests()).then(() => runRound22Tests()).then(() => runRound23Tests()).then(() => runRound24Tests()).then(() => runRound25Tests()).then(() => runRound25bTests()).then(() => runRound26Tests()).then(() => runRound27Tests()).then(() => runRound28Tests()).then(() => runRound29Tests()).then(() => runRound29bTests()).then(() => runRound30Tests()).then(() => runRound31Tests()).then(() => runRound32Tests()).then(() => runRound33Tests()).then(() => runRound34Tests()).then(() => runRound35Tests()).then(() => runRound36Tests()).then(() => runRound37Tests()).then(() => runRound38Tests()).then(() => runRound39Tests()).then(() => runRound40Tests()).then(() => runRound41Tests()).then(() => runRound42Tests()).then(() => runRound43Tests()).then(() => runRound44Tests()).then(() => runRound45Tests()).then(() => runRound46Tests()).then(() => runRound47Tests()).then(() => {
   console.log(`\n单元测试结果：${pass} 通过 / ${fail} 失败`)
   if (fail) {
     failures.forEach(f => console.log('  ✗ ' + f))
@@ -7191,4 +7191,59 @@ async function runRound46Tests() {
   // 复原，别影响后面的用例
   prof46.setMode(prof46.current(), 'adult')
   st46.setLang('en'); st46.setDailyGoal(20); st46.setOnboarded(false)
+}
+
+// ── 第四十七轮：一轮练完给个小结 ──────────────────────────────────
+// 小结的价值是「数字要真」。所以这里只做纯函数测试（喂数字看输出），
+// 页面接线用静态断言盯住「有没有真的接上」，点击流程交给交互脚本。
+async function runRound47Tests() {
+  const rs47 = require('../utils/round-summary')
+  const now47 = 1767225600000   // 固定时间，避免用例随真实时间漂移
+
+  const due47 = [
+    { id: 'a', word: 'apple', dueAt: now47 + 3000 },
+    { id: 'b', word: 'banana', dueAt: now47 + 1000 },
+    { id: 'c', word: 'cat', dueAt: now47 + 2000 },
+    { id: 'd', word: 'dog', dueAt: now47 + 4000 },
+    { id: 'e', word: 'egg', dueAt: now47 - 1000 }        // 已经逾期，不算「明天」
+  ]
+  const wrong47 = [
+    { id: 'w1', word: 'apple' }, { id: 'w2', word: 'banana' },
+    { id: 'w3', word: 'cat' }, { id: 'w4', word: 'dog' },
+    { id: 'w1', word: 'apple' }                          // 重复的同一个词只算一次
+  ]
+  const sm47 = rs47.build({ total: 4, right: 3, wrong: 1 }, wrong47, due47, now47)
+  eq(sm47.total, 4, 'S47-1 总数照抄')
+  eq(sm47.accuracy, 75, 'S47-1 正确率 = 记得 / 总数')
+  eq(sm47.hard.length, rs47.HARD_MAX, 'S47-1 最难的词最多列 3 个')
+  eq(sm47.hard[0].word, 'apple', 'S47-1 按答错顺序排（先错的先列）')
+  eq(sm47.tomorrow.length, 3, 'S47-1 明天先复习最多 3 个')
+  eq(sm47.tomorrow[0].word, 'banana', 'S47-2 明天先复习按到期时间从早到晚（逾期最久的算今天，不进「明天」）')
+  eq(sm47.tomorrowCount, 4, 'S47-2 明天的总数要报全量（不只报列出来的 3 个）')
+  ok(sm47.line.indexOf('练了 4 个') >= 0 && sm47.line.indexOf('75%') >= 0, 'S47-2 一句话说得清（' + sm47.line + '）')
+
+  const empty47 = rs47.build(null, null, null, now47)
+  eq(empty47.total, 0, 'S47-3 没统计数据时不炸')
+  eq(empty47.accuracy, 0, 'S47-3 没练习时正确率是 0 而不是 NaN')
+  ok(/没有练习记录/.test(empty47.line), 'S47-3 空数据给一句人话')
+
+  const none47 = rs47.build({ total: 2, right: 2, wrong: 0 }, [], [], now47)
+  eq(none47.hard.length, 0, 'S47-3 全对时没有「最难」这一行')
+  eq(none47.tomorrow.length, 0, 'S47-3 没有到期词时「明天先复习」也不显示')
+
+  const R47 = function (p) { return require('fs').readFileSync(require('path').join(__dirname, '..', p), 'utf8') }
+  const learn47 = R47('pages/learn/learn.js')
+  ok(/roundSummary: null/.test(learn47), 'S47-4 页面 data 里有 roundSummary 位')
+  ok(/_buildSummary\(\)/.test(learn47), 'S47-4 有构造小结的方法')
+  ok(/roundSummary\.build\(this\._roundStats/.test(learn47), 'S47-4 小结走公共模块算，别在页面里各算一套')
+  ok(/_roundStats\.total \+= 1|rs\.total \+= 1/.test(learn47), 'S47-4 rate 里按动作累计本轮数字')
+  ok(/startNextRound\(\)/.test(learn47), 'S47-4 小结卡上的「再来一轮」有对应方法')
+  ok(/setData\(\{ roundSummary: null \}\)/.test(learn47), 'S47-4 开新一轮时把上一轮小结收起来（否则会叠在新卡下面）')
+  ok(/setData\(\{ roundSummary: this\._buildSummary\(\), current: null/.test(learn47), 'S47-4 一轮干净练完也要出小结，并把卡片收起来（不只是一句 toast）')
+
+  const lw47 = R47('pages/learn/learn.wxml')
+  ok(/wx:if="\{\{roundSummary\}\}"/.test(lw47), 'S47-5 模板上有小结区')
+  ok(/bindtap="startNextRound"/.test(lw47), 'S47-5 「再来一轮」按钮接了方法')
+  ok(/roundSummary\.hard/.test(lw47) && /roundSummary\.tomorrow/.test(lw47), 'S47-5 最难与明天两块都渲染')
+  ok(/roundSummary\.tomorrowCount > roundSummary\.tomorrow\.length/.test(lw47), 'S47-5 只列 3 个时要提示「等 N 个」')
 }

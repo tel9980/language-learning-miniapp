@@ -71,6 +71,24 @@
 
   <!-- 空状态 -->
   <view class="empty card" wx:else>
+    <!-- 第四十七轮：一轮练完先给小结，再谈下一步。练了几个 / 记得几个 / 哪几个最难 / 明天先复习什么 -->
+    <view class="round-summary" wx:if="{{roundSummary}}">
+      <view class="rs-title">这一轮的小结</view>
+      <view class="rs-line">{{roundSummary.line}}</view>
+      <view class="rs-row" wx:if="{{roundSummary.hard.length > 0}}">
+        <text class="rs-label">最难</text>
+        <text class="rs-chip" wx:for="{{roundSummary.hard}}" wx:key="id">{{item.word}}</text>
+      </view>
+      <view class="rs-row" wx:if="{{roundSummary.tomorrow.length > 0}}">
+        <text class="rs-label">明天先复习</text>
+        <text class="rs-chip soft" wx:for="{{roundSummary.tomorrow}}" wx:key="id">{{item.word}}</text>
+        <text class="rs-more" wx:if="{{roundSummary.tomorrowCount > roundSummary.tomorrow.length}}">等 {{roundSummary.tomorrowCount}} 个</text>
+      </view>
+      <view class="rs-actions">
+        <view hover-class="tap-hover" class="rs-btn primary" bindtap="startNextRound" aria-role="button">再来一轮</view>
+        <view hover-class="tap-hover" class="rs-btn" bindtap="goStats" aria-role="button">看看统计</view>
+      </view>
+    </view>
     <view class="empty-icon">{{mode==='due'?'🎉':'📚'}}</view>
     <view class="title" wx:if="{{mode==='due'}}">暂无待复习单词</view>
     <view class="title" wx:elif="{{catEmpty}}">这个分类的新词学完了</view>

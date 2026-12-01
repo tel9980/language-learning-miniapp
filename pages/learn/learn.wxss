@@ -134,3 +134,80 @@
 .lang-tap { color: var(--brand-ink); }
 /* 第二十七轮：分批提示。用 --ink-2（白底 6.0），别用浅灰 */
 .batch-hint { text-align: center; font-size: calc(21rpx * var(--fs, 1) * var(--kid, 1)); color: var(--ink-2); margin: 8rpx 0 4rpx; }
+
+/* 第四十七轮：本轮小结卡。字号一律乘 --fs / --kid，避免踩到 W4 字号门禁 */
+.round-summary {
+  margin-bottom: 24rpx;
+  padding: 24rpx 20rpx;
+  border-radius: 16rpx;
+  background: #F7F9FC;
+  text-align: left;
+}
+.rs-title {
+  font-size: calc(26rpx * var(--fs, 1) * var(--kid, 1));
+  color: var(--ink-2);
+  margin-bottom: 10rpx;
+}
+.rs-line {
+  font-size: calc(30rpx * var(--fs, 1) * var(--kid, 1));
+  color: var(--ink-1, #262D3D);
+  font-weight: 600;
+  margin-bottom: 14rpx;
+}
+.rs-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  margin-bottom: 10rpx;
+}
+.rs-label {
+  font-size: calc(24rpx * var(--fs, 1) * var(--kid, 1));
+  color: var(--ink-2);
+  margin-right: 10rpx;
+}
+.rs-chip {
+  font-size: calc(24rpx * var(--fs, 1) * var(--kid, 1));
+  color: var(--bad);
+  background: #FFF0F0;
+  border-radius: 8rpx;
+  padding: 2rpx 10rpx;
+  margin-right: 8rpx;
+  margin-bottom: 4rpx;
+}
+.rs-chip.soft {
+  color: var(--brand-ink);
+  background: #EEF1FB;
+}
+.rs-more {
+  font-size: calc(24rpx * var(--fs, 1) * var(--kid, 1));
+  color: var(--ink-2);
+}
+.rs-actions {
+  display: flex;
+  margin-top: 16rpx;
+}
+.rs-btn {
+  flex: 1;
+  min-height: 64rpx;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 12rpx;
+  font-size: calc(28rpx * var(--fs, 1) * var(--kid, 1));
+  color: var(--brand-ink);
+  background: #FFFFFF;
+  border: 1rpx solid #DCE3F3;
+  margin-right: 12rpx;
+}
+.rs-btn:last-child { margin-right: 0; }
+.rs-btn.primary {
+  color: #FFFFFF;
+  background: var(--brand-ink);
+  border-color: var(--brand-ink);
+}
+.theme-dark .round-summary { background: #222836; }
+.theme-dark .rs-line { color: #E8ECF5; }
+.theme-dark .rs-chip { background: #3A2124; color: #FF9A9A; }
+.theme-dark .rs-chip.soft { background: #23304A; color: #8FB4FF; }
+.theme-dark .rs-btn { background: #2B3448; border-color: #3A4356; color: #8FA8FF; }
+.theme-dark .rs-btn.primary { background: #4869F0; border-color: #4869F0; color: #FFFFFF; }

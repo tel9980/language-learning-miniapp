@@ -522,6 +522,42 @@ async function main() {
     problems.push('场景 14（首页该不该弹向导）自身出错: ' + e.message)
   }
 
+  // ── 场景 15：一轮练完的小结 ───────────────────────────────────────────
+  // 整轮结束后用户最想知道三件事：练了几个 / 哪几个最难 / 明天先复习什么。
+  try {
+    const env = boot({})
+    const storage = require('../utils/storage')
+    storage.setLang('en')
+    storage.writeProgressAll({})
+    storage.flush(); storage.invalidate()
+    const learn = loadPage('pages/learn/learn')
+    const len = (learn._queue || []).length
+    check(len > 3, '小结：前置，这一轮有 ' + len + ' 张卡')
+    // 第一张故意答错，后面全答对
+    learn._ratedAt = 0
+    learn.rate({ currentTarget: { dataset: { q: 0 } } })
+    let guard = 0
+    while (!learn.data.roundSummary && guard++ < 200) {
+      learn._ratedAt = 0
+      learn.rate({ currentTarget: { dataset: { q: 5 } } })
+    }
+    const sm = learn.data.roundSummary
+    check(!!sm, '小结：整轮结束后页面上有小结数据')
+    check(!!sm && sm.total === len, '小结：总数等于这一轮的张数（' + (sm && sm.total) + ' vs ' + len + '）')
+    check(!!sm && sm.wrong === 1 && sm.right === len - 1, '小结：对错分开数（' + (sm && sm.right) + ' 对 / ' + (sm && sm.wrong) + ' 错）')
+    check(!!sm && sm.hard.length === 1 && sm.hard[0].id === learn._roundWrong[0].id, '小结：最难的词就是刚才答错那个')
+    check(!!sm && /练了 \d+ 个/.test(sm.line), '小结：有一句能直接读的话（' + (sm && sm.line) + '）')
+    const modal = env.calls.modal.filter(function (m) { return /这一轮练完了/.test(m.title || '') })[0]
+    check(!!modal, '小结：弹窗还在（不因为加了小结就把重练入口拆掉）')
+    check(!!modal && /最难的：/.test(modal.content || ''), '小结：弹窗里也带一句「最难的」')
+    learn.startNextRound()
+    check(learn.data.roundSummary === null, '小结：点「再来一轮」把小结收起来')
+    check((learn._queue || []).length > 0, '小结：点「再来一轮」真的换了新一批卡')
+    env.restore()
+  } catch (e) {
+    problems.push('场景 15（本轮小结）自身出错: ' + e.message)
+  }
+
   if (process.env.INTERACT_VERBOSE) steps.forEach(function (s) { console.log(s) })
 }
 
