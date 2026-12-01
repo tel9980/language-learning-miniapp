@@ -96,6 +96,11 @@
     </view>
   </view>
 
+  <!-- 第二十七轮：到期很多时说明「这批做几张」，否则用户看到 539 就直接退了 -->
+  <view class="batch-hint" wx:if="{{mode==='due' && dueCount>dueShown}}">
+    共 {{dueCount}} 个到期 · 这批先做 {{dueShown}} 个，做完接着来
+  </view>
+
   <view class="progress-line" wx:if="{{current}}">
     {{index+1}} / {{queueLen}} ·
     <!-- S24-32：语种名原来只是文字，想换语言得退回首页 -->

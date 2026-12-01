@@ -287,7 +287,7 @@ Page({
     if (!r1.added && r1.skipped) {
       wx.showToast({ title: '这个词已经在「我的素材」里了', icon: 'none' })
     } else if (r1.capped) {
-      wx.showToast({ title: '素材已满 300 条，先去导入页删几条', icon: 'none' })
+      wx.showToast({ title: '素材满了，去导入页删几条', icon: 'none' })
     } else {
       wx.showToast({ title: '已存入「我的素材」', icon: 'none' })
     }

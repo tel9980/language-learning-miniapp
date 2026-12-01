@@ -6,7 +6,7 @@
 
   <view class="card">
     <view class="field-label">场景名称（可选）</view>
-    <input class="input" placeholder="如：商务邮件 / 旅行用语" value="{{scene}}" bindinput="onSceneInput" />
+    <input class="input" placeholder="如：商务邮件 / 旅行用语" value="{{scene}}" cursor-spacing="24" bindinput="onSceneInput" />
     <!-- S24-31：用过的场景点一下就填回来，不用每次重打 -->
     <view class="scene-chips" wx:if="{{sceneChips.length}}">
       <view class="scene-chip" wx:for="{{sceneChips}}" wx:key="*this" data-scene="{{item}}" bindtap="pickScene" aria-role="button">{{item}}</view>

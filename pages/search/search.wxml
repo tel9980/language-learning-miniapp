@@ -1,7 +1,7 @@
 <view class="container {{themeClass}}">
   <view class="search-bar card">
     <view class="search-icon">🔍</view>
-    <input class="search-input" placeholder="搜索单词、释义或例句" confirm-type="search"
+    <input class="search-input" cursor-spacing="24" placeholder="搜索单词、释义或例句" confirm-type="search"
            value="{{keyword}}" bindinput="onInput" bindconfirm="onConfirm" />
     <view class="clear-btn" wx:if="{{keyword}}" bindtap="clearKeyword" aria-role="button">✕</view>
   </view>

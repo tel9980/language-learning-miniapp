@@ -1070,7 +1070,7 @@ recordings.save('wxfile://tmp_abc.mp3', { label: 'hi' }).then((entry) => {
 }).then((entry) => {
   eq(entry, null, 'save resolves null when saveFile fails and nothing can be freed')
   return runExtraTests()
-}).then(() => runTailTests()).then(() => runSmokeTests()).then(() => runRound20Tests()).then(() => runKidArtTests()).then(() => runRound22Tests()).then(() => runRound23Tests()).then(() => runRound24Tests()).then(() => runRound25Tests()).then(() => runRound25bTests()).then(() => runRound26Tests()).then(() => {
+}).then(() => runTailTests()).then(() => runSmokeTests()).then(() => runRound20Tests()).then(() => runKidArtTests()).then(() => runRound22Tests()).then(() => runRound23Tests()).then(() => runRound24Tests()).then(() => runRound25Tests()).then(() => runRound25bTests()).then(() => runRound26Tests()).then(() => runRound27Tests()).then(() => {
   console.log(`\n单元测试结果：${pass} 通过 / ${fail} 失败`)
   if (fail) {
     failures.forEach(f => console.log('  ✗ ' + f))
@@ -5572,6 +5572,79 @@ async function runRound26Tests() {
   ok(/diagnostics\.report\(storage, onlineData\)/.test(R26('pages/stats/stats.js')), 'S26-6 诊断信息来自真实 storage 与词库缓存')
   ok(/bindtap="copyDiagnostics"/.test(R26('pages/stats/stats.wxml')), 'S26-6 按钮挂上了')
   ok(/\\\.\(json\|csv\)\$/.test(R26('utils/backup-file.js')), 'S26-5 清理旧文件时也算上 .csv')
+}
+
+// ---- 第二十七轮：复习封顶 / 键盘 / toast 文案 / 分享图 ----
+async function runRound27Tests() {
+  const fs27 = require('fs')
+  const path27 = require('path')
+  const R27 = function (p) { return fs27.readFileSync(__dirname + '/../' + p, 'utf8') }
+
+  // ---------- S27-1 复习封顶 ----------
+  eq(storage.DUE_BATCH, 60, 'S27-1 一批最多 60 张复习卡')
+  const lang27 = 'en'
+  const due27 = storage.getDueWords(lang27)
+  if (due27.length >= 3) {
+    let sorted27 = true
+    for (let i = 1; i < due27.length; i++) {
+      const a = storage.progressPeek()[due27[i - 1].id]
+      const b = storage.progressPeek()[due27[i].id]
+      if ((a.dueAt || 0) > (b.dueAt || 0)) { sorted27 = false; break }
+    }
+    ok(sorted27, 'S27-1 到期队列按到期时间升序（以前是词库字母序，最该复习的排最后）')
+  } else {
+    ok(true, 'S27-1 到期队列排序（当前没有到期词，跳过）')
+  }
+  const learn27 = R27('pages/learn/learn.js')
+  ok(/slice\(0, storage\.DUE_BATCH\)/.test(learn27), 'S27-1 学习页把到期队列截到一批')
+  ok(/dueShown: Math\.min\(dueWords\.length, storage\.DUE_BATCH\)/.test(learn27),
+    'S27-1 页面知道「这批几张」（否则用户看到的还是 539）')
+  ok(/\n  _dueRest\(\) \{/.test(learn27), 'S27-1 有「还剩多少到期」的算法（做完一批接着问）')
+  ok(/还有 ' \+ rest \+ ' 个词到期/.test(learn27), 'S27-1 一批做完且还有剩时明确告知')
+  ok(/batch-hint/.test(R27('pages/learn/learn.wxml')), 'S27-1 页面上有分批提示')
+  ok(/共 \{\{dueCount\}\} 个到期 · 这批先做 \{\{dueShown\}\} 个/.test(R27('pages/learn/learn.wxml')),
+    'S27-1 提示写清「共几张 / 这批几张」')
+  // 儿童模式过滤不能被这次改动冲掉（两处都还在）
+  const kidFilter27 = (learn27.match(/kidMode\.allowedWords\(storage\.getDueWords/g) || []).length
+  ok(kidFilter27 >= 2, 'S27-1 封顶后到期取词仍过儿童模式（2 处，实际 ' + kidFilter27 + '）')
+
+  // ---------- S27-2 键盘遮挡 ----------
+  const inputFiles27 = ['pages/quiz/quiz.wxml', 'pages/import/import.wxml', 'pages/search/search.wxml']
+  inputFiles27.forEach(function (f) {
+    const src = R27(f)
+    const inputs = src.match(/<input[\s\S]{0,400}?\/>/g) || []
+    let allOk = inputs.length > 0
+    inputs.forEach(function (tag) {
+      if (tag.indexOf('cursor-spacing') < 0) allOk = false
+    })
+    ok(allOk, 'S27-2 ' + f + ' 的 input 都带 cursor-spacing（键盘弹起留出空隙）')
+  })
+
+  // ---------- S27-3 toast 文案不超两行 ----------
+  // 微信 toast 只显示两行，约 14–16 个字，超了直接截断，用户看到半句话。
+  const jsFiles27 = ['app.js']
+  ;['pages', 'utils'].forEach(function (dir) {
+    fs27.readdirSync(path27.join(__dirname, '..', dir)).forEach(function (n) {
+      const p = path27.join(__dirname, '..', dir, n, n + '.js')
+      if (fs27.existsSync(p)) jsFiles27.push(dir + '/' + n + '/' + n + '.js')
+    })
+  })
+  const longToast27 = []
+  jsFiles27.forEach(function (rel) {
+    const src = R27(rel)
+    const re = /showToast\(\{[\s\S]{0,120}?title:\s*'([^']+)'/g
+    let m
+    while ((m = re.exec(src))) {
+      const chars = Array.from(m[1]).length
+      if (chars > 14) longToast27.push(rel + ' (' + chars + ' 字) ' + m[1])
+    }
+  })
+  eq(longToast27.length, 0, 'S27-3 没有超过 14 字的 toast（微信只显示两行，超了会被截断）：' + longToast27.slice(0, 3).join(' | '))
+  ok(longToast27.length === 0, 'S27-3 toast 文案长度体检通过')
+
+  // ---------- S27-4 分享图 ----------
+  const share27 = R27('pages/share/share.js')
+  ok(!/imageUrl: ''/.test(share27), 'S27-4 没有留一个空的 imageUrl（等于没配，转发出去是随机截图）')
 }
 
 // 第二批开工时把 .then(() => runRound25bTests()) 接进链里。

@@ -30,7 +30,9 @@ Page({
     mode: 'due', dueCount: 0, current: null, longWord: false, flipped: false,
     queueLen: 0, index: 0, langName: _firstLangMeta.name, tts: _firstLangMeta.tts, totalWords: 0, art: null,
     catNames: ['全部分类'], catIndex: 0, catValue: '', catEmpty: false,
-    knownCount: 0, nextDue: 0, combo: 0
+    knownCount: 0, nextDue: 0, combo: 0,
+    // 第二十七轮：这张卡「这批做几张」，dueShown < dueCount 时页面提示「做完接着来」
+    dueShown: 0
   },
   onShow() {
     // 让右上角菜单里出现「分享到朋友圈」（第十轮）
@@ -92,6 +94,7 @@ Page({
       // 儿童模式下总数也要跟着分类过滤走，否则会显示「共 800 词」但只学得到一半
       totalWords: kidMode.allowedWords(getWords(lang), isKid).length,
       dueCount: dueWords.length,
+      dueShown: Math.min(dueWords.length, storage.DUE_BATCH),
       catNames: catNames, catIndex: catIndex, catValue: this._catValues[catIndex],
       knownCount: storage.getKnownIds().length,
       nextDue: dueWords.length,
@@ -110,7 +113,9 @@ Page({
     // 带初值：冒烟测试的「未声明模块引用」检查按 `let x =` 认声明，裸 `let list` 会被当成外部模块
     let list = []
     if (this.data.mode === 'due') {
-      list = kidMode.allowedWords(storage.getDueWords(lang), !!this.data.isKid)
+      // 第二十七轮：一批最多 DUE_BATCH 张。到期的词留在 dueAt 不动，
+      // 这批做完再进页面就是下一批 —— 不丢词，只是不把 539 张一次怼到脸上。
+      list = kidMode.allowedWords(storage.getDueWords(lang), !!this.data.isKid).slice(0, storage.DUE_BATCH)
     } else {
       // S26-1：一轮学几个新词由「今日目标剩下多少」决定（1–20），
       // 以前固定 5 个 —— 用户把目标设成 10 或 30，行为一模一样，目标等于摆设。
@@ -173,6 +178,14 @@ Page({
   // this.data.current 已经是下一张卡了。手快连点两下，第二下会把一张**根本没看到**的卡
   // 也评掉（实测：队列 5 张，连点后进度多 2 个词，第 2 张被标成「记得」，之后很久不再出现）。
   // 250ms 足够挡住连点，又不影响正常节奏——人看一张卡不可能比这更快。
+  // 第二十七轮：还剩多少个到期（过儿童模式过滤，和队列口径一致）
+  _dueRest() {
+    const lang = storage.getCurrentLang()
+    try {
+      return kidMode.allowedWords(storage.getDueWords(lang), !!this.data.isKid).length
+    } catch (e) { return 0 }
+  },
+
   _tooFast() {
     const now = Date.now()
     if (now - (this._ratedAt || 0) < 250) return true
@@ -242,6 +255,20 @@ Page({
       // 现在直接给出「再练这 N 个」，走的是同一套队列，不改任何进度数据。
       const wrong = this._roundWrong || []
       if (!wrong.length) {
+        // 第二十七轮：这批做完了但还有到期的 —— 直接说清楚，别让用户以为「没词了」
+        const rest = this._dueRest()
+        if (rest > 0) {
+          const that0 = this
+          wx.showModal({
+            title: '这批做完了',
+            content: '还有 ' + rest + ' 个词到期，接着来一批吗？',
+            confirmText: '接着来',
+            cancelText: '先歇会儿',
+            success(res) { if (res.confirm) that0.load() },
+            fail() {}
+          })
+          return
+        }
         wx.showToast({ title: '本轮完成！', icon: 'success' })
         this.later(() => this.load(), 600)
         return

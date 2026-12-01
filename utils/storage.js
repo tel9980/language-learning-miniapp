@@ -603,14 +603,23 @@ function trimDaily(daily) {
 // 第二十二轮 S22-6：以下三个只读热路径改用 progressPeek()，省掉 clone 全表。
 // 它们只判断 p.dueAt / p.level / p 是否存在，绝不修改返回值，换成 peek 不改变语义。
 // 写路径（review/quizAnswer/markKnown）仍走 getProgress() 的不可变副本。
+// 第二十七轮：一次最多排多少张复习卡。
+// 按「每天新学 20 个、答对率 85%」实测：第 30 天有 101 张到期，第 45 天 539 张。
+// 539 张一次全塞进队列，用户看一眼数字就放弃了 —— 而放弃会让第二天积压更多。
+const DUE_BATCH = 60
+
 function getDueWords(lang) {
   const prog = progressPeek()
   const words = getWords(lang)
   const now = Date.now()
-  return words.filter(w => {
+  const out = words.filter(w => {
     const p = prog[w.id]
     return p && p.dueAt <= now
   })
+  // 第二十七轮：按到期时间升序。以前直接返回词库顺序（字母序），
+  // 最该先复习的（逾期最久）反而可能排在最后，用户永远见不到。
+  out.sort(function (a, b) { return (prog[a.id].dueAt || 0) - (prog[b.id].dueAt || 0) })
+  return out
 }
 
 // 取新词：未学过的。传 category 时只取该分类（不传 = 全部）
@@ -1057,6 +1066,7 @@ function importData(data) {
 }
 
 module.exports = {
+  DUE_BATCH: DUE_BATCH,
   init, todayKey, getSettings, setLang, getCurrentLang, setDailyGoal,
   setFeedbackEnabled, setFeedbackSound, getFeedbackSound, setGuideSeen, setLearnCat, setImportScene, getImportScene, setAiEvalAgreed, getVoiceprintAgreed, setVoiceprintAgreed, getTheme, setFontScale, setDarkMode,
   addPracticeSeconds, getPracticeSeconds, getGuardianAgreed, setGuardianAgreed, getKidAiUnlocked, setKidAiUnlocked, kidRestSeen, markKidRestSeen, getFirstTipClosed, setFirstTipClosed, getKidPrivacySeen, setKidPrivacySeen, getPracticeDayCount,

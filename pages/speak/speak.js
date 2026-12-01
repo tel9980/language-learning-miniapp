@@ -547,7 +547,7 @@ Page({
     if (on && this.data.current) {
       this._abPlaying = false
       this.playText(this.data.current.word, true, this.data.current.id)
-      wx.showToast({ title: 'A-B 复读已开启：慢速循环这一句', icon: 'none' })
+      wx.showToast({ title: 'A-B 复读已开：慢速循环', icon: 'none' })
     } else {
       this.stopAudio()
       wx.showToast({ title: '已关闭复读', icon: 'none' })
@@ -683,7 +683,7 @@ Page({
       that.later(function () {
         if (!that._alive() || !that.data.aiLoading) return
         that.setData({ aiLoading: false })
-        wx.showToast({ title: 'AI 一直没回话，再点一次试试', icon: 'none' })
+        wx.showToast({ title: 'AI 没回话，再试一次', icon: 'none' })
       }, BUSY_TIMEOUT)
       aiEval.evaluate({
         filePath: that._recFilePath,
@@ -759,12 +759,12 @@ Page({
     }).then((entry) => {
       // 关键：落盘成功后临时文件已被移走，后续播放必须用 entry.filePath
       if (entry && entry.filePath) that._recFilePath = entry.filePath
-      else wx.showToast({ title: '录音没能存下来（空间可能已满）', icon: 'none' })
+      else wx.showToast({ title: '录音没存下，空间可能满了', icon: 'none' })
       // 第十三轮：录音上限 30 条，超出的最旧一条会被挤掉。
       // 以前这件事一声不吭，用户只会以为「我录的东西自己没了」。
       if (entry && entry.droppedCount > 0) {
         wx.showToast({
-          title: '录音已满 30 条，最旧的一条已被替换（「我的录音」里可管理）',
+          title: '录音满 30 条，已替换最旧',
           icon: 'none',
           duration: 3000
         })

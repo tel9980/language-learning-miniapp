@@ -18,8 +18,9 @@ Page({
   onShareAppMessage() {
     return {
       title: this.data.inviteTitle,
-      path: '/pages/index/index',
-      imageUrl: ''
+      path: '/pages/index/index'
+      // 第二十七轮：这里原来留了一个空的图片字段（等于没配）。空字符串不会报错，但也没有图，
+      // 转发出去是页面顶部随机截图 —— 与其留个假的配置位，不如删掉，等有分享图再补真的。
     }
   },
   copyInvite() {

@@ -132,3 +132,5 @@
 .swipe-hint { margin-top: 8rpx; font-size: calc(22rpx * var(--fs, 1) * var(--kid, 1)); color: var(--ink-3); line-height: 1.5; text-align: center; }
 /* S24-32 语种名可点 */
 .lang-tap { color: var(--brand-ink); }
+/* 第二十七轮：分批提示。用 --ink-2（白底 6.0），别用浅灰 */
+.batch-hint { text-align: center; font-size: calc(21rpx * var(--fs, 1) * var(--kid, 1)); color: var(--ink-2); margin: 8rpx 0 4rpx; }

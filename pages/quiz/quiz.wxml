@@ -45,7 +45,9 @@
 
       <!-- 拼写题 -->
       <view class="spell-box" wx:if="{{current.type==='spell'}}">
+        <!-- 第二十七轮：拼写框在选项下方，键盘弹起时会贴着输入框，加 cursor-spacing 留出空隙 -->
         <input class="spell-input" placeholder="输入单词后点提交" value="{{spellInput}}"
+               cursor-spacing="24"
                bindinput="onSpellInput" disabled="{{revealed}}" confirm-type="done" bindconfirm="submitSpell" />
       </view>
 
