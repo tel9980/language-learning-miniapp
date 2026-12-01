@@ -15,7 +15,11 @@ const CACHE_KEY = 'lp_ai_lookup_v1'
 const MAX_CACHE = 40
 // 第九轮：25s/15s 都太长——Gemini 正常 2–4 秒就回，等到 15 秒说明早挂了。
 // 缩到 12 秒，配合 net.isOnline() 的断网预判，用户不用再干等。
-const TIMEOUT = 12000
+// 第二十五轮 S25-4：既然失败会自己重试一次（见下），单次就不该再等 12 秒——
+// 12 秒 + 12 秒 = 用户盯着「AI 正在查…」24 秒，比直接说没查到还糟。改成 8 秒 × 最多 2 次。
+const TIMEOUT = 8000
+// 重试前等一小会儿：立刻重发大概率撞上同一个抖动窗口
+const RETRY_DELAY = 300
 
 function configured() { return AI_URLS.length > 0 && /^https:/.test(AI_URLS[0] || '') }
 
@@ -108,34 +112,48 @@ function lookup(word, lang, cb) {
     })
   }
 
-  try {
-    // 先声明再赋值：测试桩里的 wx.request 是同步回调的，回调跑到时 const 还没完成初始化
-      let task
-      task = wx.request({
-      url: AI_URLS[0] + '?q=' + encodeURIComponent(q) + '&lang=' + (lang || 'en'),
-      method: 'GET',
-      timeout: TIMEOUT,
-      // 设备标识：服务端用它分摊额度（同一 WiFi 下几台手机不至于互相挤占）
-      header: { 'x-device-id': device.scopedId() },
-      success(res) {
-        _live.delete(task)
-        const d = res && res.data
-        if (res.statusCode !== 200 || !d || !d.ok) {
-          finish({ ok: false, reason: (d && d.error) || 'bad-response', status: res.statusCode })
-          return
-        }
-        if (d.found) saveCache(q, lang, d)
-        finish(d)
-      },
-      fail() {
-        _live.delete(task)
-        finish({ ok: false, reason: 'network' })
-      }
-    })
-    if (task && task.abort) _live.add(task)
-  } catch (e) {
-    finish({ ok: false, reason: 'network' })
+  // 第二十五轮 S25-4：网络抖动 / 上游 5xx / 429 自动重试一次。
+  // 以前第一次失败就直接告诉用户「没查到」，用户得自己再点一遍；
+  // 而 Worker 侧的失败大头是 Gemini 超时返回的 502，重试一次基本都能回来。
+  // 不重试的两种情况：found:false（真的查了，只是没这个词）、其它 4xx（请求本身不对，重发也一样）。
+  const retry = function (attempt) {
+    setTimeout(function () { send(attempt + 1) }, RETRY_DELAY)
   }
+  const send = function (attempt) {
+    // 先声明再赋值：测试桩里的 wx.request 是同步回调的，回调跑到时 task 还没完成初始化
+    let task
+    try {
+      task = wx.request({
+        url: AI_URLS[0] + '?q=' + encodeURIComponent(q) + '&lang=' + (lang || 'en'),
+        method: 'GET',
+        timeout: TIMEOUT,
+        // 设备标识：服务端用它分摊额度（同一 WiFi 下几台手机不至于互相挤占）
+        header: { 'x-device-id': device.scopedId() },
+        success(res) {
+          _live.delete(task)
+          const d = res && res.data
+          if (res.statusCode !== 200 || !d || !d.ok) {
+            const retryable = res.statusCode >= 500 || res.statusCode === 429
+            if (retryable && attempt === 0) { retry(attempt); return }
+            finish({ ok: false, reason: (d && d.error) || 'bad-response', status: res.statusCode })
+            return
+          }
+          if (d.found) saveCache(q, lang, d)
+          finish(d)
+        },
+        fail() {
+          _live.delete(task)
+          if (attempt === 0) { retry(attempt); return }
+          finish({ ok: false, reason: 'network' })
+        }
+      })
+      if (task && task.abort) _live.add(task)
+    } catch (e) {
+      if (attempt === 0) { retry(attempt); return }
+      finish({ ok: false, reason: 'network' })
+    }
+  }
+  send(0)
 }
 
 // 本地缓存现状（第十六轮）：统计页要显示「N 条 · 清理」，只给 clearCache 没有读数不直观
@@ -155,4 +173,4 @@ function clearCache() {
   return true
 }
 
-module.exports = { lookup: lookup, configured: configured, clearCache: clearCache, cacheInfo: cacheInfo, abortAll: abortAll, AI_URLS: AI_URLS, MAX_CACHE: MAX_CACHE }
+module.exports = { lookup: lookup, configured: configured, clearCache: clearCache, cacheInfo: cacheInfo, abortAll: abortAll, AI_URLS: AI_URLS, MAX_CACHE: MAX_CACHE, TIMEOUT: TIMEOUT, RETRY_DELAY: RETRY_DELAY }

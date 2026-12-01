@@ -28,6 +28,9 @@ const textFit = require('../../utils/text-fit')
 const kidArt = require('../../utils/kid-illustration')
 const adaptive = require('../../utils/adaptive')
 const missions = require('../../utils/missions')
+// 第二十五轮 S25-5：出分口径与任务进度抽成纯函数模块，页面只管什么时候调
+const scoreUtil = require('../../utils/speak-score')
+const missionUtil = require('../../utils/speak-mission')
 const fluency = require('../../utils/fluency')
 
 // 评分转圈的最长等待（第十五轮）。插件回调在弱网下可能永远不来，
@@ -322,15 +325,9 @@ Page({
     // 的分流），不在 storage 的单词 FSRS 表 —— 以前读错表，passed 恒为 false。
     // lastQ 是 fsrs.normalize 后的 0/1/2（0 忘了 / 1 勉强 / 2 顺利），
     // missions.check 的流利阈值也按这个口径。
-    const sentMap = sentenceProgress.peek()
-    const progress = {}
-    const reviews = {}
-    lines.forEach(function (l) {
-      const p = sentMap[l.id]
-      if (!p) return
-      progress[l.id] = p
-      if (typeof p.lastQ === 'number') reviews[l.id] = p.lastQ
-    })
+    const pr = missionUtil.progressOf(lines, sentenceProgress.peek())
+    const progress = pr.progress
+    const reviews = pr.reviews
     // S24-17 要 spoken/need，所以留一份完整结果；passed 单独取一次是给
     // S22-11 的静态断言用的（它盯的正是 `const passed = missions.check` 这个写法）。
     // check 是纯函数、台词一二十条，多算一次可以忽略。
@@ -355,7 +352,7 @@ Page({
       missionSpoken: chk.spoken,
       missionNeed: chk.need,
       missionFluent: chk.fluent,
-      missionPercent: chk.need > 0 ? Math.min(100, Math.round(chk.spoken / chk.need * 100)) : 0
+      missionPercent: missionUtil.missionOf(chk.spoken, chk.need).percent
     })
   },
 
@@ -875,28 +872,17 @@ Page({
             that._recFilePath = res.filePath
             that._saveRecording(res.filePath)
           }
+          // 注意：_prevBest 必须在 _reviewByScore 之前读（那次调用会更新 bestScore）
+          const payload = scoreUtil.resultOf(res)
           that.setData({
             recording: false,
             scoring: false,
             hasRecording: !!res.filePath,
             score: res.score,
             bestLine: that._bestLine(that._prevBest(cur.id), res.score),
-            scoreDetail: { accuracy: res.accuracy, fluency: res.fluency, completion: res.completion },
-            // 把音素分排成一行人话：「θ 34 分 / ð 52 分」，页面就不用写复杂表达式
-            wrongWords: (res.wrongWords || []).slice(0, 6).map(function (w) {
-              return {
-                word: w.word,
-                tagText: w.tagText,
-                phoneText: (w.phones || []).map(function (p) { return p.phone + ' ' + p.accuracy + ' 分' }).join(' / ')
-              }
-            }),
-            // 统一流利度：机评分数 + 差音素词 → 等级 + 可执行建议
-            fluency: fluency.summarize({
-              score: res.score,
-              wrongWords: (res.wrongWords || []).slice(0, 3).map(function (w) {
-                return { word: w.word, tagText: w.tagText }
-              })
-            })
+            scoreDetail: payload.scoreDetail,
+            wrongWords: payload.wrongWords,
+            fluency: payload.fluency
           })
           // 机评出分就记一次调度（用户再点自评会覆盖成本次的口径）
           that._reviewByScore(cur.id, res.score)
@@ -1114,18 +1100,15 @@ Page({
   _prevBest(id) {
     if (!id) return 0
     const rec = (speaking.getRecords() || {})[id]
-    return (rec && rec.bestScore) || 0
+    return scoreUtil.pickBest(0, (rec && rec.bestScore) || 0)
   },
   _bestLine(best, score) {
-    if (!best || !score) return ''
-    if (score > best) return '🏔 破纪录了！上次最好 ' + best + ' 分'
-    if (score >= best) return '🏔 追平历史最好 ' + best + ' 分'
-    return '🏔 历史最好 ' + best + ' 分，这次 ' + score + ' 分'
+    return scoreUtil.bestLine(best, score)
   },
 
   _reviewByScore(id, score) {
     if (!id || typeof score !== 'number' || score <= 0) return
-    const q = score >= 80 ? 5 : (score >= 60 ? 3 : 0)
+    const q = scoreUtil.qualityOf(score)
     if (/^(st_|dl_|cu_)/.test(id)) sentenceProgress.review(id, q, 'speak-score')
     else storage.review(id, q)
   },

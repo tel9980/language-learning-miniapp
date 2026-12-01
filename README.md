@@ -620,7 +620,12 @@ utils/todo.js`（`build()` / `count()`），首页与今日待练页共用同一
    所以不改代码，只把「非 button 的可点元素必须有 `aria-role`」固化成门禁。
 4. **两条新门禁进单测**：可点区域 ≥ 24px（按最小字号档量）、17 个页面都要有 `onShareAppMessage` 且 `title` 非空、`path` 以 `/pages/` 开头。
 
-第二批（AI 查词自动重试 + 拆 `speak.js`）见 `优化方案-第二十五轮.md` 的 S25-4 / S25-5。
+第二批两件：**AI 查词自动重试**（`utils/ai-lookup.js` 单次超时 12s → 8s，网络失败 / 5xx / 429 自动重试一次、退避 300ms；
+「词库没这个词」不重试，免得白烧额度）；**拆 `speak.js`** —— 实际只抽得出两个纯函数模块
+（`utils/speak-score.js` 出分口径 + `utils/speak-mission.js` 任务进度），页面 1330 → 1313 行。
+原计划的 `speak-compare.js` 抽不动：`comparePlay()` 是「标准音 → 我的录音 → 标准音」的三段式播放状态机，
+全程摸 `this._audioPlayer` / `this._compareCtx` / `this.later()`，硬抽只是把耦合换个地方 ——
+所以断言改成「别涨回 1320 行」，锁住真实收益（两个模块现在能被单测直接测），不硬凑行数。
 
 ## 给家人朋友用（多人场景）
 
