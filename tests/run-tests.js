@@ -3848,16 +3848,16 @@ async function runTailTests() {
       delete require.cache[require.resolve('../utils/chrome')]
       const ch = require('../utils/chrome')
       ch.apply(true)
-      ch.apply(true)   // 去重：同值不重发
+      ch.apply(true)   // 第二十四轮 S24-10：导航条是「当前页」的原生层，每页 onShow 都要重发
       ch.apply(false)
     } finally {
       global.wx = savedWx
       delete require.cache[require.resolve('../utils/chrome')]
     }
-    eq(navLog.length, 2, 'Y5 导航条只在值变化时下发（去重生效）')
+    eq(navLog.length, 3, 'Y5/S24-10 导航条每次 apply 都下发（每页一次；同页重复发无害）')
     eq(navLog[0].backgroundColor, '#262D3D', 'Y5 深色下发 #262D3D')
     eq(navLog[0].frontColor, '#ffffff', 'Y5 frontColor 只用 #ffffff')
-    eq(navLog[1].backgroundColor, '#4A6CF7', 'Y5 浅色恢复品牌蓝')
+    eq(navLog[2].backgroundColor, '#4A6CF7', 'Y5 浅色恢复品牌蓝')
 
     // Y6 儿童模式与字号各管一档（第十九轮核心）
     const themeY = read('utils/theme.js')
@@ -4728,4 +4728,163 @@ async function runRound24Tests() {
   eq(calls24.filter(function (x) { return /\? 2 : 0/.test(x.call) }).length, 0,
     'S24-1 收口：六个页面里不再有任何 storage.review 传二值 2')
   ok(calls24.length > 0, 'S24-1 收口：确实扫到了 review 调用（共 ' + calls24.length + ' 处）')
+
+  // ================= 第二批 S24-6 ~ S24-10（可靠性） =================
+
+  // ---- S24-6 写失败不能静默：空 catch(e){} 全部清掉 ----
+  // 第二十二轮 S22-4 只修了 sentence-progress 与 speaking。同类还剩 13 处，
+  // 每一处都是「用户以为存上了，其实没有」：收藏、提醒、录音元数据、导航意图……
+  const silent24 = ['utils/recordings.js', 'utils/tts-cache.js', 'utils/ai-lookup.js', 'utils/nav.js',
+    'utils/favorites.js', 'utils/device.js', 'utils/online-data.js', 'utils/badges.js',
+    'pages/reminder/reminder.js', 'app.js']
+  silent24.forEach(function (p) {
+    eq((R24(p).match(/catch\s*\(\s*\w+\s*\)\s*\{\s*\}/g) || []).length, 0,
+      'S24-6 回归：' + p + ' 里不再有空 catch —— 写失败必须留日志')
+  })
+  // 影响用户数据的那几处还要把「保存失败」提示条拉起来（enqueueHint 已导出，直接复用）
+  ;['utils/recordings.js', 'utils/favorites.js', 'utils/nav.js', 'pages/reminder/reminder.js', 'app.js']
+    .forEach(function (p) {
+      ok(/enqueueHint/.test(R24(p)), 'S24-6：' + p + ' 写失败要提示用户，不能只写日志')
+    })
+  // 运行时：存储写失败 → 提示被拉起来（不是静默吞）
+  ;(function () {
+    const st6 = require('../utils/storage')
+    const realHint6 = st6.enqueueHint
+    const savedSet6 = global.wx.setStorageSync
+    let hinted6 = 0
+    st6.enqueueHint = function () { hinted6++ }
+    global.wx.setStorageSync = function () { throw new Error('exceed storage max size') }
+    try {
+      const fav6 = require('../utils/favorites')
+      fav6.add('en', 'en_906')
+      ok(hinted6 > 0, 'S24-6 回归：收藏写失败要拉起保存失败提示（原来 catch(e){} 一声不响）')
+      hinted6 = 0
+      const rec6 = require('../utils/recordings')
+      rec6.remove('r_not_exist')
+      ok(hinted6 > 0, 'S24-6 回归：录音元数据写失败要拉起提示')
+    } finally {
+      global.wx.setStorageSync = savedSet6
+      st6.enqueueHint = realHint6
+    }
+  })()
+
+  // ---- S24-7 发音缓存索引写失败 → 孤儿 mp3 必须回滚，并做一次性目录对账 ----
+  ;(function () {
+    const tts7 = require('../utils/tts-cache')
+    const savedFs7 = global.wx.getFileSystemManager
+    const savedEnv7 = global.wx.env
+    const savedSet7 = global.wx.setStorageSync
+    const mem7 = {}
+    global.wx.env = { USER_DATA_PATH: 'wxfile://usr' }
+    global.wx.getFileSystemManager = function () {
+      return {
+        accessSync(p) { if (!(p in mem7)) throw new Error('no such file') },
+        mkdirSync() {},
+        copyFileSync(from, to) { mem7[to] = mem7[from] || 'x'.repeat(2048) },
+        statSync(p) { if (!(p in mem7)) throw new Error('no such file'); return { size: mem7[p].length } },
+        unlinkSync(p) { delete mem7[p] },
+        readdirSync() { return Object.keys(mem7).map(function (k) { return k.split('/').pop() }) }
+      }
+    }
+    try {
+      tts7.clear()
+      mem7['wxfile://tmp24.mp3'] = 'x'.repeat(2048)
+      // 索引写失败：不能留下「文件在、索引里没有」的孤儿
+      global.wx.setStorageSync = function () { throw new Error('exceed storage max size') }
+      const stored7 = tts7.store('https://example.com/rollback.mp3', 'wxfile://tmp24.mp3')
+      eq(stored7, '', 'S24-7 回归：索引写失败时不能返回缓存路径（宁可这次不缓存）')
+      const orphans7 = Object.keys(mem7).filter(function (k) { return /\.mp3$/.test(k) && k.indexOf('/tts') >= 0 })
+      eq(orphans7.length, 0, 'S24-7 回归：索引写失败要把刚落盘的文件删掉（残留：' + orphans7.join(',') + '）')
+
+      // 一次性对账：目录里有、索引里没有的文件，下次 store 时清掉
+      global.wx.setStorageSync = savedSet7
+      mem7['wxfile://usr/tts/ghost24.mp3'] = 'x'.repeat(1024)
+      tts7.store('https://example.com/after-reconcile.mp3', 'wxfile://tmp24.mp3')
+      ok(!('wxfile://usr/tts/ghost24.mp3' in mem7), 'S24-7 回归：对账把索引外的幽灵文件清掉了')
+      ok(!!tts7.fileOf('https://example.com/after-reconcile.mp3'), 'S24-7：对账不能误删正常缓存')
+    } finally {
+      global.wx.getFileSystemManager = savedFs7
+      global.wx.env = savedEnv7
+      global.wx.setStorageSync = savedSet7
+      tts7.clear()
+    }
+  })()
+
+  // ---- S24-8 录音：元数据写失败不能留孤儿文件；淘汰顺序改成「先删元数据再删文件」 ----
+  const recSrc24 = R24('utils/recordings.js')
+  ;(function () {
+    const failBody24 = recSrc24.slice(recSrc24.indexOf('fail(err)'), recSrc24.indexOf('function list()'))
+    const w8 = failBody24.indexOf('write(')
+    const rm8 = failBody24.indexOf('removeSavedFile')
+    ok(w8 >= 0 && rm8 >= 0, 'S24-8：淘汰分支里确实有「写元数据」与「删文件」两步')
+    ok(w8 < rm8, 'S24-8 回归：淘汰时先删元数据再删文件 —— 顺序反了会留下幽灵条目')
+  })()
+  ;(function () {
+    const rec8 = require('../utils/recordings')
+    const savedSet8 = global.wx.setStorageSync
+    const savedSave8 = global.wx.saveFile
+    const savedRm8 = global.wx.removeSavedFile
+    const removed8 = []
+    global.wx.saveFile = function (o) { o.success({ savedFilePath: 'wxfile://saved24.mp3' }) }
+    global.wx.removeSavedFile = function (o) { removed8.push(o.filePath); if (o.success) o.success() }
+    global.wx.getFileInfo = function (o) { o.success({ size: 2048 }) }
+    global.wx.setStorageSync = function () { throw new Error('exceed storage max size') }
+    // 注意：save() 是异步的，桩必须撑到 then 里再复原，否则断言跑在复原之后
+    rec8.save('wxfile://tmp24.mp3', { itemId: 'en_001' }).then(function (entry8) {
+      eq(entry8, null, 'S24-8 回归：元数据写不进去就不算保存成功（不能返回一条表里没有的录音）')
+      ok(removed8.indexOf('wxfile://saved24.mp3') >= 0,
+        'S24-8 回归：元数据写失败要把刚保存的文件删掉，否则文件永久占配额')
+    }).then(function () {
+      global.wx.setStorageSync = savedSet8
+      global.wx.saveFile = savedSave8
+      global.wx.removeSavedFile = savedRm8
+    })
+  })()
+
+  // ---- S24-9 worker：错误响应不许被 CDN 缓存；额度先判后扣、失败退额度 ----
+  const wk24 = R24('deploy/ai/worker.js')
+  ok(!/'Cache-Control': 'public, max-age=3600'/.test(wk24),
+    'S24-9 回归：json() 默认不再给 1 小时公共缓存（400/404/405/502 以前都会被 CDN 缓存）')
+  ok(/'Cache-Control': 'no-store'/.test(wk24.slice(wk24.indexOf('function json('), wk24.indexOf('function quotaKey('))),
+    'S24-9：json() 默认 no-store')
+  ok(/max-age=86400/.test(wk24), 'S24-9：查词缓存命中那条仍允许长缓存（那条是幂等的）')
+  ok(/function refundQuota\(/.test(wk24), 'S24-9：有退额度函数（上游失败不能白扣）')
+  eq((wk24.match(/refundQuota\(env, request/g) || []).length >= 5, true,
+    'S24-9：每个花钱的接口在上游失败时都退额度（实测 ' + (wk24.match(/refundQuota\(env, request/g) || []).length + ' 处）')
+  const tq24 = wk24.slice(wk24.indexOf('async function takeQuota('), wk24.indexOf('const LANG_NAME'))
+  ok(/readCount/.test(tq24) && tq24.indexOf('readCount') < tq24.indexOf('addCount'),
+    'S24-9 回归：takeQuota 先都判（readCount）再都扣（addCount）—— 原来设备扣完了才发现 IP 超限，白扣')
+
+  // ---- S24-10 深色导航条：每页都要发一次（原生层只作用于当前页） ----
+  const chromeSrc24 = R24('utils/chrome.js')
+  ok(/function applyNav\(/.test(chromeSrc24), 'S24-10：导航条单独成函数，不再被 _applied 早退挡住')
+  const applyBody24 = chromeSrc24.slice(chromeSrc24.indexOf('function apply('))
+  ok(/applyNav\(on\)[\s\S]{0,120}_applied === on/.test(applyBody24),
+    'S24-10：apply 在 _applied 去重之前先发导航条（否则换页后顶栏回退）')
+  ok(/require\('\.\/chrome'\)\.apply/.test(R24('utils/theme.js')),
+    'S24-10：syncTheme 每页 onShow 都会走到 apply')
+  ;(function () {
+    delete require.cache[require.resolve('../utils/chrome')]
+    const ch10 = require('../utils/chrome')
+    const savedWx10 = global.wx
+    const nav10 = []
+    const tab10 = []
+    global.wx = {
+      setTabBarStyle: function (o) { tab10.push(o) },
+      setBackgroundColor: function () {},
+      setNavigationBarColor: function (o) { nav10.push(o) }
+    }
+    try {
+      ch10.reset()
+      ch10.apply(true)
+      ch10.apply(true)   // 第二页 onShow：全局层不重发，导航条必须重发
+      ch10.apply(true)   // 第三页
+    } finally {
+      global.wx = savedWx10
+      delete require.cache[require.resolve('../utils/chrome')]
+    }
+    eq(tab10.length, 1, 'S24-10：tabBar/窗口背景仍是全局层，同值只发一次')
+    eq(nav10.length, 3, 'S24-10 回归：每页都要下发一次导航条颜色（原来第二页起顶栏回退成亮蓝）')
+    ok(nav10.length === 3 && nav10[2].backgroundColor === '#262D3D', 'S24-10：第三页拿到的仍是深色导航条')
+  })()
 }

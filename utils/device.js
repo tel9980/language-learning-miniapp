@@ -10,10 +10,17 @@ const KEY = 'lp_device_id_v1'
 
 function id() {
   let v = ''
-  try { v = wx.getStorageSync(KEY) } catch (e) {}
+  try { v = wx.getStorageSync(KEY) } catch (e) {
+    // 读不到就当没有，下面会重新生成一个（只影响额度分摊，不影响功能）
+    v = ''
+  }
   if (v && /^[a-z0-9]{6,40}$/i.test(String(v))) return String(v)
   v = 'dev' + Math.random().toString(36).slice(2, 10) + Date.now().toString(36)
-  try { wx.setStorageSync(KEY, v) } catch (e) {}
+  try { wx.setStorageSync(KEY, v) } catch (e) {
+    // 写不进去就每次启动换一个设备号，只影响「按设备分摊额度」的准确性，
+    // 不打断用户，所以只留日志、不弹提示
+    require('./logger').warn('[device] 设备号写不进去', e && e.message)
+  }
   return v
 }
 
@@ -27,7 +34,10 @@ function scopedId() {
     const profile = require('./profile')
     const p = profile.currentProfile && profile.currentProfile()
     if (p && p.id) pid = String(p.id).replace(/[^a-z0-9]/gi, '').slice(0, 8)
-  } catch (e) {}
+  } catch (e) {
+    // 拿不到当前档案就退回设备级额度，不影响查词
+    pid = ''
+  }
   return pid ? base + '-' + pid : base
 }
 

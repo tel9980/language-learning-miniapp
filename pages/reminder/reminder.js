@@ -9,7 +9,13 @@ const TM_PLID = ''
 function read() {
   try { return wx.getStorageSync(KEY_REMINDER) || { enabled: false, time: '20:00' } } catch (e) { return { enabled: false, time: '20:00' } }
 }
-function write(v) { try { wx.setStorageSync(KEY_REMINDER, v) } catch (e) {} }
+function write(v) {
+  try { wx.setStorageSync(KEY_REMINDER, v) } catch (e) {
+    // 第二十四轮 S24-6：开关看起来打开了、其实没存下来，下次进来又变回关
+    require('../../utils/logger').warn('[reminder] 提醒设置写不进去', e && e.message)
+    try { require('../../utils/storage').enqueueHint() } catch (e2) { /* 提示本身失败就算了 */ }
+  }
+}
 
 Page({
   behaviors: [theme],

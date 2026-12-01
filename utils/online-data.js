@@ -54,7 +54,10 @@ function getCache() {
 function saveCache(payload) {
   _cacheVal = payload
   _cacheLoaded = true
-  try { wx.setStorageSync(STORAGE_KEY, payload) } catch (e) {}
+  try { wx.setStorageSync(STORAGE_KEY, payload) } catch (e) {
+    // 在线词库覆盖写不进去：本次会话仍可用（内存里有），下次启动会重新拉
+    require('./logger').warn('[online-data] 在线词库缓存写不进去', e && e.message)
+  }
 }
 
 // 供 words.js / sentences.js 读取覆盖数据：{ words: {en:[...]}, sentences: {...}, dialogues: {...}, version }

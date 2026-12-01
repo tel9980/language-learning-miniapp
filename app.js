@@ -62,10 +62,16 @@ App({
   },
   // 进后台时把攒着的评分落盘（写入合并的兜底，见 utils/storage.js 的 writeDeferred）
   onHide() {
-    try { storage.flushAll() } catch (e) {}
+    try { storage.flushAll() } catch (e) {
+      // 第二十四轮 S24-6：进后台是最后一次落盘机会，失败了要留痕并提示用户
+      logger.warn('[app] onHide 落盘失败', e && e.message)
+      try { storage.enqueueHint() } catch (e2) { /* 提示本身失败就算了 */ }
+    }
     // 发音缓存的 LRU 时间戳是节流落盘的（见 utils/tts-cache.js 的 flushIndex），
     // 进后台这里兜一次，别把这一场攒的命中记录丢了
-    try { ttsCache.flushIndex() } catch (e) {}
+    try { ttsCache.flushIndex() } catch (e) {
+      logger.warn('[app] onHide 发音缓存索引落盘失败', e && e.message)
+    }
   },
   // 主题落地。页面内部靠 themeClass 上的 CSS 类（见 app.wxss），
   // 但底部 tabBar 与窗口背景是**原生层**，不吃 wxss，必须走 API——第十四轮之前这里只有一句
@@ -78,7 +84,10 @@ App({
       // 字号不是靠改根 font-size 实现的（那样对 rpx 无效，第九轮踩过这个坑）：
       // app.wxss 里有 .theme-sm / .theme-lg / .theme-xl 三档，按倍率给出各关键类的 rpx 绝对值，
       // 页面 root 挂上 themeClass 就生效。深色同理，也是 themeClass 上的 .theme-dark。
-    } catch (e) {}
+    } catch (e) {
+      // 这个 key 只是给别处看的快照，写不进去不影响主题生效（主题走 setData）
+      logger.warn('[app] 主题快照写不进去', e && e.message)
+    }
     // 底部 tabBar 与窗口背景（具体取值与去重见 utils/chrome.js）
     chrome.apply(dark)
   },

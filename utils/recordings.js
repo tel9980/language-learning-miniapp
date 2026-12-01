@@ -19,8 +19,18 @@ function read() {
     return v ? JSON.parse(v) : []
   } catch (e) { return [] }
 }
+// 第二十四轮 S24-6/S24-8：写失败必须让调用方知道，并且要留下痕迹。
+// 原来这里 catch 是空的 —— Storage 满的时候元数据一声不响地没写进去，
+// 而音频文件已经落盘了，于是「文件在、表里没有」，永远删不掉，一直占着 10MB 配额。
 function write(list) {
-  try { wx.setStorageSync(profile.nsKey(KEY), JSON.stringify(list)) } catch (e) {}
+  try {
+    wx.setStorageSync(profile.nsKey(KEY), JSON.stringify(list))
+    return true
+  } catch (e) {
+    require('./logger').warn('[recordings] 录音列表写不进去（Storage 可能已满）', e && e.message)
+    try { require('./storage').enqueueHint() } catch (e2) { /* 提示本身失败就算了 */ }
+    return false
+  }
 }
 
 // 取文件体积（拿不到就当 0，不影响保存流程）
@@ -73,7 +83,13 @@ function save(tempFilePath, meta, retried, freed) {
           const list = read()
           list.unshift(entry)
           const result = trim(list)
-          write(result.keep)
+          // S24-8：元数据没写进去就不算保存成功 —— 宁可这次不存，
+          // 也不能留一条「文件在、表里没有」的孤儿录音（它会永久占配额且删不掉）
+          if (!write(result.keep)) {
+            removeFiles([entry])
+            resolve(null)
+            return
+          }
           removeFiles(result.dropped)
           // 第十三轮：超出上限被挤掉的条数要透出去。
           // 原来 trim() 直接删文件、一个字都不说，用户录到第 31 条时
@@ -91,15 +107,24 @@ function save(tempFilePath, meta, retried, freed) {
         const oldest = list[list.length - 1]
         if (!retried && oldest && oldest.filePath) {
           console.warn('[recordings] 落盘失败，删最旧一条后重试', oldest.id, err && err.errMsg)
+          // S24-8：先删元数据、成功了再删文件。反过来的话，元数据没删掉而文件已经没了，
+          // 表里就留下一条点开播不出声的幽灵条目，用户只会以为「录音坏了」。
+          if (!write(list.slice(0, -1))) {
+            console.error('[recordings] 元数据删不掉，放弃这次保存', oldest.id)
+            resolve(null)
+            return
+          }
           wx.removeSavedFile({ filePath: oldest.filePath, fail() {} })
-          write(list.slice(0, -1))
           resolve(save(tempFilePath, meta, true, freed))
           return
         }
         if (!freed) {
           // 录音那边已经腾过了（或者本来就没有可删的），去压发音缓存：只保留四分之一额度。
           let dropped = 0
-          try { dropped = require('./tts-cache').trim(budget.TTS_BYTES >> 2) } catch (e) {}
+          try { dropped = require('./tts-cache').trim(budget.TTS_BYTES >> 2) } catch (e) {
+            // 压发音缓存失败不影响主流程：后面还会再试一次保存
+            console.warn('[recordings] 清理发音缓存失败', e && e.message)
+          }
           console.warn('[recordings] 落盘失败，清理发音缓存 ' + dropped + ' 条后重试', err && err.errMsg)
           resolve(save(tempFilePath, meta, true, true))
           return

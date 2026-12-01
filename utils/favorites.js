@@ -8,7 +8,13 @@ function read(key, fallback) {
   try { const v = wx.getStorageSync(profile.nsKey(key)); return v ? JSON.parse(v) : fallback } catch (e) { return fallback }
 }
 function write(key, value) {
-  try { wx.setStorageSync(profile.nsKey(key), JSON.stringify(value)) } catch (e) {}
+  try {
+    wx.setStorageSync(profile.nsKey(key), JSON.stringify(value))
+  } catch (e) {
+    // 第二十四轮 S24-6：收藏/历史写失败原来一声不响，用户以为收藏成功了
+    require('./logger').warn('[favorites] 写不进去', key, e && e.message)
+    try { require('./storage').enqueueHint() } catch (e2) { /* 提示本身失败就算了 */ }
+  }
 }
 
 // 收藏：按语种存 id 数组

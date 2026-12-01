@@ -47,7 +47,12 @@ function saveCache(word, lang, payload) {
     keys.sort(function (a, b) { return (all[a].at || 0) - (all[b].at || 0) })
     keys.slice(0, keys.length - MAX_CACHE).forEach(function (k) { delete all[k] })
   }
-  try { wx.setStorageSync(CACHE_KEY, all) } catch (e) {}
+  try {
+    wx.setStorageSync(CACHE_KEY, all)
+  } catch (e) {
+    // 第二十四轮 S24-6：缓存写不进去只影响「下次不用再查」，本次结果照常返回
+    require('./logger').warn('[ai-lookup] 查词缓存写不进去', e && e.message)
+  }
 }
 
 // 在途去重（第二十轮）：同一个词连点两次「AI 查一下」会并发两条 12s 请求，
@@ -58,7 +63,11 @@ const _inflight = new Map()
 // 在途请求（第二十轮 S4）：查词页离开就把没回来的请求掐掉
 const _live = new Set()
 function abortAll() {
-  _live.forEach(function (t) { try { t && t.abort && t.abort() } catch (e) {} })
+  _live.forEach(function (t) {
+    try { t && t.abort && t.abort() } catch (e) {
+      // 请求可能已经结束了，abort 抛错无所谓
+    }
+  })
   _live.clear()
 }
 
@@ -91,7 +100,12 @@ function lookup(word, lang, cb) {
   const finish = function (r) {
     _inflight.delete(ikey)
     _dropSoon(ikey)
-    waiters.forEach(function (f) { try { f(r) } catch (e) {} })
+    waiters.forEach(function (f) {
+      try { f(r) } catch (e) {
+        // 某一条挂着的回调自己抛错，不能连累同 key 的其它回调
+        require('./logger').warn('[ai-lookup] 查词回调抛错', e && e.message)
+      }
+    })
   }
 
   try {
@@ -134,7 +148,10 @@ function cacheInfo() {
 }
 
 function clearCache() {
-  try { wx.removeStorageSync(CACHE_KEY) } catch (e) {}
+  try { wx.removeStorageSync(CACHE_KEY) } catch (e) {
+    // 删不掉时内存里的缓存已经清了，下次仍会重新查
+    require('./logger').warn('[ai-lookup] 查词缓存删不掉', e && e.message)
+  }
   return true
 }
 

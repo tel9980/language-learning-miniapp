@@ -52,7 +52,12 @@ function go(url, intent) {
         intent.page = path
         intent.ts = Date.now()
         wx.setStorageSync(INTENT_KEY, intent)
-      } catch (e) {}
+      } catch (e) {
+        // 第二十四轮 S24-6：跨 tab 传参丢了，目标页只会停在上次的样子，
+        // 用户看到的是「点了没反应」。至少留一条日志，并提示一次保存失败。
+        require('./logger').warn('[nav] 跨 tab 意图写不进去', e && e.message)
+        try { require('./storage').enqueueHint() } catch (e2) { /* 提示本身失败就算了 */ }
+      }
     }
     wx.switchTab({ url: '/' + path })
     return

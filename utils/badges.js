@@ -47,7 +47,10 @@ function readSeen() {
     _seenKey = k
     _seenCache = arr
     return arr
-  } catch (e) {}
+  } catch (e) {
+    // 读不出来就当没看过，下面会重建（最多重复弹一次徽章提示）
+    _seenCache = null
+  }
   _seenKey = k
   _seenCache = null
   return null   // null = 从来没记过（首次运行）
@@ -56,7 +59,9 @@ function readSeen() {
 function writeSeen(ids) {
   _seenKey = seenKey()
   _seenCache = ids
-  try { wx.setStorageSync(_seenKey, ids) } catch (e) {}
+  try { wx.setStorageSync(_seenKey, ids) } catch (e) {
+    require('./logger').warn('[badges] 已见徽章写不进去', e && e.message)
+  }
 }
 
 // 档案切换 / 数据导入后作废内存缓存（snapshot 与 seen 都跟档案走）
@@ -121,12 +126,17 @@ function check(quiet) {
   writeSeen(seen.concat(fresh.map(function (b) { return b.id })))
   // 解锁快照（第二十轮 F3）：toast 只活 2.2 秒，用户事后完全不知道这枚徽章是怎么来的。
   // 记下「什么时候、当时的数字是多少」，统计页可以点开看回放。
-  try { writeStories(fresh) } catch (e) {}
+  try { writeStories(fresh) } catch (e) {
+    // 解锁快照只是「回放」用的附加信息，写不进去不影响徽章本身
+    require('./logger').warn('[badges] 解锁快照写不进去', e && e.message)
+  }
   if (!quiet) {
     const title = fresh.length === 1
       ? '🏅 解锁徽章：' + fresh[0].name
       : '🏅 解锁 ' + fresh.length + ' 枚新徽章'
-    try { wx.showToast({ title: title, icon: 'none', duration: 2200 }) } catch (e) {}
+    try { wx.showToast({ title: title, icon: 'none', duration: 2200 }) } catch (e) {
+      // toast 弹不出来不影响徽章解锁，静默跳过（页面自己还有徽章列表）
+    }
   }
   return fresh
 }
@@ -152,7 +162,9 @@ function writeStories(fresh) {
   if (keys.length > STORY_MAX) {
     keys.slice(0, keys.length - STORY_MAX).forEach(function (k) { delete all[k] })
   }
-  try { wx.setStorageSync(STORY_KEY, all) } catch (e) {}
+  try { wx.setStorageSync(STORY_KEY, all) } catch (e) {
+    require('./logger').warn('[badges] 徽章故事写不进去', e && e.message)
+  }
 }
 
 function dayText(ts) {

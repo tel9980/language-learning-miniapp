@@ -32,13 +32,71 @@ function hashOf(url) {
 function loadIndex() {
   if (_index) return _index
   let raw = ''
-  try { raw = wx.getStorageSync(KEY) } catch (e) {}
+  try { raw = wx.getStorageSync(KEY) } catch (e) {
+    // 读不出来就当没有缓存，全部重新下载（比崩掉强）
+    raw = ''
+  }
   try { _index = raw ? JSON.parse(raw) : {} } catch (e) { _index = {} }
   return _index
 }
+
+// 第二十四轮 S24-7：索引写不进去要能告诉调用方。
+// 原来是空 catch：文件已经复制进目录、索引却没存下来，于是这个 mp3 成了「索引外孤儿」——
+// trim() / totalBytes() / clear() 都只遍历索引，永远看不到它，也就永远淘汰不掉，
+// 白白占着与录音共用的 10MB 文件配额（配额分配见 utils/file-budget.js）。
 function saveIndex() {
-  _indexDirty = false          // 已经落过盘，不用再因为「命中」补写一次
-  try { wx.setStorageSync(KEY, JSON.stringify(_index || {})) } catch (e) {}
+  try {
+    wx.setStorageSync(KEY, JSON.stringify(_index || {}))
+    _indexDirty = false        // 已经落过盘，不用再因为「命中」补写一次
+    return true
+  } catch (e) {
+    _indexDirty = false        // 内存里的索引仍是准的，下次有写入机会再落
+    _mayHaveOrphans = true     // 这次很可能留下了索引外的文件，下次 store 要对账
+    require('./logger').warn('[tts-cache] 缓存索引写不进去', e && e.message)
+    return false
+  }
+}
+
+// 目录对账：把「在磁盘上、却不在索引里」的文件删掉（索引写失败留下的孤儿）。
+// 只在第一次 store 时做一次，不起定时器、不在启动路径上扫目录。
+let _reconciled = false
+let _mayHaveOrphans = false
+function reconcileOnce() {
+  // 正常情况只做一次；但索引曾经写失败过（可能留下孤儿）时要再做一次
+  if (_reconciled && !_mayHaveOrphans) return 0
+  _reconciled = true
+  _mayHaveOrphans = false
+  const f = fs()
+  const dir = dirPath()
+  if (!f || !dir || typeof f.readdirSync !== 'function') return 0
+  const idx = loadIndex()
+  const known = {}
+  Object.keys(idx).forEach(function (k) {
+    const p = idx[k] && idx[k].path
+    if (p) known[p] = true
+  })
+  let dropped = 0
+  let names = []
+  try {
+    names = f.readdirSync(dir) || []
+  } catch (e) {
+    // 目录还不存在（第一次用）：没什么可对账的
+    return 0
+  }
+  names.forEach(function (name) {
+    const full = dir + '/' + name
+    if (known[full]) return
+    try {
+      f.unlinkSync(full)
+      dropped += 1
+    } catch (e) {
+      // 删不掉就留着，下次启动再试
+    }
+  })
+  if (dropped > 0) {
+    require('./logger').warn('[tts-cache] 清掉 ' + dropped + ' 个索引外的孤儿文件')
+  }
+  return dropped
 }
 function ensureDir() {
   const f = fs()
@@ -121,7 +179,11 @@ function trim(limit) {
   for (let i = 0; i < ordered.length && total > cap; i++) {
     const k = ordered[i]
     const e = idx[k]
-    if (f && e && e.path) { try { f.unlinkSync(e.path) } catch (err) {} }
+    if (f && e && e.path) {
+      try { f.unlinkSync(e.path) } catch (err) {
+        // 文件可能已经被系统清掉了，索引删掉即可
+      }
+    }
     total -= (e && e.size) || 0
     delete idx[k]
     dropped += 1
@@ -136,19 +198,31 @@ function trim(limit) {
 function store(url, tempFilePath) {
   const f = fs()
   if (!f || !tempFilePath || !ensureDir()) return ''
+  reconcileOnce()
   const hash = hashOf(url)
   const idx = loadIndex()
   const target = dirPath() + '/' + hash + '.mp3'
   let size = 0
   try {
     f.copyFileSync(tempFilePath, target)
-    try { size = f.statSync(target).size || 0 } catch (e) {}
+    try { size = f.statSync(target).size || 0 } catch (e) {
+      // 拿不到体积就当 0：只影响 LRU 的字节统计，不影响能不能播
+      size = 0
+    }
   } catch (e) {
     console.warn('[tts-cache] 缓存写入失败', e)
     return ''
   }
   idx[hash] = { path: target, size: size, at: Date.now() }
-  saveIndex()
+  // S24-7：索引存不下来就把刚复制的文件回滚掉，宁可不缓存也不留孤儿
+  if (!saveIndex()) {
+    delete idx[hash]
+    try { f.unlinkSync(target) } catch (e) {
+      // 删不掉的话下次 store 的目录对账还会清掉它
+      _mayHaveOrphans = true
+    }
+    return ''
+  }
   trim()
   return target
 }
@@ -160,7 +234,11 @@ function forget(url) {
   const e = idx[hash]
   if (!e) return
   const f = fs()
-  if (f && e.path) { try { f.unlinkSync(e.path) } catch (err) {} }
+  if (f && e.path) {
+    try { f.unlinkSync(e.path) } catch (err) {
+      // 文件可能已经被系统清掉了，索引删掉即可
+    }
+  }
   delete idx[hash]
   saveIndex()
 }
@@ -175,4 +253,4 @@ function clear() {
   saveIndex()
 }
 
-module.exports = { fileOf, store, forget, trim, clear, totalBytes, hashOf, flushIndex, MAX_BYTES }
+module.exports = { fileOf, store, forget, trim, clear, totalBytes, hashOf, flushIndex, reconcileOnce, MAX_BYTES }

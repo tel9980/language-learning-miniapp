@@ -49,25 +49,37 @@ function json(body, status, extra) {
     status: status || 200,
     headers: Object.assign({
       'Content-Type': 'application/json; charset=utf-8',
-      'Cache-Control': 'public, max-age=3600'
+      // 第二十四轮 S24-9：默认 no-store。原来这里是 public, max-age=3600，
+      // 只有 200/429 显式写了 no-store —— 于是 400（参数不合法）、404（路径写错）、
+      // 405（方法不对）、502（上游挂了）这些**错误响应**会被 CDN 缓存一小时。
+      // 小程序侧看到的现象是「同一个错持续一小时，改对了也还是错」，极难排查。
+      'Cache-Control': 'no-store'
     }, CORS, extra || {})
   })
 }
 
-// 每 IP 每天计数：KV 自增做不了原子操作，少量并发会少记几次——
+// 每 IP / 每设备每天计数：KV 自增做不了原子操作，少量并发会少记几次——
 // 这里只要拦住「刷」，不需要精确账本。
-async function bumpLimit(env, ip, prefix, limit) {
-  if (!env.AI_CACHE) return { allowed: true, used: 0 }
+function quotaKey(prefix, who) {
   const day = new Date().toISOString().slice(0, 10)
-  const key = 'rl:' + (prefix || '') + day + ':' + ip
+  return 'rl:' + (prefix || '') + day + ':' + who
+}
+
+async function readCount(env, key) {
   try {
     const cur = await env.AI_CACHE.get(key)
-    const n = cur ? (parseInt(cur, 10) || 0) : 0
-    if (n >= (limit || DAILY_LIMIT)) return { allowed: false, used: n }
-    await env.AI_CACHE.put(key, String(n + 1), { expirationTtl: LIMIT_TTL })
-    return { allowed: true, used: n + 1 }
+    return cur ? (parseInt(cur, 10) || 0) : 0
   } catch (e) {
-    return { allowed: true, used: 0 }   // KV 出错就放行，别把功能弄死
+    return 0   // KV 读不出来当 0，别把功能弄死
+  }
+}
+
+async function addCount(env, key, used) {
+  try {
+    await env.AI_CACHE.put(key, String((used || 0) + 1), { expirationTtl: LIMIT_TTL })
+    return true
+  } catch (e) {
+    return false   // 计数写不进去就放行
   }
 }
 
@@ -85,15 +97,46 @@ function deviceId(request) {
 // 额度：先看设备，再看出口 IP。
 // 以前只按 IP 算，一家人共用同一个 WiFi 就是一个池子，谁查猛了别人就没额度，
 // 而提示只写「明天再来」，用户根本不知道是被自己家另一台手机用掉的。
+//
+// 第二十四轮 S24-9：改成「先都判完，再都扣」。
+// 原实现是「扣设备 → 判 IP → 超了就 return」，设备那一次已经扣掉了，
+// 结果是「这次请求没给结果，额度还少了 1」，反复重试能把额度耗光。
 async function takeQuota(env, request, prefix, ipLimit, devLimit) {
+  if (!env.AI_CACHE) return { allowed: true }
   const dev = deviceId(request)
-  if (dev) {
-    const d = await bumpLimit(env, dev, prefix + 'd:', devLimit)
-    if (!d.allowed) return { allowed: false, scope: 'device', limit: devLimit }
+  const devKey = dev ? quotaKey(prefix + 'd:', dev) : ''
+  const ipKey = quotaKey(prefix, clientIp(request))
+  const devUsed = devKey ? await readCount(env, devKey) : 0
+  const ipUsed = await readCount(env, ipKey)
+  if (dev && devUsed >= (devLimit || DAILY_LIMIT)) {
+    return { allowed: false, scope: 'device', limit: devLimit }
   }
-  const ip = await bumpLimit(env, clientIp(request), prefix, ipLimit)
-  if (!ip.allowed) return { allowed: false, scope: 'network', limit: ipLimit }
+  if (ipUsed >= (ipLimit || DAILY_LIMIT)) {
+    return { allowed: false, scope: 'network', limit: ipLimit }
+  }
+  // 都判过了才扣，不会出现「没给结果还白扣」
+  if (devKey) await addCount(env, devKey, devUsed)
+  await addCount(env, ipKey, ipUsed)
   return { allowed: true }
+}
+
+// 上游挂了 / 超时：这次没拿到结果，把刚扣的额度还回去（best-effort，失败就算了）
+async function refundOne(env, key) {
+  if (!key || !env.AI_CACHE) return
+  try {
+    const cur = await env.AI_CACHE.get(key)
+    const n = cur ? (parseInt(cur, 10) || 0) : 0
+    if (n > 0) await env.AI_CACHE.put(key, String(n - 1), { expirationTtl: LIMIT_TTL })
+  } catch (e) {
+    // 退额度失败不影响用户这次拿到的错误文案
+  }
+}
+
+async function refundQuota(env, request, prefix) {
+  if (!env.AI_CACHE) return
+  const dev = deviceId(request)
+  if (dev) await refundOne(env, quotaKey(prefix + 'd:', dev))
+  await refundOne(env, quotaKey(prefix, clientIp(request)))
 }
 
 const LANG_NAME = { en: '英语', ja: '日语', vi: '越南语', ko: '韩语' }
@@ -413,6 +456,7 @@ async function handleTranslate(request, env) {
   try {
     payload = await askTranslate(env, b64, mime, to, scene, hint, history, persona)
   } catch (e) {
+    await refundQuota(env, request, 'tr:')
     return json({ ok: false, error: 'upstream', detail: String(e && e.message || e).slice(0, 200) }, 502)
   }
   return json(payload, 200, { 'Cache-Control': 'no-store' })
@@ -516,6 +560,7 @@ async function handleDictate(request, env) {
   try {
     payload = await askDictate(env, b64, mime, plain, lang)
   } catch (e) {
+    await refundQuota(env, request, 'dc:')
     return json({ ok: false, error: 'upstream', detail: String(e && e.message || e).slice(0, 200) }, 502)
   }
   // 个人素材：不缓存、不落 KV，响应也不让任何中间层存
@@ -616,6 +661,7 @@ async function handleQuiz(request, env) {
   try {
     payload = await askQuiz(env, lang, words)
   } catch (e) {
+    await refundQuota(env, request, 'qz:')
     return json({ ok: false, error: 'upstream', detail: String(e && e.message || e).slice(0, 200) }, 502)
   }
   return json(payload, 200, { 'Cache-Control': 'no-store' })
@@ -650,6 +696,7 @@ async function handleEval(request, env) {
   try {
     payload = await askEval(env, b64, mime, text, lang)
   } catch (e) {
+    await refundQuota(env, request, 'ev:')
     return json({ ok: false, error: 'upstream', detail: String(e && e.message || e).slice(0, 200) }, 502)
   }
   return json(payload, 200, { 'Cache-Control': 'no-store' })
@@ -725,6 +772,7 @@ export default {
     try {
       payload = await askGemini(env, q, lang)
     } catch (e) {
+      await refundQuota(env, request, '')
       return json({ ok: false, error: 'upstream', detail: String(e && e.message || e).slice(0, 200) }, 502)
     }
 
