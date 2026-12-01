@@ -143,19 +143,29 @@ function hydrate(def) {
 // 结果第三十三轮清理死导出时，wrong.js 里 `storage.INTERVALS` 被摘掉，
 // 进错词本必抛 TypeError、整页白屏，而冒烟测试和 2243 条单测全绿。
 // 这里撒一份最小但真实的数据，把「有数据的分支」也跑起来。
-function seedStore(store) {
+function seedStore(store, opts) {
+  opts = opts || {}
   let shardIndexOf = function () { return 0 }
   try { shardIndexOf = require(path.join(ROOT, 'utils', 'progress-keys')).shardIndexOf } catch (e) {}
   const NS = '@p_default'
   const now = Date.now()
   const day = 86400000
-  store['lp_profiles_v1'] = JSON.stringify([{ id: 'p_default', name: '我', mode: 'adult', createdAt: 1 }])
+  store['lp_profiles_v1'] = JSON.stringify([{ id: 'p_default', name: '我', mode: opts.kid ? 'kid' : 'adult', createdAt: 1 }])
   store['lp_profile_current_v1'] = 'p_default'
   store['lp_migrated_v1'] = '1'
-  // 一个错两次的词（错词本列表 + 重练队列都吃它）
+  // opts.empty：连学习数据都不撒，专门跑「全新用户」的那一遍
+  if (opts.empty) return
+  // 一个错两次的词（错词本列表 + 重练队列都吃它）。
+  // opts.heavy：300 个到期词 —— 分页、封顶、排序、批量清空这些都只在「多」的时候才出问题。
   const prog = {
     en_001: { level: 2, ef: 2.5, reps: 3, lapses: 2, intervalDays: 2, dueAt: now - day, at: now - day * 3 },
     en_002: { level: 5, ef: 2.5, reps: 6, lapses: 1, intervalDays: 15, dueAt: now + day, at: now - day }
+  }
+  const extraN = opts.heavy ? 300 : 0
+  for (let i = 1; i <= extraN; i++) {
+    const id = 'en_' + String(i).padStart(3, '0')
+    if (prog[id]) continue
+    prog[id] = { level: i % 9, ef: 2.5, reps: 3, lapses: i % 4 === 0 ? i % 3 + 1 : 0, intervalDays: 2, dueAt: now - day, at: now - day * 2 }
   }
   const shards = {}
   Object.keys(prog).forEach(function (id) {
@@ -167,7 +177,7 @@ function seedStore(store) {
   store['lp_stats_v1' + NS] = JSON.stringify({
     totalLearned: 2, totalReviews: 9, streak: 3, lastActive: '2026-12-01', firstDay: '2026-11-28', mastered: 0
   })
-  store['lp_settings_v1' + NS] = JSON.stringify({ feedbackEnabled: true, guideSeen: true, knownIds: [], learnCat: '', dailyGoal: 20 })
+  store['lp_settings_v1' + NS] = JSON.stringify({ feedbackEnabled: true, guideSeen: true, knownIds: [], learnCat: '', dailyGoal: 20, lang: opts.lang || 'en', darkMode: opts.dark ? true : null })
   store['lp_daily_v1' + NS] = JSON.stringify({
     '2026-12-01': { learned: 2, reviewed: 2, correct: 2, total: 4 }
   })
@@ -275,9 +285,97 @@ function run(ok) {
   global.Component = saved.Component
   global.Page = saved.Page
 
-  return { pages: checked, problems: problems }
+  // 第三十五轮：单环境跑完再扫七个变体环境（儿童/深色/三种语言/海量/全新）。
+  // 必须另起一个进程：换环境要清掉 utils/* 的模块缓存，而在本进程里清缓存会把
+  // 后面所有用例的模块实例一起换掉（实测会让 runRound34 的页面实例读到另一份 store）。
+  const swept = sweepInChild()
+  if (ok) ok(swept.ok, '多环境冒烟（' + SCENARIOS.length + ' 个环境 × 17 页）：' + (swept.ok ? '都跑过了' : swept.err))
+  swept.problems.forEach(function (p) { problems.push(p) })
+
+  return { pages: checked, problems: problems, scenarios: SCENARIOS.length }
 }
 
+
+
+// 第三十五轮：把「一个环境跑一遍」升级成「多个环境各跑一遍」。
+//
+// 起因是第三十四轮那个白屏：冒烟只跑 adult/en/有数据这一种环境，
+// 而错词本那行 INTERVALS.length 恰恰只在「有错词」时才求值 ——
+// 空数据跑了 17 页全绿，线上却白屏。
+// 现在按「会影响页面分支的变量」各跑一遍：儿童模式 / 深色 / 三种语言 /
+// 300 个到期词 / 全新用户。一个页面分支写错，只要它在某个环境里被走到，这里就会红。
+const SCENARIOS = [
+  { name: '儿童模式', opts: { kid: true } },
+  { name: '深色模式', opts: { dark: true } },
+  { name: '日语', opts: { lang: 'ja' } },
+  { name: '韩语', opts: { lang: 'ko' } },
+  { name: '越南语', opts: { lang: 'vi' } },
+  { name: '300 个到期词', opts: { heavy: true } },
+  { name: '全新用户', opts: { empty: true } }
+]
+
+function sweepScenarios(problems, ok) {
+  const saved = {
+    wx: global.wx, getApp: global.getApp, App: global.App,
+    Behavior: global.Behavior, Component: global.Component, Page: global.Page,
+    setTimeout: global.setTimeout, setInterval: global.setInterval
+  }
+  // 这一轮只关心「onLoad/onShow 会不会抛」，页面排下的延迟动作一律不执行：
+  // 换环境时它们指向的是上一个环境的实例，跑起来只会制造假问题。
+  global.setTimeout = function () { return 0 }
+  global.setInterval = function () { return 0 }
+  try {
+    SCENARIOS.forEach(function (sc) {
+      // 换环境必须清模块缓存：storage/profile/badges 都把状态缓存在模块级变量里
+      Object.keys(require.cache).forEach(function (k) {
+        if (k.indexOf(ROOT) === 0 && k.indexOf('/tests/') < 0) delete require.cache[k]
+      })
+      const store = {}
+      seedStore(store, sc.opts)
+      global.wx = makeWx(store)
+      global.getApp = function () { return { globalData: {} } }
+      global.App = function () {}
+      global.Behavior = function (o) { return o || {} }
+      let captured = null
+      global.Page = function (o) { captured = o; return o }
+      global.Component = function (o) { captured = o; return o }
+
+      fs.readdirSync(PAGES_DIR).forEach(function (name) {
+        const rel = 'pages/' + name + '/' + name
+        if (!fs.existsSync(path.join(ROOT, rel + '.js'))) return
+        captured = null
+        try {
+          require(path.join(ROOT, rel + '.js'))
+        } catch (e) {
+          problems.push('[' + sc.name + '] ' + rel + ' 加载失败: ' + e.message)
+          return
+        }
+        if (!captured) { problems.push('[' + sc.name + '] ' + rel + ' 没有调用 Page()'); return }
+        const inst = hydrate(captured)
+        inst.route = rel
+        try {
+          if (typeof inst.onLoad === 'function') inst.onLoad({})
+          if (typeof inst.onShow === 'function') inst.onShow()
+        } catch (e) {
+          problems.push('[' + sc.name + '] ' + rel + ' 运行时报错: ' + e.message)
+        }
+      })
+    })
+  } finally {
+    global.setTimeout = saved.setTimeout
+    global.setInterval = saved.setInterval
+    global.wx = saved.wx
+    global.getApp = saved.getApp
+    global.App = saved.App
+    global.Behavior = saved.Behavior
+    global.Component = saved.Component
+    global.Page = saved.Page
+    Object.keys(require.cache).forEach(function (k) {
+      if (k.indexOf(ROOT) === 0 && k.indexOf('/tests/') < 0) delete require.cache[k]
+    })
+  }
+  if (ok) ok(true, '多环境冒烟：' + SCENARIOS.length + ' 个环境 × 17 页都跑过了')
+}
 
 // 去掉注释再扫声明：否则被注释掉的 `// const kidMode = require(...)`
 // 仍会被「声明」正则匹配到，静态守门就失效了（这正是要防的那种情况）。
@@ -374,7 +472,37 @@ function undeclaredModules() {
   return bad
 }
 
-module.exports = { run: run, undeclaredModules: undeclaredModules }
+// 子进程里跑 sweepScenarios，把 problems 用一行 JSON 带回来
+function sweepInChild() {
+  const cp = require('child_process')
+  const script = path.join(__dirname, 'smoke-envs.js')
+  if (!fs.existsSync(script)) return { ok: false, err: '缺 tests/smoke-envs.js', problems: [] }
+  try {
+    const out = cp.execFileSync(process.execPath, [script], { encoding: 'utf8', timeout: 120000 })
+    const line = out.split('\n').filter(function (l) { return l.indexOf('__PROBLEMS__') === 0 })[0]
+    if (!line) return { ok: false, err: '子进程没有回报结果', problems: [] }
+    const problems = JSON.parse(line.slice('__PROBLEMS__'.length))
+    return { ok: problems.length === 0, err: problems.length + ' 个问题', problems: problems }
+  } catch (e) {
+    const errOut = (e && e.stdout) || ''
+    const line = String(errOut).split('\n').filter(function (l) { return l.indexOf('__PROBLEMS__') === 0 })[0]
+    if (line) {
+      const problems = JSON.parse(line.slice('__PROBLEMS__'.length))
+      return { ok: false, err: problems.length + ' 个问题', problems: problems }
+    }
+    return { ok: false, err: (e && e.message ? e.message.split('\n')[0] : '子进程失败'), problems: [] }
+  }
+}
+
+module.exports = {
+  run: run,
+  undeclaredModules: undeclaredModules,
+  sweepScenarios: sweepScenarios,
+  SCENARIOS: SCENARIOS,
+  makeWx: makeWx,
+  hydrate: hydrate,
+  seedStore: seedStore
+}
 
 // 单独执行时打印一份报告
 if (require.main === module) {

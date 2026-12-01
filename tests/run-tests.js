@@ -1070,7 +1070,7 @@ recordings.save('wxfile://tmp_abc.mp3', { label: 'hi' }).then((entry) => {
 }).then((entry) => {
   eq(entry, null, 'save resolves null when saveFile fails and nothing can be freed')
   return runExtraTests()
-}).then(() => runTailTests()).then(() => runSmokeTests()).then(() => runRound20Tests()).then(() => runKidArtTests()).then(() => runRound22Tests()).then(() => runRound23Tests()).then(() => runRound24Tests()).then(() => runRound25Tests()).then(() => runRound25bTests()).then(() => runRound26Tests()).then(() => runRound27Tests()).then(() => runRound28Tests()).then(() => runRound29Tests()).then(() => runRound29bTests()).then(() => runRound30Tests()).then(() => runRound31Tests()).then(() => runRound32Tests()).then(() => runRound33Tests()).then(() => runRound34Tests()).then(() => {
+}).then(() => runTailTests()).then(() => runSmokeTests()).then(() => runRound20Tests()).then(() => runKidArtTests()).then(() => runRound22Tests()).then(() => runRound23Tests()).then(() => runRound24Tests()).then(() => runRound25Tests()).then(() => runRound25bTests()).then(() => runRound26Tests()).then(() => runRound27Tests()).then(() => runRound28Tests()).then(() => runRound29Tests()).then(() => runRound29bTests()).then(() => runRound30Tests()).then(() => runRound31Tests()).then(() => runRound32Tests()).then(() => runRound33Tests()).then(() => runRound34Tests()).then(() => runRound35Tests()).then(() => {
   console.log(`\n单元测试结果：${pass} 通过 / ${fail} 失败`)
   if (fail) {
     failures.forEach(f => console.log('  ✗ ' + f))
@@ -6279,7 +6279,7 @@ async function runRound34Tests() {
 
   // 5d) 冒烟测试现在会撒数据 —— 空 store 只能跑到「没有数据」的分支
   const smoke34 = R34('tests/smoke-pages.js')
-  ok(/function seedStore\(store\)/.test(smoke34), 'S34-4 冒烟测试有 seedStore')
+  ok(/function seedStore\(store, opts\)/.test(smoke34), 'S34-4 冒烟测试有 seedStore(store, opts)')
   ok(/const store = \{\}\n  seedStore\(store\)/.test(smoke34), 'S34-4 冒烟测试在跑页面前先撒数据（有数据的分支也要跑到）')
   ok(/lapses: 2/.test(smoke34), 'S34-4 撒的数据里有错两次的词（错词本列表才会真的走一遍）')
 
@@ -6333,4 +6333,46 @@ async function runRound34Tests() {
     global.wx.showToast = savedToast34
     global.wx.showModal = savedModal34
   }
+}
+
+// ===== 第三十五轮：多环境冒烟（一个页面 × 七种环境） =====
+async function runRound35Tests() {
+  const fs35 = require('fs')
+  const R35 = function (p) { return fs35.readFileSync(__dirname + '/../' + p, 'utf8') }
+  const smoke35 = require('./smoke-pages')
+  const envs35 = R35('tests/smoke-envs.js')
+
+  // 1) 七个环境都得在，且覆盖的是「会改变页面分支」的变量
+  const names35 = (smoke35.SCENARIOS || []).map(function (s) { return s.name })
+  eq(names35.length, 7, 'S35-1 冒烟扫 7 个环境（' + names35.join('/') + '）')
+  ok(names35.indexOf('儿童模式') >= 0, 'S35-1 覆盖儿童模式（kidMode 会把词表过滤掉一大半）')
+  ok(names35.indexOf('深色模式') >= 0, 'S35-1 覆盖深色模式（theme-dark 的样式分支）')
+  ok(names35.indexOf('日语') >= 0 && names35.indexOf('韩语') >= 0 && names35.indexOf('越南语') >= 0,
+    'S35-1 覆盖另外三种语言（词库结构不同，缺字段只在具体语种里露）')
+  ok(names35.indexOf('300 个到期词') >= 0, 'S35-1 覆盖海量数据（分页/封顶/排序只在多的时候才出错）')
+  ok(names35.indexOf('全新用户') >= 0, 'S35-1 覆盖全新用户（空数据 + 空状态分支）')
+
+  // 2) 换环境必须清模块缓存，且必须另起进程（否则会污染后面的用例）
+  ok(/sweepScenarios/.test(R35('tests/smoke-pages.js')), 'S35-2 冒烟里有 sweepScenarios')
+  ok(/execFileSync\(process\.execPath/.test(R35('tests/smoke-pages.js')), 'S35-2 多环境扫页起子进程跑（不污染主测试进程）')
+  ok(/if \(opts\.empty\) return/.test(R35('tests/smoke-pages.js')), 'S35-2 全新用户环境真的不撒数据')
+  ok(/opts\.heavy \? 300 : 0/.test(R35('tests/smoke-pages.js')), 'S35-2 海量环境真的造 300 条')
+  ok(/__PROBLEMS__/.test(envs35), 'S35-2 子进程用 __PROBLEMS__ 一行回报结果')
+  ok(/sp\.sweepScenarios\(problems, null\)/.test(envs35), 'S35-2 子进程调的是同一份 sweepScenarios')
+
+  // 3) 真跑一遍子进程：换环境本身不能抛，且回报是空数组
+  const cp35 = require('child_process')
+  let out35 = ''
+  let code35 = 0
+  try {
+    out35 = cp35.execFileSync(process.execPath, [__dirname + '/smoke-envs.js'], { encoding: 'utf8', timeout: 120000 })
+  } catch (e) {
+    code35 = 1
+    out35 = String((e && e.stdout) || '')
+  }
+  const line35 = out35.split('\n').filter(function (l) { return l.indexOf('__PROBLEMS__') === 0 })[0] || ''
+  let probs35 = []
+  try { probs35 = JSON.parse(line35.slice('__PROBLEMS__'.length)) } catch (e) { probs35 = ['解析失败'] }
+  eq(code35, 0, 'S35-3 多环境冒烟子进程正常退出')
+  eq(probs35.length, 0, 'S35-3 七个环境下 17 个页面 onLoad/onShow 都不抛（问题：' + probs35.join(' | ') + '）')
 }
