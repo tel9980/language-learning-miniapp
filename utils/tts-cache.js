@@ -10,6 +10,7 @@
 // 录音分 6MB、这里分 2.5MB（大约 400 句短句），按最近最少使用淘汰。
 // 两端共用一个账本，就不会再出现「两个模块各自按整份配额估算、谁后写谁静默失败」。
 const budget = require('./file-budget')
+const logger = require('./logger')
 const MAX_BYTES = budget.TTS_BYTES
 const KEY = 'lp_tts_cache_v1'   // 设备级缓存，不分档案（同一个设备上音源是共享的）
 const DIR_NAME = 'tts'
@@ -210,7 +211,7 @@ function store(url, tempFilePath) {
       size = 0
     }
   } catch (e) {
-    console.warn('[tts-cache] 缓存写入失败', e)
+    logger.warn('[tts-cache] 缓存写入失败', e)
     return ''
   }
   idx[hash] = { path: target, size: size, at: Date.now() }
@@ -247,7 +248,7 @@ function clear() {
   const idx = loadIndex()
   const f = fs()
   Object.keys(idx).forEach(function (k) {
-    if (f && idx[k].path) { try { f.unlinkSync(idx[k].path) } catch (e) { console.warn('[tts-cache] 清理文件失败', e) } }
+    if (f && idx[k].path) { try { f.unlinkSync(idx[k].path) } catch (e) { logger.warn('[tts-cache] 清理文件失败', e) } }
   })
   _index = {}
   saveIndex()

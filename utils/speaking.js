@@ -2,6 +2,7 @@
 // 支持单词 id、句子 id（st_/dl_ 前缀）统一记录。多档案：key 经 profile 命名空间隔离。
 const { getWords } = require('./words')
 const profile = require('./profile')
+const logger = require('./logger')
 
 const KEY_RECORDS  = 'lp_speak_records_v1'
 const KEY_FOCUS    = 'lp_speak_focus_v1'
@@ -73,7 +74,7 @@ function _persist(k, value) {
   } catch (e) {
     // S22-4：写失败时返回 false，让调用方保留脏标记；并给一次用户提示。
     // 以前只 console.error 且调用方无条件删脏标记，口语记录静默丢失。
-    console.error('[speaking] 写入失败', k, e)
+    logger.error('[speaking] 写入失败', k, e)
     try { require('./storage').enqueueHint() } catch (e2) {
       // 提示本身失败就算了：写失败已经 console.error，脏标记也留着等下次 flush
     }

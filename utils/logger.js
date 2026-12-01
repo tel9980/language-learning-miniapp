@@ -12,11 +12,16 @@ const _recent = []
 let _lm = null
 
 function lm() {
-  if (_lm !== null) return _lm
+  if (_lm) return _lm
+  // 第四十二轮：只在「真的拿到了」之后才缓存。
+  // 以前拿不到也缓存成 false，于是一旦早期（模块加载阶段）调用过一次，
+  // 后面就算 wx.getRealtimeLogManager 变得可用（或测试/开发者工具里后装桩），
+  // 也永远写不进实时日志了 —— 表现就是「诊断里一条日志都没有」。
   try {
-    _lm = (wx.getRealtimeLogManager && wx.getRealtimeLogManager()) || false
+    const m = wx.getRealtimeLogManager && wx.getRealtimeLogManager()
+    if (m) _lm = m
   } catch (e) {
-    _lm = false
+    _lm = null
   }
   return _lm
 }

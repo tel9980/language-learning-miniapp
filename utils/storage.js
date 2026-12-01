@@ -267,7 +267,7 @@ function _persist(k, value) {
     dropRetry(k)   // 新值已落盘，队列里同 key 的旧快照一律作废
     return true
   } catch (e) {
-    if (typeof console !== 'undefined' && console.error) console.error('[storage] 写入失败', k, e)
+    logger.error('[storage] 写入失败', k, e)
     for (let i = 0; i < _retryQueue.length; i++) {
       if (_retryQueue[i].k === k) { _retryQueue[i].value = value; _enqueueHint(); return false }
     }

@@ -1165,6 +1165,18 @@ return shadowTip.tip(this._stdDuration, this._recDurationMs)
 
 门禁：单测 2369 → **2384 / 0**；交互 12 场景 / 98 步；冒烟 7×17；主包 1182KB；字号 / 对比度 / 导出全过。详见 `优化方案-第四十一轮.md`。
 
+## 第四十二轮（2026-12-01）：日志写了两套，诊断页只看到一套
+
+上一轮理清「被吞掉的错误」后留下的 7 处 `console.warn` 不是整洁度问题 —— 是功能问题。`utils/logger.js` 写三处（console / 微信实时日志 / 内存 20 条给「复制诊断信息」），而全库 **23 处直接 `console.warn/error`，分布 9 个文件**（`audio.js` 8、`recordings.js` 5、`family-backup.js` 3、`tts-cache.js` 2，其余各 1）。这 23 处写的日志，用户点「复制诊断信息」**永远拿不到** —— 而它们恰是最需要的一类（点了没声音 / 录音没存下 / 排行榜是 0）。
+
+**顺带修一个真 bug**：`lm()` 拿不到管理器时缓存成 `false`，于是早期调用过一次之后，就算 `getRealtimeLogManager` 变得可用也永远写不进实时日志。改成「只在真拿到后缓存」。
+
+改动：23 处全换 `logger.warn/error/info`，7 个文件补 `require('./logger')`；**语义一字未改**（10 条关键措辞写成断言，改名时不许丢「哪一步失败」）；`storage.js` 那处 `typeof console !== 'undefined'` 守卫去掉（logger 内部已处理）。
+
+门禁 `runRound42Tests()`：除 `logger.js` 外全库 0 处 `console.*`；logger 仍写 console 与实时日志；10 条措辞保留；**行为链** —— 桩 `setStorageSync` 抛错 → `favorites.add()` 失败 → `logger.recent()` 有 `[favorites]` → `diagnostics.report()` 文本里也有。负测试：`utils/net.js` 加一行 `console.warn` → 精确红在该行。
+
+门禁：单测 2384 → **2400 / 0**；交互 12 场景 / 98 步；冒烟 7×17；主包 1185KB；字号 / 对比度 / 导出全过。详见 `优化方案-第四十二轮.md`。
+
 ## 在线词库更新（已启用，走备案域名）
 
 词库默认内置在包里，但**在线更新通道已经开好**：素材放到

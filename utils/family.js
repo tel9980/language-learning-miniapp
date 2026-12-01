@@ -1,5 +1,6 @@
 // 家庭聚合：跨档案读取统计做排行榜；录音点评存全局 key（录音 id 全局唯一）。
 const profile = require('./profile')
+const logger = require('./logger')
 
 const KEY_COMMENTS = 'lp_family_comments_v1'
 const KEY_SEEN = 'lp_family_comments_seen_v1' // 每个档案上次查看录音墙的时间
@@ -8,7 +9,7 @@ function rawRead(key, fallback) {
   try { const v = wx.getStorageSync(key); return v ? JSON.parse(v) : fallback } catch (e) { return fallback }
 }
 function rawWrite(key, value) {
-  try { wx.setStorageSync(key, JSON.stringify(value)) } catch (e) { console.warn('[family] 写排行榜缓存失败', key, e) }
+  try { wx.setStorageSync(key, JSON.stringify(value)) } catch (e) { logger.warn('[family] 写排行榜缓存失败', key, e) }
 }
 
 // 家庭排行榜：读每个档案的累计统计 + 今日口语

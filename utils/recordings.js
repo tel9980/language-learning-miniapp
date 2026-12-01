@@ -12,6 +12,7 @@ const MAX_KEEP = 30
 const budget = require('./file-budget')
 const MAX_BYTES = budget.RECORDINGS_BYTES
 const profile = require('./profile')
+const logger = require('./logger')
 
 function read() {
   try {
@@ -106,11 +107,11 @@ function save(tempFilePath, meta, retried, freed) {
         const list = read()
         const oldest = list[list.length - 1]
         if (!retried && oldest && oldest.filePath) {
-          console.warn('[recordings] 落盘失败，删最旧一条后重试', oldest.id, err && err.errMsg)
+          logger.warn('[recordings] 落盘失败，删最旧一条后重试', oldest.id, err && err.errMsg)
           // S24-8：先删元数据、成功了再删文件。反过来的话，元数据没删掉而文件已经没了，
           // 表里就留下一条点开播不出声的幽灵条目，用户只会以为「录音坏了」。
           if (!write(list.slice(0, -1))) {
-            console.error('[recordings] 元数据删不掉，放弃这次保存', oldest.id)
+            logger.error('[recordings] 元数据删不掉，放弃这次保存', oldest.id)
             resolve(null)
             return
           }
@@ -123,13 +124,13 @@ function save(tempFilePath, meta, retried, freed) {
           let dropped = 0
           try { dropped = require('./tts-cache').trim(budget.TTS_BYTES >> 2) } catch (e) {
             // 压发音缓存失败不影响主流程：后面还会再试一次保存
-            console.warn('[recordings] 清理发音缓存失败', e && e.message)
+            logger.warn('[recordings] 清理发音缓存失败', e && e.message)
           }
-          console.warn('[recordings] 落盘失败，清理发音缓存 ' + dropped + ' 条后重试', err && err.errMsg)
+          logger.warn('[recordings] 落盘失败，清理发音缓存 ' + dropped + ' 条后重试', err && err.errMsg)
           resolve(save(tempFilePath, meta, true, true))
           return
         }
-        console.error('[recordings] 落盘失败，录音未保存', tempFilePath, err)
+        logger.error('[recordings] 落盘失败，录音未保存', tempFilePath, err)
         resolve(null)
       }
     })

@@ -210,14 +210,14 @@ function playRemote(url, slow, handlers, onFail) {
             // 真播不了（文件损坏 / 被系统清掉）：丢掉这条缓存，下次重新下
             ttsCache.forget(url)
           }
-          console.error('[audio] 本地音频播放失败，改为流播 CDN', kind, url, msg)
+          logger.error('[audio] 本地音频播放失败，改为流播 CDN', kind, url, msg)
           if (!triedStream && !destroyed) {
             triedStream = true
             start(url, 'url')
             return
           }
         }
-        console.error('[audio] CDN 预生成音频播放失败', url, msg)
+        logger.error('[audio] CDN 预生成音频播放失败', url, msg)
         if (onFail) onFail(err)
         else if (handlers.onError) handlers.onError(err)
       }
@@ -226,7 +226,7 @@ function playRemote(url, slow, handlers, onFail) {
   }
 
   function stream() {
-    console.warn('[audio] CDN 音频下载失败，改为直接流播', url)
+    logger.warn('[audio] CDN 音频下载失败，改为直接流播', url)
     triedStream = true
     start(url, 'url')
   }
@@ -485,7 +485,7 @@ function speak(text, slow, handlers) {
         if (UNPLAYABLE_RE.test(msg)) {
           _localUnplayable = true
           _unplayableAt = Date.now()
-          console.warn('[audio] 这个环境不能播本地文件，改为直接流播', msg)
+          logger.warn('[audio] 这个环境不能播本地文件，改为直接流播', msg)
           if (curSource) {
             curCached = ''
             triedDirect = true
@@ -506,7 +506,7 @@ function speak(text, slow, handlers) {
         // 下载下来的临时文件播不了：同一个源改成直连 URL 再试一次
         if (curSource && !triedDirect) {
           triedDirect = true
-          console.warn('[audio] 临时文件播放失败，改为直连这个源 ' + curSource.id)
+          logger.warn('[audio] 临时文件播放失败，改为直连这个源 ' + curSource.id)
           player.play(curSource.url)
           return
         }
@@ -541,7 +541,7 @@ function speak(text, slow, handlers) {
         }
         return
       }
-      console.error('[audio] 所有发音源都失败', { text: raw.slice(0, 40), id: handlers.id || '', ja: jaText, words: words })
+      logger.error('[audio] 所有发音源都失败', { text: raw.slice(0, 40), id: handlers.id || '', ja: jaText, words: words })
       if (handlers.onError) handlers.onError()
     }
 
@@ -575,7 +575,7 @@ function speak(text, slow, handlers) {
         dlTimer = null
         if (done || token !== dlToken) return
         done = true
-        console.warn('[audio] 下载超时（' + DOWNLOAD_TIMEOUT + 'ms），先直连试试这个源', s.id)
+        logger.warn('[audio] 下载超时（' + DOWNLOAD_TIMEOUT + 'ms），先直连试试这个源', s.id)
         directThenNext(s)
       }, DOWNLOAD_TIMEOUT)
       function settle(res) {
@@ -618,7 +618,7 @@ function speak(text, slow, handlers) {
         triedDirect = true          // 已经在直连了，onError 不用再重试同一个源
         curCached = ''
         setLoading(false)
-        console.warn('[audio] 下载失败/超时，改为直接流播', s.id)
+        logger.warn('[audio] 下载失败/超时，改为直接流播', s.id)
         player.play(s.url)
         return
       }

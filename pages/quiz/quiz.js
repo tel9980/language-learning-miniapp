@@ -14,6 +14,7 @@ const aiQuiz = require('../../utils/ai-quiz')
 const nav = require('../../utils/nav')
 const net = require('../../utils/net')
 const audio = require('../../utils/audio')
+const logger = require('../../utils/logger')
 
 Page({
   behaviors: [theme],
@@ -141,7 +142,7 @@ Page({
       audio.speak(cur.speakText, false, { onError: function () {} })
     } catch (e) {
       // 发音失败不影响答题：题面本来就没写字，用户还能靠选项形状判断
-      console.warn('[quiz] 听力题发音失败', e && e.errMsg)
+      logger.warn('[quiz] 听力题发音失败', e && e.errMsg)
     }
   },
   // 用户点了「🔊 再听一遍」

@@ -1070,7 +1070,7 @@ recordings.save('wxfile://tmp_abc.mp3', { label: 'hi' }).then((entry) => {
 }).then((entry) => {
   eq(entry, null, 'save resolves null when saveFile fails and nothing can be freed')
   return runExtraTests()
-}).then(() => runTailTests()).then(() => runSmokeTests()).then(() => runRound20Tests()).then(() => runKidArtTests()).then(() => runRound22Tests()).then(() => runRound23Tests()).then(() => runRound24Tests()).then(() => runRound25Tests()).then(() => runRound25bTests()).then(() => runRound26Tests()).then(() => runRound27Tests()).then(() => runRound28Tests()).then(() => runRound29Tests()).then(() => runRound29bTests()).then(() => runRound30Tests()).then(() => runRound31Tests()).then(() => runRound32Tests()).then(() => runRound33Tests()).then(() => runRound34Tests()).then(() => runRound35Tests()).then(() => runRound36Tests()).then(() => runRound37Tests()).then(() => runRound38Tests()).then(() => runRound39Tests()).then(() => runRound40Tests()).then(() => runRound41Tests()).then(() => {
+}).then(() => runTailTests()).then(() => runSmokeTests()).then(() => runRound20Tests()).then(() => runKidArtTests()).then(() => runRound22Tests()).then(() => runRound23Tests()).then(() => runRound24Tests()).then(() => runRound25Tests()).then(() => runRound25bTests()).then(() => runRound26Tests()).then(() => runRound27Tests()).then(() => runRound28Tests()).then(() => runRound29Tests()).then(() => runRound29bTests()).then(() => runRound30Tests()).then(() => runRound31Tests()).then(() => runRound32Tests()).then(() => runRound33Tests()).then(() => runRound34Tests()).then(() => runRound35Tests()).then(() => runRound36Tests()).then(() => runRound37Tests()).then(() => runRound38Tests()).then(() => runRound39Tests()).then(() => runRound40Tests()).then(() => runRound41Tests()).then(() => runRound42Tests()).then(() => {
   console.log(`\n单元测试结果：${pass} 通过 / ${fail} 失败`)
   if (fail) {
     failures.forEach(f => console.log('  ✗ ' + f))
@@ -6718,4 +6718,75 @@ async function runRound41Tests() {
   ok(/至少别把「删档案」整个搞挂/.test(prof41), 'S41-4 删档案前的 invalidate 写清了为什么先做')
   ok(/不必让整个删除失败/.test(prof41), 'S41-4 删录音文件失败为什么可以吞掉写清了')
   ok((prof41.match(/\/\/ 同上/g) || []).length >= 4, 'S41-4 「同上」的注释没有脱离上下文单独看')
+}
+
+// ===== 第四十二轮：日志只留一个出口 =====
+// 以前 23 处直接 console.warn / console.error，分布在 audio / recordings / family / speaking 等 9 个文件。
+// 真机上 console 只在接了调试器时才看得见，用户报错时这些信息根本捞不到；
+// 而「复制诊断信息」只读 utils/logger.js 的环形缓冲 —— 于是日志写了两套，诊断页只看到一套。
+// 这轮统一到 logger：它同时写 console（开发时）、实时日志（微信后台）与内存环形缓冲（用户一键复制）。
+async function runRound42Tests() {
+  const fs42 = require('fs')
+  const path42 = require('path')
+  const root42 = path42.join(__dirname, '..')
+  const hits = []
+  function walk(dir) {
+    fs42.readdirSync(dir, { withFileTypes: true }).forEach(function (d) {
+      const p = path42.join(dir, d.name)
+      if (d.isDirectory()) {
+        if (['node_modules', '.git', 'tests', 'tools', 'deploy', 'audio-src', 'images'].indexOf(d.name) >= 0) return
+        walk(p)
+        return
+      }
+      if (!/\.js$/.test(d.name)) return
+      const rel = path42.relative(root42, p).replace(/\\/g, '/')
+      if (rel === 'utils/logger.js') return          // 唯一允许直接写 console 的地方
+      const src = fs42.readFileSync(p, 'utf8')
+      const re = /\bconsole\.(warn|error|log)\(/g
+      let m
+      while ((m = re.exec(src))) {
+        hits.push(rel + ':' + src.slice(0, m.index).split('\n').length)
+      }
+    })
+  }
+  walk(root42)
+  eq(hits.length, 0, 'S42-1 除 utils/logger.js 外没有直接写 console 的地方（剩下：' + hits.slice(0, 6).join('、') + '）')
+
+  const R42 = function (p) { return fs42.readFileSync(path42.join(root42, p), 'utf8') }
+  const log42 = R42('utils/logger.js')
+  ok(/console\[level\]/.test(log42), 'S42-2 logger 自己仍然写 console（开发时控制台照旧能看）')
+  ok(/getRealtimeLogManager/.test(log42), 'S42-2 logger 仍然写微信实时日志')
+
+  // 各模块的关键失败点确实走了 logger（改名的同时别丢语义）
+  const mustKeep = [
+    ['utils/audio.js', "logger.error('[audio] 所有发音源都失败'"],
+    ['utils/audio.js', "logger.warn('[audio] CDN 音频下载失败，改为直接流播'"],
+    ['utils/storage.js', "logger.error('[storage] 写入失败'"],
+    ['utils/recordings.js', "logger.error('[recordings] 落盘失败，录音未保存'"],
+    ['utils/family.js', "logger.warn('[family] 写排行榜缓存失败'"],
+    ['utils/speaking.js', "logger.error('[speaking] 写入失败'"],
+    ['utils/sentence-progress.js', "logger.error('[sentence-progress] 写入失败'"],
+    ['utils/tts-cache.js', "logger.warn('[tts-cache] 缓存写入失败'"],
+    ['utils/family-backup.js', "logger.warn('[family-backup] 写备份数据失败'"],
+    ['pages/quiz/quiz.js', "logger.warn('[quiz] 听力题发音失败'"]
+  ]
+  mustKeep.forEach(function (pair) {
+    ok(R42(pair[0]).indexOf(pair[1]) >= 0, 'S42-3 ' + pair[0] + ' 的失败点还是原来的措辞（' + pair[1].slice(0, 28) + '…）')
+  })
+
+  // 行为：模块写失败 → logger 缓冲 → 诊断文本里能看到
+  const logger42 = require('../utils/logger')
+  const fav42 = require('../utils/favorites')
+  const diag42 = require('../utils/diagnostics')
+  const realSet42 = global.wx.setStorageSync
+  const before42 = logger42.recent().length
+  global.wx.setStorageSync = function () { throw new Error('quota exceeded (t42)') }
+  try { fav42.add('en', 'en_4242') } catch (e) { /* 收藏失败本身不影响断言 */ }
+  global.wx.setStorageSync = realSet42
+  const rec42 = logger42.recent()
+  ok(rec42.length >= Math.min(20, before42 + 1), 'S42-4 模块里的失败会进 logger 的环形缓冲')
+  const joined42 = rec42.join('\n')
+  ok(joined42.indexOf('[favorites]') >= 0, 'S42-4 缓冲里能看到是哪个模块失败的（[favorites]）')
+  const rep42 = diag42.report(require('../utils/storage'), require('../utils/online-data'))
+  ok(rep42.indexOf('[favorites]') >= 0, 'S42-4 「复制诊断信息」里能看到这条（以前只写了 console，用户永远拿不到）')
 }
