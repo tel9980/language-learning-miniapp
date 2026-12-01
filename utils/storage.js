@@ -742,6 +742,8 @@ function clearLapse(wordId) {
   const p = prog[wordId]
   if (!p || !(p.lapses > 0)) return 0
   const next = Object.assign({}, p, { lapses: p.lapses - 1 })
+  // 第二十六轮 S26-2：销掉一格 lapses 后要重新判定还算不算顽固词
+  next.leech = next.lapses >= fsrs.LEECH_LAPSES
   putItem(wordId, next)
   const shard = shardIndexOf(wordId)
   writeDeferred(shardKeyAt(shard), shardSliceOf(shard))
@@ -786,6 +788,8 @@ function review(wordId, quality, opts) {
   // 于是「上次间隔几天」这个信息永久丢失，同日再练无法按前次外推。
   p.intervalDays = sched.intervalDays
   p.dueAt = fsrs.dueAt(sched.intervalDays)
+  // 第二十六轮 S26-2：顽固词标记跟着 lapses 走，页面与待办直接读这一个字段
+  p.leech = (p.lapses || 0) >= fsrs.LEECH_LAPSES
   putItem(wordId, p)
 
   // 累计统计
@@ -838,6 +842,41 @@ function quizAnswer(correct) {
 function getToday() {
   const d = getDaily()
   return d[todayKey()] || { learned: 0, reviewed: 0, correct: 0, total: 0 }
+}
+
+// 第二十六轮 S26-1：今日目标进度。目标以前只是首页的一个数字 ——
+// 设 20 也照样一轮学 5 个新词、到期 300 条照样全排，目标根本不驱动行为。
+// 这里把「新学 + 复习」合成一个「今天过了几个词」，页面和学习队列都读它。
+function todayProgress() {
+  const d = getToday()
+  const goal = getSettings().dailyGoal || 20
+  const learned = d.learned || 0
+  const reviewed = d.reviewed || 0
+  const total = learned + reviewed
+  return {
+    learned: learned,
+    reviewed: reviewed,
+    total: total,
+    goal: goal,
+    percent: goal > 0 ? Math.min(100, Math.round(total / goal * 100)) : 100,
+    left: Math.max(0, goal - total)
+  }
+}
+
+// 一轮排几个新词：目标还剩多少就排多少（一次最多 20 个），至少 1 个 ——
+// 学习页总得有内容，目标完成后点「学新词」也不该给一张白页。
+function newWordTarget() {
+  const left = todayProgress().left
+  return Math.max(1, Math.min(20, left))
+}
+
+// 第二十六轮 S26-2：顽固词（累计答错 ≥ fsrs.LEECH_LAPSES 次）
+function getLeechWords(lang) {
+  const prog = progressPeek()
+  return getWords(lang).filter(function (w) {
+    const p = prog[w.id]
+    return !!(p && p.leech)
+  })
 }
 
 // ---------- 练习时长（儿童模式的休息提醒要用） ----------
@@ -1029,5 +1068,6 @@ module.exports = {
   review, quizAnswer, getMasteredCount, INTERVALS, clearLapse, setProgressItem, shardRebuildCount,
   markKnown, getKnownIds, restoreKnown, KNOWN_AHEAD_DAYS,
   exportData, importData, migrateProgress, invalidate, flush,
+  todayProgress, newWordTarget, getLeechWords, LEECH_LAPSES: fsrs.LEECH_LAPSES,
   peek, progressPeek, retryPending, enqueueHint: _enqueueHint, FLUSH_DELAY, flushAll, PROGRESS_SHARDS, writeProgressAll
 }

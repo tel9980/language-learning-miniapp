@@ -6,6 +6,8 @@
 // 第二十四轮 S24-1 修的就是这个：测验原来传 `right ? 2 : 0`，于是「答对」被算法判成「答错」，
 // level 归 0、10 分钟后重现、还白记一格 lapse（实测：level 6 的词答对一次 → level 0、lapses 1）。
 
+// 第二十六轮 S26-2：累计答错到这个次数就算「顽固词」，答对也只给一半间隔
+const LEECH_LAPSES = 4
 const DAY = 24 * 60 * 60 * 1000
 
 function normalize(q) {
@@ -51,6 +53,9 @@ function schedule(old, quality, opts) {
     intervalDays = Math.max(1, Math.round((old.intervalDays || 1) * 1.2))
   }
   if (weight < 1) intervalDays = Math.max(1, Math.round(intervalDays * (0.5 + 0.5 * weight)))
+  // 第二十六轮 S26-2：顽固词（累计答错 ≥ LEECH_LAPSES 次）答对也只给一半间隔 ——
+  // 它已经证明「一次答对不代表记住」，需要更密的重现；lapses 降下来后自然恢复正常。
+  if (lapses >= LEECH_LAPSES && q >= 1) intervalDays = Math.max(1, Math.round(intervalDays * 0.5))
   return { intervalDays, ef: Math.round(newEf * 100) / 100, level, reps, lapses, quality: q }
 }
 
@@ -59,4 +64,4 @@ function dueAt(intervalDays) {
   return Date.now() + (intervalDays === 0 ? 10 * 60 * 1000 : intervalDays * DAY)
 }
 
-module.exports = { schedule, dueAt, normalize, DAY }
+module.exports = { schedule, dueAt, normalize, DAY, LEECH_LAPSES }

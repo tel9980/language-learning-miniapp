@@ -19,7 +19,7 @@
             <text class="word-text">{{item.word}}</text>
             <text class="word-phonetic">{{item.phonetic}}</text>
           </view>
-          <view class="lapse-badge">错 {{item.lapses}} 次</view>
+          <view class="lapse-badge">{{item.leech ? '🔥 顽固 · 错 ' + item.lapses + ' 次' : '错 ' + item.lapses + ' 次'}}</view>
         </view>
         <view class="word-meaning">{{item.meaning}}</view>
         <view class="word-meta">当前等级 L{{item.level}} · 复习间隔 {{item.interval}} 天

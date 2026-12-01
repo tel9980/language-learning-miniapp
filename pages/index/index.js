@@ -87,9 +87,12 @@ Page({
     // S22-7：首页只要数字，用 countOnly 不再拼完整 items（原来 build 要构造并排序整表）。
     const todoCount = todo.countOnly(lang, !!this.data.isKid).total
     const mastered = storage.getMasteredCount(lang)
-    const dailyGoal = storage.getSettings().dailyGoal || 20
-    const goalPercent = Math.min(100, Math.round(today.reviewed / dailyGoal * 100))
-    const goalTip = goalPercent >= 100 ? '🎉 今日目标已达成，太棒了！' : `再复习 ${Math.max(0, dailyGoal - today.reviewed)} 个就完成今日目标啦`
+    // S26-1：目标改成「新学 + 复习」都算。以前只数 reviewed，
+    // 学了一整轮新词进度条却纹丝不动，用户以为没算进去。
+    const goal = storage.todayProgress()
+    const dailyGoal = goal.goal
+    const goalPercent = goal.percent
+    const goalTip = goalPercent >= 100 ? '🎉 今日目标已达成，太棒了！' : `再练 ${goal.left} 个就完成今日目标啦`
     // S24-14：只要两个数字，不用把 200 天的口语记录整表克隆、也不用构造 800 个词对象
     const speakCount = speaking.todayPeek().count
     const focusCount = speaking.focusCount(lang)

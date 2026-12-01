@@ -1070,7 +1070,7 @@ recordings.save('wxfile://tmp_abc.mp3', { label: 'hi' }).then((entry) => {
 }).then((entry) => {
   eq(entry, null, 'save resolves null when saveFile fails and nothing can be freed')
   return runExtraTests()
-}).then(() => runTailTests()).then(() => runSmokeTests()).then(() => runRound20Tests()).then(() => runKidArtTests()).then(() => runRound22Tests()).then(() => runRound23Tests()).then(() => runRound24Tests()).then(() => runRound25Tests()).then(() => runRound25bTests()).then(() => {
+}).then(() => runTailTests()).then(() => runSmokeTests()).then(() => runRound20Tests()).then(() => runKidArtTests()).then(() => runRound22Tests()).then(() => runRound23Tests()).then(() => runRound24Tests()).then(() => runRound25Tests()).then(() => runRound25bTests()).then(() => runRound26Tests()).then(() => {
   console.log(`\n单元测试结果：${pass} 通过 / ${fail} 失败`)
   if (fail) {
     failures.forEach(f => console.log('  ✗ ' + f))
@@ -5418,6 +5418,70 @@ async function runRound25Tests() {
 }
 
 // ===== 第二十五轮·第二批（S25-4 AI 重试 / S25-5 拆 speak.js）=====
+// ---- 第二十六轮：目标驱动 + 顽固词（S26-1 / S26-2）----
+async function runRound26Tests() {
+  const fs26 = require('fs')
+  const R26 = function (p) { return fs26.readFileSync(__dirname + '/../' + p, 'utf8') }
+
+  // ---------- S26-1 今日目标驱动学习量 ----------
+  ok(typeof storage.todayProgress === 'function', 'S26-1 storage 有 todayProgress()')
+  ok(typeof storage.newWordTarget === 'function', 'S26-1 storage 有 newWordTarget()')
+  const tp26 = storage.todayProgress()
+  const d26 = storage.getToday()
+  eq(tp26.learned, d26.learned || 0, 'S26-1 todayProgress.learned 来自今日 daily')
+  eq(tp26.reviewed, d26.reviewed || 0, 'S26-1 todayProgress.reviewed 来自今日 daily')
+  eq(tp26.total, (d26.learned || 0) + (d26.reviewed || 0), 'S26-1 total = 新学 + 复习（以前只数复习，学新词进度条不动）')
+  eq(tp26.goal, storage.getSettings().dailyGoal || 20, 'S26-1 goal 来自 settings.dailyGoal')
+  eq(tp26.left, Math.max(0, tp26.goal - tp26.total), 'S26-1 left 不为负')
+  ok(tp26.percent >= 0 && tp26.percent <= 100, 'S26-1 percent 落在 0–100')
+
+  const goal26 = storage.getSettings().dailyGoal || 20
+  storage.setDailyGoal(999)
+  eq(storage.newWordTarget(), 20, 'S26-1 目标很大时一轮最多学 20 个（上限）')
+  storage.setDailyGoal(1)
+  eq(storage.newWordTarget(), 1, 'S26-1 目标只剩 0–1 个时也给 1 个（下限，学习页总得有内容）')
+  storage.setDailyGoal(10)
+  const left26 = storage.todayProgress().left
+  eq(storage.newWordTarget(), Math.max(1, Math.min(20, left26)), 'S26-1 目标剩下多少就学多少')
+  storage.setDailyGoal(goal26)
+
+  const idx26 = R26('pages/index/index.js')
+  ok(/storage\.todayProgress\(\)/.test(idx26), 'S26-1 首页进度条读 todayProgress（新学也算进去）')
+  ok(!/today\.reviewed \/ dailyGoal/.test(idx26), 'S26-1 首页不再只按 reviewed 算百分比')
+  const learn26 = R26('pages/learn/learn.js')
+  ok(!/getNewWords\(lang, 5,/.test(learn26), 'S26-1 学新词不再固定 5 个')
+  ok(/storage\.newWordTarget\(\)/.test(learn26), 'S26-1 学新词数量由目标决定')
+  ok(/let list = \[\]/.test(learn26), 'S26-1 buildQueue 的 list 带初值（裸 let 会被冒烟检查当成外部模块）')
+
+  // ---------- S26-2 顽固词 ----------
+  eq(fsrs.LEECH_LAPSES, 4, 'S26-2 顽固词阈值 = 累计错 4 次')
+  const oldLeech = { level: 3, reps: 3, lapses: 4, ef: 2.5, dueAt: Date.now(), intervalDays: 10 }
+  const oldNormal = { level: 3, reps: 3, lapses: 0, ef: 2.5, dueAt: Date.now(), intervalDays: 10 }
+  const sLeech = fsrs.schedule(oldLeech, 5)
+  const sNormal = fsrs.schedule(oldNormal, 5)
+  eq(sLeech.intervalDays, Math.max(1, Math.round(sNormal.intervalDays * 0.5)),
+    'S26-2 顽固词答对也只给一半间隔（错 4 次的词不能和普通词一个节奏）')
+
+  const leechId26 = 'en_828'
+  const pr26 = storage.getProgress()
+  delete pr26[leechId26]
+  storage.writeProgressAll(pr26)
+  for (let i = 0; i < 4; i++) storage.review(leechId26, 0)
+  const p26 = storage.getProgress()[leechId26]
+  eq(p26.lapses, 4, 'S26-2 连错 4 次 lapses = 4')
+  eq(p26.leech, true, 'S26-2 连错 4 次打上顽固词标记')
+  ok(storage.getLeechWords('en').some(function (w) { return w.id === leechId26 }),
+    'S26-2 getLeechWords 能列出顽固词')
+  storage.clearLapse(leechId26)
+  const p26b = storage.getProgress()[leechId26]
+  eq(p26b.lapses, 3, 'S26-2 clearLapse 把 lapses 降回 3')
+  eq(p26b.leech, false, 'S26-2 lapses 降下来后顽固词标记自动摘掉（不会永久扣着）')
+
+  ok(/leech-tip/.test(R26('pages/learn/learn.wxml')), 'S26-2 学习卡片有顽固词提示')
+  ok(/顽固/.test(R26('pages/wrong/wrong.wxml')), 'S26-2 错词本标出顽固词')
+  ok(/顽固词/.test(R26('utils/todo.js')), 'S26-2 首页待办的错词行带上顽固词标签')
+}
+
 // 第二批开工时把 .then(() => runRound25bTests()) 接进链里。
 async function runRound25bTests() {
   // runRound25Tests 里的读文件辅助是那个函数内的局部常量，这里要自己来一份

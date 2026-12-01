@@ -69,7 +69,7 @@ Page({
         items.push({
           id: w.id, word: w.word, phonetic: w.phonetic,
           meaning: w.meaning, example: w.example, exampleCn: w.exampleCn,
-          lapses: p.lapses, level: p.level,
+          lapses: p.lapses, level: p.level, leech: !!p.leech,
           interval: INTERVALS[Math.min(p.level, INTERVALS.length - 1)]
         })
       }

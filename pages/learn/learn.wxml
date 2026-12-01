@@ -35,6 +35,8 @@
         <view class="divider"></view>
         <view class="example">{{current.example}}</view>
         <view class="example-cn">{{current.exampleCn}}</view>
+        <!-- S26-2：顽固词提示（错过 LEECH_LAPSES 次以上，调度会给一半间隔） -->
+        <view class="leech-tip" wx:if="{{current.leech}}">🔥 顽固词 · 错过 {{current.lapses}} 次，这次慢一点，先把意思记牢</view>
         <view class="extra" wx:if="{{current.ex2 || current.col}}">
           <view class="col" wx:if="{{current.col}}">搭配 · {{current.col}}</view>
           <view class="ex2" wx:if="{{current.ex2}}">{{current.ex2}}</view>

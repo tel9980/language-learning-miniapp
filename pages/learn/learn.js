@@ -107,12 +107,21 @@ Page({
   },
   buildQueue() {
     const lang = storage.getCurrentLang()
-    let list
+    // 带初值：冒烟测试的「未声明模块引用」检查按 `let x =` 认声明，裸 `let list` 会被当成外部模块
+    let list = []
     if (this.data.mode === 'due') {
       list = kidMode.allowedWords(storage.getDueWords(lang), !!this.data.isKid)
     } else {
-      list = storage.getNewWords(lang, 5, this.data.catValue || '')
+      // S26-1：一轮学几个新词由「今日目标剩下多少」决定（1–20），
+      // 以前固定 5 个 —— 用户把目标设成 10 或 30，行为一模一样，目标等于摆设。
+      list = storage.getNewWords(lang, storage.newWordTarget(), this.data.catValue || '')
     }
+    // S26-2：把「这个词错了几次 / 是不是顽固词」带在卡片上，页面不用自己再查进度表
+    const _prog = storage.progressPeek() || {}
+    list = list.map(function (w) {
+      const p = _prog[w.id] || {}
+      return Object.assign({}, w, { leech: !!p.leech, lapses: p.lapses || 0 })
+    })
     // 队列只在页面内部流转，不进 data：400 词的队列约 60KB，
     // 每次都塞进 setData 会让切页明显发卡，页面其实只需要「当前」和「共几条」。
     this._queue = list

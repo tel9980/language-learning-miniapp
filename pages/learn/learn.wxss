@@ -46,6 +46,9 @@
 .example { font-size: calc(28rpx * var(--fs, 1) * var(--kid, 1)); text-align: center; color: #1F2733; line-height: 1.6; }
 .example-cn { font-size: calc(24rpx * var(--fs, 1) * var(--kid, 1)); text-align: center; color: var(--ink-2); margin-top: 12rpx; line-height: 1.6; }
 .extra { margin-top: 20rpx; width: 100%; }
+/* S26-2：顽固词提示。用 --warn 令牌（浅底 5.73），别用纯红 —— 它是提醒不是报错 */
+.leech-tip { margin-top: 18rpx; width: 100%; text-align: center; font-size: calc(22rpx * var(--fs, 1) * var(--kid, 1)); color: var(--warn); background: #FFF7E8; border: 1rpx solid #F3E2BC; border-radius: 12rpx; padding: 10rpx 14rpx; line-height: 1.5; }
+.theme-dark .leech-tip { background: #3A2F1C; border-color: #5A4A2E; color: #E9B45C; }
 .col { font-size: calc(22rpx * var(--fs, 1) * var(--kid, 1)); text-align: center; color: var(--brand-ink); background: #EEF2FF; border-radius: 999rpx; padding: 6rpx 0; }
 .ex2 { font-size: calc(24rpx * var(--fs, 1) * var(--kid, 1)); text-align: center; color: #3A4250; line-height: 1.5; margin-top: 16rpx; }
 .ex2-cn { font-size: calc(22rpx * var(--fs, 1) * var(--kid, 1)); text-align: center; color: var(--ink-2); line-height: 1.5; margin-top: 6rpx; }

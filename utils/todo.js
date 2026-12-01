@@ -87,7 +87,8 @@ function build(lang, isKid) {
     if (p && p.lapses > 0) {
       items.push({
         id: 'w_' + w.id, say: w.word, sayId: w.id, label: w.word,
-        sub: '答错 ' + p.lapses + ' 次', type: 'wrong', typeName: '错词',
+        sub: (p.leech ? '🔥 顽固词 · ' : '') + '答错 ' + p.lapses + ' 次',
+        type: 'wrong', typeName: p.leech ? '顽固词' : '错词',
         target: '/pages/wrong/wrong'
       })
     }
