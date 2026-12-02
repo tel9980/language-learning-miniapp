@@ -1070,7 +1070,7 @@ recordings.save('wxfile://tmp_abc.mp3', { label: 'hi' }).then((entry) => {
 }).then((entry) => {
   eq(entry, null, 'save resolves null when saveFile fails and nothing can be freed')
   return runExtraTests()
-}).then(() => runTailTests()).then(() => runSmokeTests()).then(() => runRound20Tests()).then(() => runKidArtTests()).then(() => runRound22Tests()).then(() => runRound23Tests()).then(() => runRound24Tests()).then(() => runRound25Tests()).then(() => runRound25bTests()).then(() => runRound26Tests()).then(() => runRound27Tests()).then(() => runRound28Tests()).then(() => runRound29Tests()).then(() => runRound29bTests()).then(() => runRound30Tests()).then(() => runRound31Tests()).then(() => runRound32Tests()).then(() => runRound33Tests()).then(() => runRound34Tests()).then(() => runRound35Tests()).then(() => runRound36Tests()).then(() => runRound37Tests()).then(() => runRound38Tests()).then(() => runRound39Tests()).then(() => runRound40Tests()).then(() => runRound41Tests()).then(() => runRound42Tests()).then(() => runRound43Tests()).then(() => runRound44Tests()).then(() => runRound45Tests()).then(() => runRound46Tests()).then(() => runRound47Tests()).then(() => runRound48Tests()).then(() => runRound49Tests()).then(() => runRound50Tests()).then(() => runRound51Tests()).then(() => runRound52Tests()).then(() => runRound53Tests()).then(() => {
+}).then(() => runTailTests()).then(() => runSmokeTests()).then(() => runRound20Tests()).then(() => runKidArtTests()).then(() => runRound22Tests()).then(() => runRound23Tests()).then(() => runRound24Tests()).then(() => runRound25Tests()).then(() => runRound25bTests()).then(() => runRound26Tests()).then(() => runRound27Tests()).then(() => runRound28Tests()).then(() => runRound29Tests()).then(() => runRound29bTests()).then(() => runRound30Tests()).then(() => runRound31Tests()).then(() => runRound32Tests()).then(() => runRound33Tests()).then(() => runRound34Tests()).then(() => runRound35Tests()).then(() => runRound36Tests()).then(() => runRound37Tests()).then(() => runRound38Tests()).then(() => runRound39Tests()).then(() => runRound40Tests()).then(() => runRound41Tests()).then(() => runRound42Tests()).then(() => runRound43Tests()).then(() => runRound44Tests()).then(() => runRound45Tests()).then(() => runRound46Tests()).then(() => runRound47Tests()).then(() => runRound48Tests()).then(() => runRound49Tests()).then(() => runRound50Tests()).then(() => runRound51Tests()).then(() => runRound52Tests()).then(() => runRound53Tests()).then(() => runRound54Tests()).then(() => {
   console.log(`\n单元测试结果：${pass} 通过 / ${fail} 失败`)
   if (fail) {
     failures.forEach(f => console.log('  ✗ ' + f))
@@ -7802,4 +7802,60 @@ async function runRound53Tests() {
   ok(!/setStorageSync[\s\S]{0,80}memberSummary/.test(fj53), 'S53-4 看别人的数据不写存储（只读）')
   prof53.switchTo(savedCur53)
   prof53.remove(tmp53)
+}
+
+// ---------- 第五十四轮：单文件英语早读工具 ----------
+// （这里不打印小节标题：其他轮都没有，断言直接接着上一轮的编号往下走）
+// 产物是 deploy/zaodu/zaodu.html（双击就能用），由 tools/build-zaodu.js 从
+// utils/words.en.js 的适龄词生成。检查逻辑放在 tools/check-zaodu.js，这里只
+// 负责「真起一次子进程」并核对几个关键事实——脚本存在但跑不起来是最常见的假绿。
+async function runRound54Tests() {
+
+  const fs54 = require('fs')
+  const path54 = require('path')
+  const cp54 = require('child_process')
+  const root54 = path54.join(__dirname, '..')
+
+  const build54 = path54.join(root54, 'tools', 'build-zaodu.js')
+  const check54 = path54.join(root54, 'tools', 'check-zaodu.js')
+  const tpl54 = path54.join(root54, 'tools', 'zaodu-template.html')
+  const out54 = path54.join(root54, 'deploy', 'zaodu', 'zaodu.html')
+  ok(fs54.existsSync(build54), 'S54-1 有生成脚本 tools/build-zaodu.js')
+  ok(fs54.existsSync(check54), 'S54-1 有检查脚本 tools/check-zaodu.js')
+  ok(fs54.existsSync(tpl54), 'S54-1 有模板 tools/zaodu-template.html')
+  ok(fs54.existsSync(out54), 'S54-1 产物 deploy/zaodu/zaodu.html 在（没生成就打开是空白）')
+
+  // 真跑一遍检查脚本
+  const r54 = cp54.spawnSync(process.execPath, [check54], { encoding: 'utf8', timeout: 60000 })
+  eq(r54.status, 0, 'S54-2 检查脚本退出码 0')
+  ok(/全部通过/.test(r54.stdout || ''), 'S54-2 检查脚本打印「全部通过」')
+  ok(!/✗/.test(r54.stdout || ''), 'S54-2 检查脚本里没有失败项')
+
+  // 产物本身：单文件、词表内联
+  const html54 = fs54.readFileSync(out54, 'utf8')
+  ok(!/<script[^>]+src=/i.test(html54) && !/<link[^>]+stylesheet/i.test(html54), 'S54-3 真的是单文件（无外链 JS/CSS）')
+  const dm54 = /const DATA = (\{[\s\S]*?\});\nconst BUILT/.exec(html54)
+  ok(!!dm54, 'S54-3 词表内联在页面里')
+  const d54 = dm54 ? JSON.parse(dm54[1]) : { units: [], total: 0 }
+  ok(d54.units.length >= 10 && d54.total >= 300, 'S54-3 词表规模 ' + d54.units.length + ' 单元 / ' + d54.total + ' 词')
+  ok(/dictvoice\?audio=/.test(html54) && /&type=1/.test(html54), 'S54-3 发音用有道英音')
+  ok(/en-GB/.test(html54), 'S54-3 有 en-GB 兜底')
+  ok(/readPhrase\(5\)/.test(html54), 'S54-3 短语读 5 遍')
+
+  // 词表必须来自词库，不能手抄（手抄会和词库脱钩）
+  const words54 = require('../utils/words.en.js').words
+  const kid54 = words54.filter(function (w) {
+    return ['家庭', '学校', '日常', '天气', '饮食', '情绪', '社交', '旅行', '交通', '购物', '健康', '动词', '形容词'].indexOf(w.category) >= 0
+  })
+  eq(d54.total, kid54.length, 'S54-4 词数等于词库里的适龄词数（' + kid54.length + '），说明是从词库生成的')
+  const sample54 = d54.units[0] && d54.units[0].words[0]
+  ok(!!sample54 && !!sample54.w && !!sample54.ipa && !!sample54.zh && !!sample54.ph, 'S54-4 每条都带词形/音标/释义/短语')
+
+  // 生成脚本不能把非适龄词混进来
+  const b54 = fs54.readFileSync(build54, 'utf8')
+  ok(/KID\.indexOf\(w\.category\) < 0/.test(b54), 'S54-5 生成时按适龄类别过滤')
+  ok(/deploy', 'zaodu'/.test(b54) || /'deploy', 'zaodu'/.test(b54), 'S54-5 产物落在 deploy/zaodu（不进小程序包）')
+  const v54 = fs54.readFileSync(path54.join(root54, 'tools', 'validate.js'), 'utf8')
+  ok(/\(\^\\(\\\.github\|tools\|tests\|deploy\|audio-src\\)/.test(v54) || /tools\|tests\|deploy\|audio-src/.test(v54),
+    'S54-5 validate 的主包体积确实排除 deploy（否则这个 html 会算进 2MB）')
 }

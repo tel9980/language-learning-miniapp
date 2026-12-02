@@ -1,0 +1,523 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0E1116">
+<title>英语早读</title>
+<style>
+  :root{
+    --bg:#0E1116; --bg2:#161B23; --line:#242C38;
+    --ink:#E9EDF5; --ink2:#C3CEDF; --ink3:#8B9AB2;
+    --brand:#4A6CF7; --brand2:#7C93FF; --ok:#1D865A; --warn:#A06A10;
+    --r:18px;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;height:100%}
+  body{
+    background:radial-gradient(120% 80% at 50% 0%,#1B2434 0%,var(--bg) 60%) no-repeat,var(--bg);
+    color:var(--ink);
+    font:16px/1.5 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei","Segoe UI",Roboto,sans-serif;
+    overscroll-behavior:none;
+  }
+  .app{max-width:560px;margin:0 auto;min-height:100%;display:flex;flex-direction:column;padding-bottom:env(safe-area-inset-bottom)}
+
+  /* 顶部：标题 + 单元 + 进度 */
+  .top{padding:14px 16px 8px;position:sticky;top:0;background:linear-gradient(180deg,rgba(14,17,22,.96) 70%,rgba(14,17,22,0));z-index:5}
+  .brandrow{display:flex;align-items:baseline;gap:8px}
+  .brand{font-size:19px;font-weight:800;letter-spacing:.5px}
+  .badge{font-size:11px;color:var(--ink3);border:1px solid var(--line);border-radius:999px;padding:1px 8px}
+  .units{display:flex;gap:8px;overflow-x:auto;padding:10px 0 6px;scrollbar-width:none}
+  .units::-webkit-scrollbar{display:none}
+  .chip{
+    flex:0 0 auto;border:1px solid var(--line);background:var(--bg2);color:var(--ink2);
+    border-radius:999px;padding:7px 13px;font-size:14px;cursor:pointer;white-space:nowrap;
+  }
+  .chip[aria-pressed="true"]{background:var(--brand);border-color:var(--brand);color:#fff;font-weight:600}
+  .prog{height:3px;background:var(--line);border-radius:2px;overflow:hidden;margin-top:2px}
+  .prog>i{display:block;height:100%;background:linear-gradient(90deg,var(--brand),var(--brand2));width:0;transition:width .25s}
+
+  /* 卡片 */
+  .card{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:8px 20px 4px;text-align:center;gap:2px}
+  .art{
+    width:168px;height:168px;border-radius:50%;
+    display:flex;align-items:center;justify-content:center;
+    font-size:92px;line-height:1;
+    background:radial-gradient(circle at 30% 25%,#2A3648,#171E29 70%);
+    box-shadow:inset 0 0 0 1px rgba(255,255,255,.06),0 18px 40px rgba(0,0,0,.45);
+    margin-bottom:14px;overflow:hidden;user-select:none;
+  }
+  .art img{width:100%;height:100%;object-fit:cover}
+  .word{font-size:46px;font-weight:800;letter-spacing:.6px;line-height:1.15;word-break:break-word}
+  .ipa{font-size:19px;color:var(--ink3);margin-top:4px;font-family:"Segoe UI",Roboto,sans-serif}
+  .meta{display:flex;align-items:center;gap:8px;margin-top:10px;flex-wrap:wrap;justify-content:center}
+  .pos{font-size:12px;color:#CFE0FF;background:rgba(74,108,247,.18);border:1px solid rgba(74,108,247,.35);border-radius:6px;padding:2px 7px}
+  .zh{font-size:22px;color:var(--ink2);font-weight:600}
+  .no{font-size:12px;color:var(--ink3)}
+
+  .phrase{
+    margin-top:16px;display:flex;align-items:center;gap:10px;
+    background:var(--bg2);border:1px solid var(--line);border-radius:14px;
+    padding:10px 14px;cursor:pointer;max-width:100%;
+  }
+  .phrase:active{transform:scale(.985)}
+  .tag{font-size:11px;color:#FFD79A;background:rgba(160,106,16,.22);border:1px solid rgba(255,215,154,.3);border-radius:6px;padding:1px 6px;flex:0 0 auto}
+  .ph{font-size:19px;font-weight:600;color:var(--ink);text-align:left}
+  .phx{font-size:11px;color:var(--ink3);flex:0 0 auto}
+
+  .ex{margin-top:12px;font-size:15px;color:var(--ink3);max-width:460px}
+  .ex b{color:var(--ink2);font-weight:600}
+  .ex .cn{display:block;margin-top:2px;font-size:14px;color:#76839A}
+
+  /* 底部操作栏 */
+  .bar{
+    position:sticky;bottom:0;display:flex;align-items:center;gap:8px;
+    padding:10px 14px calc(12px + env(safe-area-inset-bottom));
+    background:linear-gradient(180deg,rgba(14,17,22,0) 0%,rgba(14,17,22,.92) 30%,var(--bg) 100%);
+  }
+  .btn{
+    border:1px solid var(--line);background:var(--bg2);color:var(--ink);
+    border-radius:14px;height:50px;min-width:50px;padding:0 14px;font-size:15px;font-weight:600;
+    display:inline-flex;align-items:center;justify-content:center;gap:6px;cursor:pointer;
+  }
+  .btn:active{transform:scale(.97)}
+  .btn.primary{background:var(--brand);border-color:var(--brand);color:#fff;flex:1}
+  .btn.primary[aria-pressed="true"]{background:var(--ok);border-color:var(--ok)}
+  .btn:disabled{opacity:.4}
+
+  /* 导入面板 */
+  .mask{position:fixed;inset:0;background:rgba(6,8,12,.72);display:none;align-items:flex-end;z-index:20}
+  .mask.on{display:flex}
+  .sheet{width:100%;max-width:560px;margin:0 auto;background:var(--bg2);border-radius:20px 20px 0 0;padding:18px 16px calc(18px + env(safe-area-inset-bottom))}
+  .sheet h3{margin:0 0 4px;font-size:17px}
+  .sheet p{margin:0 0 10px;font-size:13px;color:var(--ink3);line-height:1.55}
+  .sheet textarea{
+    width:100%;height:180px;resize:vertical;background:#0F141C;color:var(--ink);
+    border:1px solid var(--line);border-radius:12px;padding:10px;font:14px/1.6 ui-monospace,Consolas,monospace;
+  }
+  .sheet .row{display:flex;gap:8px;margin-top:10px}
+  .sheet .row .btn{height:46px;flex:1}
+  .hint{font-size:12px;color:var(--ink3);margin-top:8px}
+  .err{color:#FF9A9A;font-size:13px;margin-top:8px;min-height:18px}
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="top">
+    <div class="brandrow">
+      <div class="brand">英语早读</div>
+      <span class="badge" id="srcBadge">内置词表</span>
+    </div>
+    <div class="units" id="units"></div>
+    <div class="prog"><i id="progBar"></i></div>
+  </div>
+
+  <div class="card">
+    <div class="art" id="art">📘</div>
+    <div class="word" id="word">—</div>
+    <div class="ipa" id="ipa"></div>
+    <div class="meta">
+      <span class="pos" id="pos" hidden></span>
+      <span class="zh" id="zh"></span>
+    </div>
+    <div class="no" id="no"></div>
+    <div class="phrase" id="phrase" role="button" tabindex="0" aria-label="读短语五遍" hidden>
+      <span class="tag">短语</span>
+      <span class="ph" id="ph"></span>
+      <span class="phx">×5</span>
+    </div>
+    <div class="ex" id="ex" hidden></div>
+  </div>
+
+  <div class="bar">
+    <button class="btn" id="prev" aria-label="上一个">◀</button>
+    <button class="btn" id="sayWord" aria-label="读单词">🔊</button>
+    <button class="btn primary" id="auto" aria-pressed="false">▶ 自动早读</button>
+    <button class="btn" id="next" aria-label="下一个">▶</button>
+  </div>
+</div>
+
+<div class="mask" id="mask">
+  <div class="sheet">
+    <h3>导入自己的词表</h3>
+    <p>每行一个词，用 <b>|</b> 或 Tab 分隔：<br>
+      单词 | 音标 | 中文释义 | 短语 | 页码<br>
+      后三项可以省略，最少写「单词 | 释义」。</p>
+    <textarea id="importText" placeholder="apple | /ˈæpl/ | n. 苹果 | a red apple | 12"></textarea>
+    <div class="err" id="importErr"></div>
+    <div class="row">
+      <button class="btn" id="importCancel">取消</button>
+      <button class="btn primary" id="importOk">导入</button>
+    </div>
+    <div class="hint">导入的词表存在本机浏览器里，不上传；清空浏览器数据会丢。</div>
+  </div>
+</div>
+
+<script>
+const DATA = {"built":"2026-12-02T10:14:23.161Z","source":"utils/words.en.js","total":420,"units":[{"name":"家庭","emoji":"👨‍👩‍👧","words":[{"w":"child","ipa":"/tʃaɪld/","pos":"n.","zh":"儿童；小孩","ph":"only child","ex":"The child is playing outside.","exc":"那个小孩在外面玩耍。","emoji":"🧒"},{"w":"family","ipa":"/ˈfæməli/","pos":"n.","zh":"家庭；家人","ph":"family member","ex":"My family loves to travel together.","exc":"我的家人喜欢一起旅行。","emoji":"👨‍👩‍👧"},{"w":"home","ipa":"/həʊm/","pos":"n.","zh":"家；adv. 在家里","ph":"at home","ex":"I want to go back home.","exc":"我想回家。","emoji":"🏠"},{"w":"mother","ipa":"/ˈmʌðə(r)/","pos":"n.","zh":"母亲；妈妈","ph":"mother tongue","ex":"My mother cooks delicious food daily.","exc":"我妈妈每天做可口的饭菜。","emoji":"👩"},{"w":"father","ipa":"/ˈfɑːðə(r)/","pos":"n.","zh":"父亲，爸爸","ph":"like father, like son","ex":"His father is a doctor.","exc":"他的父亲是一名医生。","emoji":"👨"},{"w":"parent","ipa":"/ˈpeərənt/","pos":"n.","zh":"父亲；母亲","ph":"parent company","ex":"Every parent loves their child.","exc":"我父母给了我建议。","emoji":"👫"},{"w":"wife","ipa":"/waɪf/","pos":"n.","zh":"妻子","ph":"husband and wife","ex":"His wife is a great doctor.","exc":"他的妻子是一位出色的医生。","emoji":"👰"},{"w":"son","ipa":"/sʌn/","pos":"n.","zh":"儿子","ph":"only son","ex":"His son plays football very well.","exc":"他的儿子足球踢得很好。","emoji":"👦"}]},{"name":"学校","emoji":"🎒","words":[{"w":"school","ipa":"/skuːl/","pos":"n.","zh":"学校；学院","ph":"high school","ex":"Children go to school daily.","exc":"孩子们每天去学校。","emoji":"🏫"},{"w":"student","ipa":"/ˈstjuːdnt/","pos":"n.","zh":"学生","ph":"student union","ex":"Every student must finish this homework.","exc":"每个学生都必须完成这项家庭作业。","emoji":"🧑‍🎓"},{"w":"group","ipa":"/ɡruːp/","pos":"n.","zh":"组；群体","ph":"group discussion","ex":"Work in a small group of four.","exc":"四人一组进行工作。","emoji":"👥"},{"w":"question","ipa":"/ˈkwestʃən/","pos":"n.","zh":"问题","ph":"ask a question","ex":"Do you have any questions for me?","exc":"你有什么问题要问我吗？","emoji":"❓"},{"w":"room","ipa":"/ruːm/","pos":"n.","zh":"房间；空间","ph":"living room","ex":"My bedroom is very clean.","exc":"我的卧室非常干净。","emoji":"🚪"},{"w":"study","ipa":"/ˈstʌdi/","pos":"v.","zh":"& n. 学习；研究","ph":"study hard","ex":"She likes to study in the library.","exc":"她喜欢在图书馆学习。","emoji":"📚"},{"w":"learn","ipa":"/lɜːn/","pos":"v.","zh":"学习；学会","ph":"learn by heart","ex":"I want to learn English.","exc":"我想学习英语。","emoji":"📖"},{"w":"art","ipa":"/ɑːt/","pos":"n.","zh":"美术；艺术","ph":"art gallery","ex":"He loves modern art very much.","exc":"他非常喜欢现代艺术。","emoji":"🎨"},{"w":"history","ipa":"/ˈhɪstəri/","pos":"n.","zh":"历史；历史学","ph":"history book","ex":"I like reading Chinese history.","exc":"我喜欢读中国历史。","emoji":"🏛️"},{"w":"teacher","ipa":"/ˈtiːtʃə(r)/","pos":"n.","zh":"教师；老师","ph":"English teacher","ex":"She is our teacher.","exc":"她是我们的老师。","emoji":"👩‍🏫"},{"w":"education","ipa":"/ˌedʒuˈkeɪʃn/","pos":"n.","zh":"教育；培养","ph":"higher education","ex":"Education is very vital.","exc":"教育是非常至关重要的。","emoji":"🎓"},{"w":"college","ipa":"/ˈkɒlɪdʒ/","pos":"n.","zh":"大学；学院","ph":"college student","ex":"He goes to college daily.","exc":"他每天去上大学。","emoji":"🏫"},{"w":"course","ipa":"/kɔːs/","pos":"n.","zh":"课程；过程","ph":"of course","ex":"I am taking an English course.","exc":"我正在上英语课。","emoji":"📘"},{"w":"class","ipa":"/klɑːs/","pos":"n.","zh":"班级，课，阶级","ph":"attend class","ex":"She is the best in her class.","exc":"我们现在有数学课。","emoji":"🏫"},{"w":"explain","ipa":"/ɪkˈspleɪn/","pos":"v.","zh":"解释；说明","ph":"explain clearly","ex":"Can you explain this rule again?","exc":"你能再解释一下这个规则吗？","emoji":"🗣️"},{"w":"building","ipa":"/ˈbɪldɪŋ/","pos":"n.","zh":"建筑物；大楼","ph":"office building","ex":"That tall building is a hotel.","exc":"那栋高楼是一家酒店。","emoji":"🏢"},{"w":"paper","ipa":"/ˈpeɪpə(r)/","pos":"n.","zh":"纸；文件","ph":"sheet of paper","ex":"Write your name on paper.","exc":"把你的名字写在纸上。","emoji":"📄"},{"w":"project","ipa":"/ˈprɒdʒekt/","pos":"n.","zh":"项目；工程","ph":"project management","ex":"We finished the group project.","exc":"我们完成了小组项目。","emoji":"📁"},{"w":"teach","ipa":"/tiːtʃ/","pos":"v.","zh":"教；讲授","ph":"teach a lesson","ex":"She will teach English tomorrow.","exc":"她明天将教英语。","emoji":"👩‍🏫"}]},{"name":"日常","emoji":"🏠","words":[{"w":"kettle","ipa":"/ˈketl/","pos":"n.","zh":"水壶","ph":"boil the kettle","ex":"Put the kettle on, please.","exc":"请把水壶烧上。","emoji":"🫖"},{"w":"towel","ipa":"/ˈtaʊəl/","pos":"n.","zh":"毛巾","ph":"beach towel","ex":"Grab a clean towel from the shelf.","exc":"从架子上拿条干净毛巾。","emoji":"🧻"},{"w":"blanket","ipa":"/ˈblæŋkɪt/","pos":"n.","zh":"毯子","ph":"wool blanket","ex":"It's cold, add another blanket.","exc":"天冷，再加条毯子。","emoji":"🛏️"},{"w":"pillow","ipa":"/ˈpɪləʊ/","pos":"n.","zh":"枕头","ph":"feather pillow","ex":"This pillow is too soft.","exc":"这枕头太软了。","emoji":"🛌"},{"w":"curtain","ipa":"/ˈkɜːtn/","pos":"n.","zh":"窗帘","ph":"shower curtain","ex":"Please draw the curtains.","exc":"请把窗帘拉上。","emoji":"🪟"},{"w":"drawer","ipa":"/drɔː(r)/","pos":"n.","zh":"抽屉","ph":"desk drawer","ex":"The keys are in the top drawer.","exc":"钥匙在最上面的抽屉里。","emoji":"🗄️"},{"w":"cupboard","ipa":"/ˈkʌbəd/","pos":"n.","zh":"橱柜","ph":"kitchen cupboard","ex":"The cups are in the cupboard.","exc":"杯子在橱柜里。","emoji":"🗄️"},{"w":"broom","ipa":"/bruːm/","pos":"n.","zh":"扫帚","ph":"push broom","ex":"Pass me the broom, please.","exc":"请把扫帚递给我。","emoji":"🧹"},{"w":"tidy","ipa":"/ˈtaɪdi/","pos":"v.","zh":"收拾 adj. 整洁的","ph":"keep tidy","ex":"Let's tidy up the room.","exc":"我们把房间收拾一下。","emoji":""},{"w":"sweep","ipa":"/swiːp/","pos":"v.","zh":"打扫；扫","ph":"sweep the floor","ex":"I sweep the floor every morning.","exc":"我每天早上扫地。","emoji":""},{"w":"rubbish","ipa":"/ˈrʌbɪʃ/","pos":"n.","zh":"垃圾；废话","ph":"rubbish bin","ex":"Take out the rubbish on your way out.","exc":"出门时把垃圾带下去。","emoji":"🗑️"},{"w":"repair","ipa":"/rɪˈpeə(r)/","pos":"v.","zh":"修理","ph":"repair shop","ex":"Can you repair the tap?","exc":"你能修水龙头吗？","emoji":""},{"w":"leak","ipa":"/liːk/","pos":"v.","zh":"漏水 n. 漏洞","ph":"water leak","ex":"The roof leaks when it rains.","exc":"下雨时屋顶漏水。","emoji":""},{"w":"plug","ipa":"/plʌɡ/","pos":"n.","zh":"插头 v. 插上","ph":"plug in","ex":"Plug in the charger.","exc":"把充电器插上。","emoji":"🔌"},{"w":"switch","ipa":"/swɪtʃ/","pos":"n.","zh":"开关 v. 转换","ph":"light switch","ex":"Where is the light switch?","exc":"灯开关在哪儿？","emoji":"🎚️"},{"w":"lock","ipa":"/lɒk/","pos":"v.","zh":"锁上 n. 锁","ph":"door lock","ex":"Don't forget to lock the door.","exc":"别忘了锁门。","emoji":"🔒"},{"w":"key","ipa":"/kiː/","pos":"n.","zh":"钥匙；关键","ph":"spare key","ex":"I left my key at the office.","exc":"我把钥匙落在办公室了。","emoji":"🔑"},{"w":"neighbour","ipa":"/ˈneɪbə(r)/","pos":"n.","zh":"邻居","ph":"next-door neighbour","ex":"Our neighbour is very friendly.","exc":"我们邻居很友好。","emoji":""},{"w":"upstairs","ipa":"/ˌʌpˈsteəz/","pos":"adv.","zh":"在楼上","ph":"go upstairs","ex":"The bedroom is upstairs.","exc":"卧室在楼上。","emoji":"🪜"},{"w":"downstairs","ipa":"/ˌdaʊnˈsteəz/","pos":"adv.","zh":"在楼下","ph":"run downstairs","ex":"I'll wait downstairs.","exc":"我在楼下等。","emoji":""},{"w":"laundry","ipa":"/ˈlɔːndri/","pos":"n.","zh":"待洗衣物；洗衣","ph":"do the laundry","ex":"I do the laundry on Sundays.","exc":"我周日洗衣服。","emoji":"🧺"},{"w":"iron","ipa":"/ˈaɪən/","pos":"v.","zh":"熨烫 n. 铁","ph":"steam iron","ex":"I need to iron this shirt.","exc":"我得熨这件衬衫。","emoji":"🧺"},{"w":"wardrobe","ipa":"/ˈwɔːdrəʊb/","pos":"n.","zh":"衣柜","ph":"build-in wardrobe","ex":"Hang it in the wardrobe.","exc":"挂到衣柜里。","emoji":"🚪"},{"w":"bin","ipa":"/bɪn/","pos":"n.","zh":"垃圾桶","ph":"recycling bin","ex":"Throw it in the bin.","exc":"扔进垃圾桶。","emoji":"🗑️"},{"w":"tap","ipa":"/tæp/","pos":"n.","zh":"水龙头 v. 轻敲","ph":"water tap","ex":"The tap is still running.","exc":"水龙头还在流水。","emoji":"🚰"},{"w":"mirror","ipa":"/ˈmɪrə(r)/","pos":"n.","zh":"镜子","ph":"full-length mirror","ex":"She looked in the mirror.","exc":"她照了照镜子。","emoji":"🪞"},{"w":"shelf","ipa":"/ʃelf/","pos":"n.","zh":"架子；搁板","ph":"bookshelf","ex":"Put the books back on the shelf.","exc":"把书放回架子上。","emoji":"📚"},{"w":"waste","ipa":"/weɪst/","pos":"v.","zh":"浪费 n. 废物","ph":"food waste","ex":"Don't waste water.","exc":"别浪费水。","emoji":""},{"w":"chore","ipa":"/tʃɔː(r)/","pos":"n.","zh":"家务琐事","ph":"household chore","ex":"We share the household chores.","exc":"我们分担家务。","emoji":""},{"w":"routine","ipa":"/ruːˈtiːn/","pos":"n.","zh":"日常惯例","ph":"daily routine","ex":"My morning routine starts at six.","exc":"我的早间习惯从六点开始。","emoji":""},{"w":"even","ipa":"/ˈiːvən/","pos":"adv.","zh":"甚至；连","ph":"even if","ex":"Even a child can understand this.","exc":"连小孩子都能明白这个。","emoji":""},{"w":"back","ipa":"/bæk/","pos":"adv.","zh":"向后；在后面","ph":"come back","ex":"He came back home late.","exc":"他很晚才回家。","emoji":""},{"w":"woman","ipa":"/ˈwʊmən/","pos":"n.","zh":"成年女子；妇女","ph":"young woman","ex":"The woman is reading a book.","exc":"那个女人在读书。","emoji":""},{"w":"life","ipa":"/laɪf/","pos":"n.","zh":"生活；生命","ph":"daily life","ex":"Life is full of surprises.","exc":"水对生命是必需的。","emoji":""},{"w":"may","ipa":"/meɪ/","pos":"v.","zh":"可能；也许","ph":"may be","ex":"It may rain this afternoon.","exc":"今天下午可能会下雨。","emoji":""},{"w":"call","ipa":"/kɔːl/","pos":"v.","zh":"呼叫；打电话 n. 电话","ph":"call back","ex":"Please call me tomorrow.","exc":"请明天给我打电话。","emoji":""},{"w":"world","ipa":"/wɜːld/","pos":"n.","zh":"世界；地球","ph":"around the world","ex":"English is spoken worldwide.","exc":"全世界都在说英语。","emoji":""},{"w":"still","ipa":"/stɪl/","pos":"adv.","zh":"仍然；还","ph":"still working","ex":"He is still sleeping now.","exc":"他现在还在睡觉。","emoji":""},{"w":"three","ipa":"/θriː/","pos":"num.","zh":"三","ph":"three times","ex":"She has three lovely cats.","exc":"她有三只可爱的猫。","emoji":""},{"w":"another","ipa":"/əˈnʌðə(r)/","pos":"det.","zh":"另一个；又一个","ph":"another one","ex":"I would like another cup of tea.","exc":"我想要另一杯茶。","emoji":""},{"w":"own","ipa":"/əʊn/","pos":"adj.","zh":"自己的；v. 拥有","ph":"on one's own","ex":"I want to have my own car.","exc":"我想拥有一辆自己的车。","emoji":""},{"w":"leave","ipa":"/liːv/","pos":"v.","zh":"离开；留下","ph":"leave a message","ex":"Please leave your keys on the desk.","exc":"请把你的钥匙留在桌子上。","emoji":""},{"w":"put","ipa":"/pʊt/","pos":"v.","zh":"放；摆","ph":"put down","ex":"Put the book back on the shelf.","exc":"把书放回书架上。","emoji":""},{"w":"help","ipa":"/help/","pos":"v.","zh":"& n. 帮助","ph":"help out","ex":"Can you help me with this box?","exc":"你能帮我搬这个箱子吗？","emoji":""},{"w":"talk","ipa":"/tɔːk/","pos":"v.","zh":"& n. 谈话；说话","ph":"talk about","ex":"We need to talk about our future.","exc":"我们需要谈谈我们的未来。","emoji":""},{"w":"every","ipa":"/ˈevri/","pos":"det.","zh":"每一个","ph":"every day","ex":"Every student loves this interesting class.","exc":"每个学生都喜欢这门有趣的课。","emoji":""},{"w":"hand","ipa":"/hænd/","pos":"n.","zh":"手","ph":"shake hands","ex":"Please raise your hand to speak.","exc":"请举手发言。","emoji":""},{"w":"might","ipa":"/maɪt/","pos":"aux.","zh":"可能","ph":"might be","ex":"It might rain this afternoon.","exc":"今天下午可能会下雨。","emoji":""},{"w":"place","ipa":"/pleɪs/","pos":"n.","zh":"地方；场所","ph":"take place","ex":"This is a quiet place to study.","exc":"这是一个安静的学习地方。","emoji":""},{"w":"week","ipa":"/wiːk/","pos":"n.","zh":"星期；周","ph":"last week","ex":"I will visit my parents next week.","exc":"我下周去看望父母。","emoji":""},{"w":"each","ipa":"/iːtʃ/","pos":"det.","zh":"每个","ph":"each other","ex":"Each student got a free book.","exc":"每个学生都得到了一本免费的书。","emoji":""},{"w":"number","ipa":"/ˈnʌmbə(r)/","pos":"n.","zh":"数字；号码","ph":"phone number","ex":"What is your phone number?","exc":"你的电话号码是多少？","emoji":""},{"w":"move","ipa":"/muːv/","pos":"v.","zh":"移动；搬家","ph":"move house","ex":"We are going to move tomorrow.","exc":"我们明天要搬家。","emoji":""},{"w":"night","ipa":"/naɪt/","pos":"n.","zh":"夜晚；夜间","ph":"at night","ex":"It is very cold at night.","exc":"夜晚非常冷。","emoji":""},{"w":"live","ipa":"/lɪv/","pos":"v.","zh":"居住；生存","ph":"live alone","ex":"I live in a big city.","exc":"我住在一个大城市里。","emoji":""},{"w":"point","ipa":"/pɔɪnt/","pos":"n.","zh":"点；观点；v. 指向","ph":"good point","ex":"He made a very good point.","exc":"他提出了一个很好的观点。","emoji":""},{"w":"today","ipa":"/təˈdeɪ/","pos":"adv. / n.","zh":"今天","ph":"today is","ex":"Today is a sunny day.","exc":"今天是晴朗的一天。","emoji":""},{"w":"next","ipa":"/nekst/","pos":"adj.","zh":"下一个的；adv. 随后","ph":"next time","ex":"See you next week.","exc":"下周见。","emoji":""},{"w":"million","ipa":"/ˈmɪljən/","pos":"n. / num.","zh":"百万","ph":"millions of","ex":"The city has one million people.","exc":"这座城市有一百万人口。","emoji":""},{"w":"write","ipa":"/raɪt/","pos":"v.","zh":"写；写作","ph":"write a letter","ex":"Please write your name down here.","exc":"请把你的名字写在这里。","emoji":""},{"w":"area","ipa":"/ˈeəriə/","pos":"n.","zh":"区域；面积","ph":"rural area","ex":"This area is very quiet at night.","exc":"这个地区晚上非常安静。","emoji":""},{"w":"story","ipa":"/ˈstɔːri/","pos":"n.","zh":"故事；小说","ph":"tell a story","ex":"He told us a funny story.","exc":"他给我们讲了一个有趣的故事。","emoji":""},{"w":"month","ipa":"/mʌnθ/","pos":"n.","zh":"月；月份","ph":"next month","ex":"February is the shortest month.","exc":"二月是最短的月份。","emoji":""},{"w":"lot","ipa":"/lɒt/","pos":"pron.","zh":"大量；许多","ph":"a lot of","ex":"I have a lot of work today.","exc":"我今天有很多工作。","emoji":""},{"w":"word","ipa":"/wɜːd/","pos":"n.","zh":"单词；话语","ph":"in other words","ex":"Please learn this new English word.","exc":"请学习这个新的英语单词。","emoji":""},{"w":"four","ipa":"/fɔː(r)/","pos":"num.","zh":"四","ph":"four seasons","ex":"There are four books on the desk.","exc":"桌子上有四本书。","emoji":""},{"w":"side","ipa":"/saɪd/","pos":"n.","zh":"边；旁边；侧面","ph":"by the side","ex":"Stand on the right side please.","exc":"请站在右侧。","emoji":""},{"w":"far","ipa":"/fɑː/","pos":"adv.","zh":"远；很，极","ph":"far away","ex":"It is too far to walk.","exc":"走路去太远了。","emoji":""},{"w":"black","ipa":"/blæk/","pos":"adj.","zh":"黑色的；黑暗的","ph":"black coffee","ex":"He is wearing a black coat.","exc":"他穿着一件黑色的外套。","emoji":""},{"w":"long","ipa":"/lɒŋ/","pos":"adj.","zh":"长的；长时间的","ph":"a long time","ex":"She has very long hair.","exc":"她有着长长的头发。","emoji":""},{"w":"both","ipa":"/bəʊθ/","pos":"pron.","zh":"双方，两个都","ph":"both sides","ex":"Both of them like music.","exc":"他们两个都喜欢音乐。","emoji":""},{"w":"little","ipa":"/ˈlɪtl/","pos":"adj.","zh":"小的；少许的","ph":"a little bit","ex":"They have a little dog.","exc":"他们有一只小狗。","emoji":""},{"w":"house","ipa":"/haʊs/","pos":"n.","zh":"房子，住宅","ph":"build a house","ex":"They live in a big house.","exc":"他们住在一所大房子里。","emoji":"🏠"},{"w":"hour","ipa":"/ˈaʊə(r)/","pos":"n.","zh":"小时，钟点","ph":"every hour","ex":"The trip takes one hour.","exc":"这次旅行需要一个小时。","emoji":""},{"w":"game","ipa":"/ɡeɪm/","pos":"n.","zh":"游戏，比赛","ph":"video game","ex":"The kids are playing a game.","exc":"孩子们正在玩游戏。","emoji":""},{"w":"line","ipa":"/laɪn/","pos":"n.","zh":"线，排，线路","ph":"on line","ex":"Please stand in a line.","exc":"请排成一行站好。","emoji":""},{"w":"end","ipa":"/end/","pos":"n.","zh":"末端，结束 v. 结束","ph":"in the end","ex":"The movie will end soon.","exc":"电影很快就要结束了。","emoji":""},{"w":"member","ipa":"/ˈmembə(r)/","pos":"n.","zh":"成员；会员","ph":"family member","ex":"He is a club member.","exc":"他是俱乐部的一个成员。","emoji":""},{"w":"meet","ipa":"/miːt/","pos":"v.","zh":"遇见；满足","ph":"meet needs","ex":"Let us meet tomorrow morning.","exc":"让我们明天早上见面吧。","emoji":""},{"w":"city","ipa":"/ˈsɪti/","pos":"n.","zh":"城市；都市","ph":"capital city","ex":"London is a big city.","exc":"伦敦是一个大城市。","emoji":""},{"w":"name","ipa":"/neɪm/","pos":"n.","zh":"名字；名称","ph":"full name","ex":"What is your dog's name?","exc":"你狗的名字叫什么？","emoji":""},{"w":"five","ipa":"/faɪv/","pos":"num.","zh":"五","ph":"five stars","ex":"I have five red pens.","exc":"我有五支红色的钢笔。","emoji":""},{"w":"minute","ipa":"/ˈmɪnɪt/","pos":"n.","zh":"分钟；片刻","ph":"in a minute","ex":"Wait for a few minutes.","exc":"等几分钟。","emoji":""},{"w":"several","ipa":"/ˈsevrəl/","pos":"det.","zh":"几个；数个","ph":"several times","ex":"I have several books to read.","exc":"我有好几本书要读。","emoji":""},{"w":"idea","ipa":"/aɪˈdɪə/","pos":"n.","zh":"主意；想法","ph":"good idea","ex":"That is a great idea.","exc":"我对这个一无所知。","emoji":""},{"w":"kid","ipa":"/kɪd/","pos":"n.","zh":"小孩；年轻人","ph":"little kid","ex":"The kid is playing outside.","exc":"他只是个孩子。","emoji":""},{"w":"nothing","ipa":"/ˈnʌθɪŋ/","pos":"pron.","zh":"没有什么；无","ph":"say nothing","ex":"There is nothing in the box.","exc":"我没有什么好说的。","emoji":""},{"w":"watch","ipa":"/wɒtʃ/","pos":"v.","zh":"观看；注视","ph":"watch TV","ex":"They like to watch movies together.","exc":"现在请脚下小心。","emoji":""},{"w":"face","ipa":"/feɪs/","pos":"n.","zh":"脸；面部","ph":"face to face","ex":"She had a smile on face.","exc":"我们必须面对真相。","emoji":""},{"w":"read","ipa":"/riːd/","pos":"v.","zh":"阅读；朗读","ph":"read a book","ex":"I like to read books.","exc":"她能读得非常快。","emoji":""},{"w":"office","ipa":"/ˈɒfɪs/","pos":"n.","zh":"办公室；办事处","ph":"in the office","ex":"She works in a busy office.","exc":"她在一家忙碌的办公室工作。","emoji":""},{"w":"spend","ipa":"/spɛnd/","pos":"v.","zh":"花费；度过","ph":"spend time","ex":"I spend too much money here.","exc":"我在这里花太多钱了。","emoji":""},{"w":"door","ipa":"/dɔː/","pos":"n.","zh":"门；户","ph":"open the door","ex":"Please close the front door.","exc":"请把前门关上。","emoji":"🚪"},{"w":"person","ipa":"/ˈpɜːsən/","pos":"n.","zh":"人","ph":"young person","ex":"She is a kind person.","exc":"她是一个善良的人。","emoji":""},{"w":"sure","ipa":"/ʃʊə/","pos":"adj.","zh":"确信的；稳妥的","ph":"make sure","ex":"Are you sure about this?","exc":"你对这件事有把握吗？","emoji":""},{"w":"morning","ipa":"/ˈmɔːnɪŋ/","pos":"n.","zh":"早晨；上午","ph":"in the morning","ex":"Good morning, teacher.","exc":"早上好，老师。","emoji":""},{"w":"girl","ipa":"/ɡɜːl/","pos":"n.","zh":"女孩；姑娘","ph":"little girl","ex":"The little girl is singing.","exc":"那个小女孩在唱歌。","emoji":""},{"w":"guy","ipa":"/ɡaɪ/","pos":"n.","zh":"家伙；男人","ph":"a nice guy","ex":"He is a nice guy.","exc":"他是一个好人。","emoji":""},{"w":"early","ipa":"/ˈɜːli/","pos":"adj.","zh":"早期的；早的","ph":"early morning","ex":"She woke up early.","exc":"她醒得很早。","emoji":""},{"w":"moment","ipa":"/ˈməʊmənt/","pos":"n.","zh":"片刻；时刻","ph":"at the moment","ex":"Wait a moment, please.","exc":"请等一下。","emoji":""},{"w":"enough","ipa":"/ɪˈnʌf/","pos":"adj.","zh":"足够的 adv. 足够地","ph":"enough money","ex":"We have enough time.","exc":"我们有足够的时间。","emoji":""},{"w":"second","ipa":"/ˈsekənd/","pos":"n.","zh":"秒 adj. 第二的","ph":"second floor","ex":"Wait for one second.","exc":"等上一秒钟。","emoji":""},{"w":"boy","ipa":"/bɔɪ/","pos":"n.","zh":"男孩；少年","ph":"little boy","ex":"The boy can run.","exc":"那个男孩会跑。","emoji":""},{"w":"age","ipa":"/eɪdʒ/","pos":"n.","zh":"年龄；时代","ph":"at the age of","ex":"What is your age?","exc":"你的年龄是多少？","emoji":""},{"w":"music","ipa":"/ˈmjuːzɪk/","pos":"n.","zh":"音乐；乐曲","ph":"listen to music","ex":"I like pop music.","exc":"我喜欢流行音乐。","emoji":""},{"w":"wait","ipa":"/weɪt/","pos":"v.","zh":"等待；等候","ph":"wait a minute","ex":"Please wait for me here.","exc":"请在这里等我。","emoji":""},{"w":"serve","ipa":"/sɜːv/","pos":"v.","zh":"服务；端上","ph":"serve dinner","ex":"They serve good food here.","exc":"他们这里供应美味的食物。","emoji":""},{"w":"send","ipa":"/send/","pos":"v.","zh":"发送；寄出","ph":"send a message","ex":"Send me an email later.","exc":"稍后给我发封邮件。","emoji":""},{"w":"stay","ipa":"/steɪ/","pos":"v.","zh":"停留；保持","ph":"stay home","ex":"Please stay with me tonight.","exc":"今晚请和我待在一起。","emoji":""},{"w":"cut","ipa":"/kʌt/","pos":"v.","zh":"切；割；剪","ph":"cut down","ex":"She cut the paper carefully.","exc":"她小心翼翼地剪纸。","emoji":""},{"w":"six","ipa":"/sɪks/","pos":"num.","zh":"六","ph":"six months","ex":"I have six books on the shelf.","exc":"我书架上有六本书。","emoji":""},{"w":"care","ipa":"/keə(r)/","pos":"n.","zh":"& v. 照顾，关心，小心","ph":"medical care","ex":"Take good care of your health.","exc":"好好照顾你的健康。","emoji":""},{"w":"late","ipa":"/leɪt/","pos":"adj.","zh":"迟的，晚的","ph":"late night","ex":"Sorry, I am late for work.","exc":"对不起，我上班迟到了。","emoji":""},{"w":"else","ipa":"/els/","pos":"adv.","zh":"其他，另外","ph":"somewhere else","ex":"Would you like anything else today?","exc":"你今天还要点别的什么吗？","emoji":""},{"w":"sell","ipa":"/sel/","pos":"v.","zh":"卖，出售","ph":"sell out","ex":"They sell fresh fruit and vegetables.","exc":"他们卖新鲜的水果和蔬菜。","emoji":""},{"w":"heart","ipa":"/hɑːt/","pos":"n.","zh":"心脏；内心","ph":"by heart","ex":"His heart beat very fast.","exc":"他的心跳得很快。","emoji":""},{"w":"light","ipa":"/laɪt/","pos":"n.","zh":"光；灯 adj. 轻的","ph":"sun light","ex":"Turn off the light please.","exc":"请把灯关掉。","emoji":""},{"w":"voice","ipa":"/vɔɪs/","pos":"n.","zh":"声音","ph":"low voice","ex":"She has a beautiful singing voice.","exc":"她有一副美妙的歌声。","emoji":""},{"w":"police","ipa":"/pəˈliːs/","pos":"n.","zh":"警察","ph":"call the police","ex":"Call the police right now.","exc":"马上报警。","emoji":""},{"w":"mind","ipa":"/maɪnd/","pos":"n.","zh":"头脑 v. 介意","ph":"never mind","ex":"Keep that in your mind.","exc":"把它记在脑子里。","emoji":""},{"w":"free","ipa":"/friː/","pos":"adj.","zh":"自由的；免费的","ph":"free time","ex":"Admission to the museum is free.","exc":"博物馆门票是免费的。","emoji":""},{"w":"hope","ipa":"/həʊp/","pos":"v.","zh":"&n. 希望","ph":"hope for","ex":"I hope to see you soon.","exc":"我希望很快能见到你。","emoji":""},{"w":"action","ipa":"/ˈækʃn/","pos":"n.","zh":"行动；动作","ph":"take action","ex":"Actions speak louder than words.","exc":"事实胜于雄辩。","emoji":""},{"w":"season","ipa":"/ˈsiːzn/","pos":"n.","zh":"季节；时期","ph":"rainy season","ex":"Spring is my favorite season.","exc":"春天是我最喜欢的季节。","emoji":""},{"w":"player","ipa":"/ˈpleɪə(r)/","pos":"n.","zh":"运动员；比赛者","ph":"team player","ex":"He is a great football player.","exc":"他是一名伟大的足球运动员。","emoji":""},{"w":"pick","ipa":"/pɪk/","pos":"v.","zh":"挑选；采摘","ph":"pick up","ex":"Pick a card any card.","exc":"随便挑一张牌。","emoji":""},{"w":"wear","ipa":"/weə(r)/","pos":"v.","zh":"穿着；戴着","ph":"wear and tear","ex":"She wears a red dress.","exc":"她穿着一件红裙子。","emoji":""},{"w":"ground","ipa":"/ɡraʊnd/","pos":"n.","zh":"地面；土地","ph":"on the ground","ex":"The cup fell to the ground.","exc":"杯子掉到了地上。","emoji":""},{"w":"center","ipa":"/ˈsentə(r)/","pos":"n.","zh":"中心；中央","ph":"city center","ex":"The library is in the town center.","exc":"图书馆在镇中心。","emoji":""},{"w":"couple","ipa":"/ˈkʌpl/","pos":"n.","zh":"夫妇；一对","ph":"a couple of","ex":"A young couple walked the dog.","exc":"一对年轻夫妇在遛狗。","emoji":""},{"w":"star","ipa":"/stɑː(r)/","pos":"n.","zh":"星星；明星","ph":"pop star","ex":"Look at that bright star.","exc":"看那颗明亮的星星。","emoji":""},{"w":"table","ipa":"/ˈteɪbl/","pos":"n.","zh":"桌子；表格","ph":"dining table","ex":"Put the keys on table.","exc":"把钥匙放在桌子上。","emoji":"🪑"},{"w":"court","ipa":"/kɔːt/","pos":"n.","zh":"法庭；球场","ph":"tennis court","ex":"They play on the tennis court.","exc":"他们在网球场上打球。","emoji":""},{"w":"half","ipa":"/hɑːf/","pos":"n.","zh":"一半；半个","ph":"half an hour","ex":"I ate half an apple.","exc":"我吃了一个苹果的一半。","emoji":""}]},{"name":"天气","emoji":"⛅","words":[{"w":"air","ipa":"/eə(r)/","pos":"n.","zh":"空气；大气","ph":"fresh air","ex":"The air is fresh.","exc":"空气很清新。","emoji":"🌬️"},{"w":"sunny","ipa":"/ˈsʌni/","pos":"adj.","zh":"晴朗的；阳光充足的","ph":"a sunny day","ex":"It is sunny today.","exc":"今天天气晴朗。","emoji":"☀️"},{"w":"cloudy","ipa":"/ˈklaʊdi/","pos":"adj.","zh":"多云的；阴的","ph":"cloudy weather","ex":"The sky is cloudy this morning.","exc":"今天早上天是阴的。","emoji":"☁️"},{"w":"rainy","ipa":"/ˈreɪni/","pos":"adj.","zh":"下雨的；多雨的","ph":"a rainy season","ex":"I do not like rainy days.","exc":"我不喜欢下雨天。","emoji":"🌧️"},{"w":"snowy","ipa":"/ˈsnəʊi/","pos":"adj.","zh":"下雪的；多雪的","ph":"a snowy day","ex":"The mountain looks snowy in winter.","exc":"冬天这座山看起来白雪皑皑。","emoji":"❄️"},{"w":"windy","ipa":"/ˈwɪndi/","pos":"adj.","zh":"有风的；风大的","ph":"a windy city","ex":"It is very windy outside.","exc":"外面风很大。","emoji":"🌬️"},{"w":"foggy","ipa":"/ˈfɒɡi/","pos":"adj.","zh":"有雾的；模糊的","ph":"a foggy morning","ex":"It is foggy, so drive slowly.","exc":"有雾，开车慢一点。","emoji":"🌫️"},{"w":"humid","ipa":"/ˈhjuːmɪd/","pos":"adj.","zh":"潮湿的；湿润的","ph":"hot and humid","ex":"Summer here is hot and humid.","exc":"这里的夏天又热又潮。","emoji":"💧"},{"w":"weather","ipa":"/ˈweðə(r)/","pos":"n.","zh":"天气","ph":"bad weather","ex":"The weather is nice today.","exc":"今天天气很好。","emoji":"🌤️"},{"w":"rain","ipa":"/reɪn/","pos":"n.","zh":"雨 v. 下雨","ph":"heavy rain","ex":"The rain stopped at noon.","exc":"中午雨停了。","emoji":"🌧️"},{"w":"snow","ipa":"/snəʊ/","pos":"n.","zh":"雪 v. 下雪","ph":"thick snow","ex":"The snow covered the whole town.","exc":"雪覆盖了整个小镇。","emoji":"❄️"},{"w":"umbrella","ipa":"/ʌmˈbrelə/","pos":"n.","zh":"伞；雨伞","ph":"open an umbrella","ex":"Take an umbrella with you.","exc":"带把伞去。","emoji":"☂️"}]},{"name":"饮食","emoji":"🍎","words":[{"w":"recipe","ipa":"/ˈresəpi/","pos":"n.","zh":"食谱","ph":"recipe book","ex":"Send me the recipe, please.","exc":"请把食谱发给我。","emoji":"📖"},{"w":"ingredient","ipa":"/ɪnˈɡriːdiənt/","pos":"n.","zh":"食材；成分","ph":"fresh ingredient","ex":"We need three ingredients.","exc":"我们需要三样食材。","emoji":"🥕"},{"w":"flavour","ipa":"/ˈfleɪvə(r)/","pos":"n.","zh":"味道","ph":"rich flavour","ex":"This tea has a light flavour.","exc":"这茶味道很淡。","emoji":"👅"},{"w":"spicy","ipa":"/ˈspaɪsi/","pos":"adj.","zh":"辣的","ph":"spicy food","ex":"The soup is too spicy for me.","exc":"这汤对我来说太辣了。","emoji":"🌶️"},{"w":"sweet","ipa":"/swiːt/","pos":"adj.","zh":"甜的","ph":"sweet tooth","ex":"I like sweet fruit.","exc":"我喜欢甜的水果。","emoji":"🍬"},{"w":"sour","ipa":"/ˈsaʊə(r)/","pos":"adj.","zh":"酸的","ph":"sour taste","ex":"The milk has gone sour.","exc":"牛奶变酸了。","emoji":"🍋"},{"w":"bitter","ipa":"/ˈbɪtə(r)/","pos":"adj.","zh":"苦的","ph":"bitter pill","ex":"Black coffee tastes bitter.","exc":"黑咖啡有点苦。","emoji":"☕"},{"w":"salty","ipa":"/ˈsɔːlti/","pos":"adj.","zh":"咸的","ph":"salty food","ex":"This dish is a bit salty.","exc":"这菜有点咸。","emoji":"🧂"},{"w":"dessert","ipa":"/dɪˈzɜːt/","pos":"n.","zh":"甜点","ph":"delicious dessert","ex":"What's for dessert?","exc":"甜点吃什么？","emoji":"🍰"},{"w":"snack","ipa":"/snæk/","pos":"n.","zh":"零食","ph":"quick snack","ex":"I brought some snacks.","exc":"我带了些零食。","emoji":"🍿"},{"w":"breakfast","ipa":"/ˈbrekfəst/","pos":"n.","zh":"早餐","ph":"heavy breakfast","ex":"Breakfast is at seven.","exc":"早餐是七点。","emoji":"🍳"},{"w":"lunch","ipa":"/lʌntʃ/","pos":"n.","zh":"午餐","ph":"packed lunch","ex":"Let's have lunch together.","exc":"我们一起吃午饭吧。","emoji":"🍱"},{"w":"dinner","ipa":"/ˈdɪnə(r)/","pos":"n.","zh":"晚餐","ph":"dinner party","ex":"Dinner is ready.","exc":"晚饭做好了。","emoji":"🍽️"},{"w":"menu","ipa":"/ˈmenjuː/","pos":"n.","zh":"菜单","ph":"dinner menu","ex":"Could I see the menu?","exc":"能给我看下菜单吗？","emoji":"📋"},{"w":"order","ipa":"/ˈɔːdə(r)/","pos":"v.","zh":"点餐 n. 顺序","ph":"place an order","ex":"I'd like to order now.","exc":"我想现在点餐。","emoji":"📝"},{"w":"bill","ipa":"/bɪl/","pos":"n.","zh":"账单","ph":"pay the bill","ex":"Could we have the bill?","exc":"可以结账吗？","emoji":"🧾"},{"w":"waiter","ipa":"/ˈweɪtə(r)/","pos":"n.","zh":"服务员","ph":"friendly waiter","ex":"The waiter was very kind.","exc":"服务员很客气。","emoji":"🤵"},{"w":"chopsticks","ipa":"/ˈtʃɒpstɪks/","pos":"n.","zh":"筷子","ph":"pair of chopsticks","ex":"I'm not good with chopsticks.","exc":"我用筷子不太行。","emoji":"🥢"},{"w":"boiled","ipa":"/bɔɪld/","pos":"adj.","zh":"水煮的","ph":"boiled water","ex":"I had a boiled egg.","exc":"我吃了个水煮蛋。","emoji":"🍲"},{"w":"fried","ipa":"/fraɪd/","pos":"adj.","zh":"油炸的","ph":"fried rice","ex":"Fried food is not healthy.","exc":"油炸食品不健康。","emoji":"🍳"},{"w":"roast","ipa":"/rəʊst/","pos":"v.","zh":"烤 adj. 烤制的","ph":"roast beef","ex":"We roast the chicken slowly.","exc":"我们慢烤这只鸡。","emoji":"🍖"},{"w":"steam","ipa":"/stiːm/","pos":"v.","zh":"蒸 n. 蒸汽","ph":"steam rising","ex":"Steam the fish for ten minutes.","exc":"鱼蒸十分钟。","emoji":"♨️"},{"w":"delicious","ipa":"/dɪˈlɪʃəs/","pos":"adj.","zh":"美味的","ph":"delicious food","ex":"This soup is delicious.","exc":"这汤很好喝。","emoji":"😋"},{"w":"vegetarian","ipa":"/ˌvedʒəˈteəriən/","pos":"n.","zh":"素食者","ph":"vegetarian diet","ex":"She has been a vegetarian for years.","exc":"她吃素好几年了。","emoji":"🥦"},{"w":"takeaway","ipa":"/ˈteɪkəweɪ/","pos":"n.","zh":"外卖","ph":"takeaway food","ex":"Let's get takeaway tonight.","exc":"今晚叫外卖吧。","emoji":"🥡"},{"w":"water","ipa":"/ˈwɔːtə(r)/","pos":"n.","zh":"水；v. 浇水","ph":"drinking water","ex":"Please drink more warm water.","exc":"请多喝温水。","emoji":"💧"},{"w":"food","ipa":"/fuːd/","pos":"n.","zh":"食物；食品","ph":"fast food","ex":"We need more food.","exc":"我们需要更多的食物。","emoji":"🍚"},{"w":"eat","ipa":"/iːt/","pos":"v.","zh":"吃；用餐","ph":"eat out","ex":"I want to eat apples.","exc":"我想吃苹果。","emoji":"🍽️"},{"w":"oil","ipa":"/ɔɪl/","pos":"n.","zh":"油；石油","ph":"olive oil","ex":"Add some oil to pan.","exc":"在锅里加点油。","emoji":"🫗"}]},{"name":"情绪","emoji":"😊","words":[{"w":"delighted","ipa":"/dɪˈlaɪtɪd/","pos":"adj.","zh":"高兴的","ph":"truly delighted","ex":"I'm delighted to see you.","exc":"见到你很高兴。","emoji":"😄"},{"w":"furious","ipa":"/ˈfjʊəriəs/","pos":"adj.","zh":"暴怒的","ph":"absolutely furious","ex":"He was furious about the delay.","exc":"他对延误非常生气。","emoji":"😡"},{"w":"nervous","ipa":"/ˈnɜːvəs/","pos":"adj.","zh":"紧张的","ph":"very nervous","ex":"I feel nervous before speaking.","exc":"开口前我感到紧张。","emoji":"😰"},{"w":"relieved","ipa":"/rɪˈliːvd/","pos":"adj.","zh":"如释重负的","ph":"immensely relieved","ex":"She was relieved to hear the news.","exc":"听到消息她松了口气。","emoji":"😌"},{"w":"disappointed","ipa":"/ˌdɪsəˈpɔɪntɪd/","pos":"adj.","zh":"失望的","ph":"deeply disappointed","ex":"I was disappointed with the result.","exc":"我对结果很失望。","emoji":"😞"},{"w":"grateful","ipa":"/ˈɡreɪtfl/","pos":"adj.","zh":"感激的","ph":"eternally grateful","ex":"I'm grateful for your help.","exc":"我很感激你的帮助。","emoji":"🙏"},{"w":"jealous","ipa":"/ˈdʒeləs/","pos":"adj.","zh":"嫉妒的","ph":"green-eyed jealous","ex":"He is jealous of her success.","exc":"他嫉妒她的成功。","emoji":"😒"},{"w":"embarrassed","ipa":"/ɪmˈbærəst/","pos":"adj.","zh":"尴尬的","ph":"slightly embarrassed","ex":"I felt embarrassed by the mistake.","exc":"那个错误让我很尴尬。","emoji":"😳"},{"w":"confused","ipa":"/kənˈfjuːzd/","pos":"adj.","zh":"困惑的","ph":"utterly confused","ex":"I'm confused about the rules.","exc":"我对规则感到困惑。","emoji":"😕"},{"w":"exhausted","ipa":"/ɪɡˈzɔːstɪd/","pos":"adj.","zh":"精疲力尽的","ph":"completely exhausted","ex":"I was exhausted after the trip.","exc":"旅行后我精疲力尽。","emoji":"😵"},{"w":"cheerful","ipa":"/ˈtʃɪəfl/","pos":"adj.","zh":"开朗的","ph":"cheerful smile","ex":"She has a cheerful smile.","exc":"她有开朗的笑容。","emoji":"😊"},{"w":"worried","ipa":"/ˈwʌrid/","pos":"adj.","zh":"担心的","ph":"worried look","ex":"I'm worried about the exam.","exc":"我担心考试。","emoji":"😟"},{"w":"calm","ipa":"/kɑːm/","pos":"adj.","zh":"平静的 v. 使平静","ph":"stay calm","ex":"Stay calm and breathe.","exc":"保持平静，深呼吸。","emoji":"😌"},{"w":"proud","ipa":"/praʊd/","pos":"adj.","zh":"自豪的","ph":"feel proud","ex":"We are proud of you.","exc":"我们为你自豪。","emoji":"😤"},{"w":"upset","ipa":"/ʌpˈset/","pos":"adj.","zh":"难过的 v. 打乱","ph":"get upset","ex":"She was upset about the news.","exc":"她为这个消息难过。","emoji":"😢"},{"w":"bored","ipa":"/bɔːd/","pos":"adj.","zh":"无聊的","ph":"bored stiff","ex":"The children got bored quickly.","exc":"孩子们很快就腻了。","emoji":"🥱"},{"w":"mood","ipa":"/muːd/","pos":"n.","zh":"心情","ph":"good mood","ex":"He is in a good mood today.","exc":"他今天心情不错。","emoji":"🙂"},{"w":"temper","ipa":"/ˈtempə(r)/","pos":"n.","zh":"脾气","ph":"lose temper","ex":"He lost his temper.","exc":"他发脾气了。","emoji":"😤"},{"w":"stress","ipa":"/stres/","pos":"n.","zh":"压力 v. 强调","ph":"reduce stress","ex":"Too much stress harms health.","exc":"压力太大会损害健康。","emoji":"😖"},{"w":"lonely","ipa":"/ˈləʊnli/","pos":"adj.","zh":"孤独的","ph":"feel lonely","ex":"She felt lonely in the new city.","exc":"她在新城市感到孤独。","emoji":"🧍"},{"w":"satisfied","ipa":"/ˈsætɪsfaɪd/","pos":"adj.","zh":"满意的","ph":"fully satisfied","ex":"I'm satisfied with my progress.","exc":"我对自己的进步满意。","emoji":"😊"},{"w":"scared","ipa":"/skeəd/","pos":"adj.","zh":"害怕的","ph":"scared stiff","ex":"I'm scared of heights.","exc":"我怕高。","emoji":"😨"},{"w":"hopeful","ipa":"/ˈhəʊpfl/","pos":"adj.","zh":"抱有希望的","ph":"hopeful sign","ex":"We are hopeful about the future.","exc":"我们对未来抱有希望。","emoji":"🌱"},{"w":"sympathy","ipa":"/ˈsɪmpəθi/","pos":"n.","zh":"同情","ph":"deep sympathy","ex":"She felt sympathy for him.","exc":"她同情他。","emoji":"🤗"},{"w":"eager","ipa":"/ˈiːɡə(r)/","pos":"adj.","zh":"渴望的","ph":"eager beaver","ex":"He is eager to learn.","exc":"他渴望学习。","emoji":"🤩"},{"w":"feel","ipa":"/fiːl/","pos":"v.","zh":"感觉；觉得","ph":"feel like","ex":"I feel happy today.","exc":"我今天感觉很高兴。","emoji":"💗"},{"w":"bad","ipa":"/bæd/","pos":"adj.","zh":"坏的，不好的","ph":"bad luck","ex":"Eating too much sugar is bad.","exc":"吃太多糖是不好的。","emoji":"👎"},{"w":"love","ipa":"/lʌv/","pos":"n.","zh":"爱；喜爱 v. 爱","ph":"fall in love","ex":"I love my family.","exc":"我爱我的家人。","emoji":"❤️"}]},{"name":"社交","emoji":"👋","words":[{"w":"greet","ipa":"/ɡriːt/","pos":"v.","zh":"问候；迎接","ph":"greet warmly","ex":"He greeted us at the door.","exc":"他在门口迎接我们。","emoji":"👋"},{"w":"introduce","ipa":"/ˌɪntrəˈdjuːs/","pos":"v.","zh":"介绍","ph":"introduce yourself","ex":"Let me introduce my friend.","exc":"我来介绍一下我的朋友。","emoji":"🤝"},{"w":"invite","ipa":"/ɪnˈvaɪt/","pos":"v.","zh":"邀请","ph":"invite friends","ex":"They invited us to dinner.","exc":"他们邀请我们吃晚饭。","emoji":"💌"},{"w":"gift","ipa":"/ɡɪft/","pos":"n.","zh":"礼物","ph":"birthday gift","ex":"This gift is for you.","exc":"这份礼物给你。","emoji":"🎁"},{"w":"celebrate","ipa":"/ˈselɪbreɪt/","pos":"v.","zh":"庆祝","ph":"celebrate success","ex":"We celebrate her birthday tonight.","exc":"我们今晚给她庆生。","emoji":"🎉"},{"w":"party","ipa":"/ˈpɑːti/","pos":"n.","zh":"聚会；派对","ph":"birthday party","ex":"The party starts at eight.","exc":"派对八点开始。","emoji":"🎈"},{"w":"guest","ipa":"/ɡest/","pos":"n.","zh":"客人","ph":"welcome guest","ex":"We have guests tonight.","exc":"今晚家里有客人。","emoji":"🙋"},{"w":"host","ipa":"/həʊst/","pos":"n.","zh":"主人 v. 主办","ph":"dinner host","ex":"She hosted a small dinner.","exc":"她办了个小晚宴。","emoji":"🎤"},{"w":"polite","ipa":"/pəˈlaɪt/","pos":"adj.","zh":"有礼貌的","ph":"polite manner","ex":"He is always polite.","exc":"他一向有礼貌。","emoji":"🙇"},{"w":"rude","ipa":"/ruːd/","pos":"adj.","zh":"粗鲁的","ph":"rude behavior","ex":"It's rude to interrupt.","exc":"打断别人说话很没礼貌。","emoji":"😤"},{"w":"humour","ipa":"/ˈhjuːmə(r)/","pos":"n.","zh":"幽默","ph":"good humour","ex":"I enjoy his sense of humour.","exc":"我很喜欢他的幽默感。","emoji":"😄"},{"w":"chat","ipa":"/tʃæt/","pos":"v./n.","zh":"聊天","ph":"have a chat","ex":"We chatted for an hour.","exc":"我们聊了一个小时。","emoji":"💬"},{"w":"conversation","ipa":"/ˌkɒnvəˈseɪʃn/","pos":"n.","zh":"对话；交谈","ph":"fluent conversation","ex":"That was a long conversation.","exc":"那是一次长谈。","emoji":"💬"},{"w":"misunderstand","ipa":"/ˌmɪsʌndəˈstænd/","pos":"v.","zh":"误解","ph":"easily misunderstand","ex":"I think you misunderstood me.","exc":"我想你误解我了。","emoji":""},{"w":"compliment","ipa":"/ˈkɒmplɪmənt/","pos":"n./v.","zh":"赞美","ph":"pay a compliment","ex":"She gave me a nice compliment.","exc":"她夸了我一句。","emoji":"👍"},{"w":"generous","ipa":"/ˈdʒenərəs/","pos":"adj.","zh":"慷慨的","ph":"generous support","ex":"He is generous with his time.","exc":"他很愿意花时间帮人。","emoji":"🎁"},{"w":"honest","ipa":"/ˈɒnɪst/","pos":"adj.","zh":"诚实的","ph":"honest opinion","ex":"Be honest with me.","exc":"跟我说实话。","emoji":"🤝"},{"w":"trust","ipa":"/trʌst/","pos":"v./n.","zh":"信任","ph":"build trust","ex":"I trust your judgement.","exc":"我相信你的判断。","emoji":"🤝"},{"w":"respect","ipa":"/rɪˈspekt/","pos":"v./n.","zh":"尊重","ph":"mutual respect","ex":"We respect each other.","exc":"我们互相尊重。","emoji":"🙇"},{"w":"relationship","ipa":"/rɪˈleɪʃnʃɪp/","pos":"n.","zh":"关系","ph":"close relationship","ex":"They have a good relationship.","exc":"他们关系很好。","emoji":"💞"},{"w":"relative","ipa":"/ˈrelətɪv/","pos":"n.","zh":"亲戚 adj. 相对的","ph":"close relative","ex":"My relatives live nearby.","exc":"我的亲戚住在附近。","emoji":"👪"},{"w":"wedding","ipa":"/ˈwedɪŋ/","pos":"n.","zh":"婚礼","ph":"wedding day","ex":"The wedding is next month.","exc":"婚礼在下个月。","emoji":"💒"},{"w":"anniversary","ipa":"/ˌænɪˈvɜːsəri/","pos":"n.","zh":"周年纪念","ph":"wedding anniversary","ex":"Happy anniversary!","exc":"周年快乐！","emoji":"🎂"},{"w":"farewell","ipa":"/ˌfeəˈwel/","pos":"n.","zh":"告别","ph":"farewell party","ex":"We held a farewell party.","exc":"我们办了个欢送会。","emoji":"👋"},{"w":"hug","ipa":"/hʌɡ/","pos":"v./n.","zh":"拥抱","ph":"warm hug","ex":"She gave me a hug.","exc":"她抱了我一下。","emoji":"🤗"},{"w":"promise","ipa":"/ˈprɒmɪs/","pos":"v./n.","zh":"承诺","ph":"make a promise","ex":"I promise to call you.","exc":"我保证给你打电话。","emoji":"🤙"},{"w":"refuse","ipa":"/rɪˈfjuːz/","pos":"v.","zh":"拒绝","ph":"flatly refuse","ex":"He refused to answer.","exc":"他拒绝回答。","emoji":"🙅"},{"w":"suggest","ipa":"/səˈdʒest/","pos":"v.","zh":"建议","ph":"strongly suggest","ex":"I suggest we start early.","exc":"我建议我们早点开始。","emoji":"💡"},{"w":"opinion","ipa":"/əˈpɪnjən/","pos":"n.","zh":"意见；看法","ph":"personal opinion","ex":"In my opinion, it works.","exc":"在我看来这行得通。","emoji":"💭"},{"w":"stranger","ipa":"/ˈstreɪndʒə(r)/","pos":"n.","zh":"陌生人","ph":"total stranger","ex":"Don't talk to strangers.","exc":"不要跟陌生人说话。","emoji":"🧑"},{"w":"friend","ipa":"/frend/","pos":"n.","zh":"朋友，友人","ph":"make friends","ex":"She is my best friend.","exc":"她是我最好的朋友。","emoji":"👫"},{"w":"social","ipa":"/ˈsəʊʃl/","pos":"adj.","zh":"社会的；社交的","ph":"social media","ex":"We live in a social world.","exc":"她有很好的社交技巧。","emoji":"👥"},{"w":"thank","ipa":"/θæŋk/","pos":"v.","zh":"感谢","ph":"thank you","ex":"Thank you for your kind help.","exc":"谢谢你热心的帮助。","emoji":"🙏"},{"w":"join","ipa":"/dʒɔɪn/","pos":"v.","zh":"参加；加入","ph":"join in","ex":"Join us for dinner tonight.","exc":"今晚加入我们一起吃晚饭吧。","emoji":"🤝"}]},{"name":"旅行","emoji":"✈️","words":[{"w":"luggage","ipa":"/ˈlʌɡɪdʒ/","pos":"n.","zh":"行李","ph":"lost luggage","ex":"My luggage is still missing.","exc":"我的行李还没找到。","emoji":"🧳"},{"w":"passport","ipa":"/ˈpɑːspɔːt/","pos":"n.","zh":"护照","ph":"valid passport","ex":"Don't forget your passport.","exc":"别忘了护照。","emoji":"🛂"},{"w":"visa","ipa":"/ˈviːzə/","pos":"n.","zh":"签证","ph":"visa application","ex":"I applied for a visa.","exc":"我申请了签证。","emoji":"📄"},{"w":"departure","ipa":"/dɪˈpɑːtʃə(r)/","pos":"n.","zh":"出发；离开","ph":"departure lounge","ex":"The departure time is 8 a.m.","exc":"出发时间是早上八点。","emoji":"🛫"},{"w":"arrival","ipa":"/əˈraɪvl/","pos":"n.","zh":"到达","ph":"arrival time","ex":"The arrival hall is on the left.","exc":"到达大厅在左边。","emoji":"🛬"},{"w":"flight","ipa":"/flaɪt/","pos":"n.","zh":"航班；飞行","ph":"book a flight","ex":"My flight was cancelled.","exc":"我的航班取消了。","emoji":"✈️"},{"w":"gate","ipa":"/ɡeɪt/","pos":"n.","zh":"登机口；大门","ph":"boarding gate","ex":"Boarding at gate 12.","exc":"在十二号登机口登机。","emoji":"🚪"},{"w":"seat","ipa":"/siːt/","pos":"n.","zh":"座位","ph":"window seat","ex":"Is this seat taken?","exc":"这个座位有人吗？","emoji":"💺"},{"w":"hotel","ipa":"/həʊˈtel/","pos":"n.","zh":"酒店","ph":"hotel room","ex":"The hotel is near the station.","exc":"酒店在车站附近。","emoji":"🏨"},{"w":"book","ipa":"/bʊk/","pos":"v.","zh":"预订 n. 书","ph":"book a table","ex":"I booked a room online.","exc":"我在网上订了房间。","emoji":""},{"w":"reservation","ipa":"/ˌrezəˈveɪʃn/","pos":"n.","zh":"预订","ph":"make a reservation","ex":"I have a reservation for two.","exc":"我订了两个人的位。","emoji":""},{"w":"check-in","ipa":"/ˈtʃek ɪn/","pos":"n.","zh":"办理入住/登机","ph":"check-in desk","ex":"Check-in closes at noon.","exc":"入住办理中午截止。","emoji":""},{"w":"tourist","ipa":"/ˈtʊərɪst/","pos":"n.","zh":"游客","ph":"tourist attraction","ex":"The old town is full of tourists.","exc":"老城到处都是游客。","emoji":""},{"w":"guide","ipa":"/ɡaɪd/","pos":"n.","zh":"导游 v. 引导","ph":"tour guide","ex":"Our guide spoke good English.","exc":"我们的导游英语很好。","emoji":""},{"w":"map","ipa":"/mæp/","pos":"n.","zh":"地图","ph":"city map","ex":"Let me check the map.","exc":"我看一下地图。","emoji":"🗺️"},{"w":"route","ipa":"/ruːt/","pos":"n.","zh":"路线","ph":"escape route","ex":"This route is faster.","exc":"这条路线更快。","emoji":"🧭"},{"w":"direction","ipa":"/dəˈrekʃn/","pos":"n.","zh":"方向","ph":"sense of direction","ex":"We walked in the wrong direction.","exc":"我们走错方向了。","emoji":"🧭"},{"w":"souvenir","ipa":"/ˌsuːvəˈnɪə(r)/","pos":"n.","zh":"纪念品","ph":"buy a souvenir","ex":"I bought a small souvenir.","exc":"我买了个小纪念品。","emoji":"🎁"},{"w":"currency","ipa":"/ˈkʌrənsi/","pos":"n.","zh":"货币","ph":"local currency","ex":"What currency do they use?","exc":"他们用什么货币？","emoji":"💱"},{"w":"exchange","ipa":"/ɪksˈtʃeɪndʒ/","pos":"v./n.","zh":"兑换；交换","ph":"currency exchange","ex":"Where can I exchange money?","exc":"哪里可以换钱？","emoji":"💱"},{"w":"insurance","ipa":"/ɪnˈʃʊərəns/","pos":"n.","zh":"保险","ph":"health insurance","ex":"Travel insurance is worth it.","exc":"旅行保险很值得。","emoji":"📃"},{"w":"abroad","ipa":"/əˈbrɔːd/","pos":"adv.","zh":"在国外","ph":"study abroad","ex":"She studies abroad.","exc":"她在国外读书。","emoji":"🌍"},{"w":"journey","ipa":"/ˈdʒɜːni/","pos":"n.","zh":"旅程","ph":"safe journey","ex":"The journey took six hours.","exc":"旅程花了六个小时。","emoji":"🧳"},{"w":"transport","ipa":"/ˈtrænspɔːt/","pos":"n.","zh":"交通；运输","ph":"public transport","ex":"Public transport is convenient here.","exc":"这里公共交通很方便。","emoji":"🚉"},{"w":"subway","ipa":"/ˈsʌbweɪ/","pos":"n.","zh":"地铁","ph":"subway station","ex":"Take the subway to line 2.","exc":"坐地铁到二号线。","emoji":"🚇"},{"w":"taxi","ipa":"/ˈtæksi/","pos":"n.","zh":"出租车","ph":"take a taxi","ex":"Let's take a taxi.","exc":"我们打车吧。","emoji":"🚕"},{"w":"platform","ipa":"/ˈplætfɔːm/","pos":"n.","zh":"站台；平台","ph":"train platform","ex":"The train leaves from platform 3.","exc":"火车从三号站台发车。","emoji":"🚉"},{"w":"sightseeing","ipa":"/ˈsaɪtsiːɪŋ/","pos":"n.","zh":"观光","ph":"go sightseeing","ex":"We went sightseeing all day.","exc":"我们观光了一整天。","emoji":"📸"},{"w":"accommodation","ipa":"/əˌkɒməˈdeɪʃn/","pos":"n.","zh":"住宿","ph":"find accommodation","ex":"Accommodation is expensive here.","exc":"这里住宿很贵。","emoji":"🏨"},{"w":"cancel","ipa":"/ˈkænsl/","pos":"v.","zh":"取消","ph":"cancel a flight","ex":"I had to cancel the trip.","exc":"我不得不取消行程。","emoji":""},{"w":"country","ipa":"/ˈkʌntri/","pos":"n.","zh":"国家；乡下","ph":"foreign country","ex":"China is a very large country.","exc":"中国是一个非常大的国家。","emoji":"🗺️"},{"w":"view","ipa":"/vjuː/","pos":"n.","zh":"风景；观点","ph":"sea view","ex":"The view from the window is great.","exc":"窗外的景色棒极了。","emoji":"🌄"},{"w":"town","ipa":"/taʊn/","pos":"n.","zh":"城镇；市镇","ph":"small town","ex":"This town is very quiet at night.","exc":"这个城镇晚上非常安静。","emoji":"🏘️"}]},{"name":"交通","emoji":"🚌","words":[{"w":"turn","ipa":"/tɜːn/","pos":"v.","zh":"转向；翻转；n. 轮流","ph":"turn off","ex":"Turn left at the next traffic light.","exc":"在下一个红绿灯处向左转。","emoji":"↩️"},{"w":"car","ipa":"/kɑː(r)/","pos":"n.","zh":"汽车；轿车","ph":"drive a car","ex":"His red car is fast.","exc":"他的红色轿车很快。","emoji":"🚗"},{"w":"road","ipa":"/rəʊd/","pos":"n.","zh":"道路；公路","ph":"main road","ex":"The road is busy with cars.","exc":"这条路上挤满了汽车。","emoji":"🛣️"},{"w":"drive","ipa":"/draɪv/","pos":"v.","zh":"驾驶；开车","ph":"drive a car","ex":"He drives to work every day.","exc":"他每天开车去上班。","emoji":"🚗"},{"w":"street","ipa":"/striːt/","pos":"n.","zh":"街道","ph":"street food","ex":"Do not cross the street.","exc":"不要过马路。","emoji":"🛣️"},{"w":"train","ipa":"/treɪn/","pos":"n.","zh":"火车 v. 训练","ph":"by train","ex":"I take the train to work.","exc":"我坐火车上班。","emoji":"🚆"},{"w":"bus","ipa":"/bʌs/","pos":"n.","zh":"公共汽车","ph":"take a bus","ex":"The bus stops here every ten minutes.","exc":"公交车每十分钟在这里停一次。","emoji":"🚌"},{"w":"bike","ipa":"/baɪk/","pos":"n.","zh":"自行车 v. 骑自行车","ph":"ride a bike","ex":"I ride my bike to school every day.","exc":"我每天骑自行车上学。","emoji":"🚲"},{"w":"ticket","ipa":"/ˈtɪkɪt/","pos":"n.","zh":"票；入场券","ph":"a one-way ticket","ex":"I bought two tickets online.","exc":"我在网上买了两张票。","emoji":"🎫"},{"w":"station","ipa":"/ˈsteɪʃn/","pos":"n.","zh":"车站；站","ph":"a bus station","ex":"Meet me at the station gate.","exc":"在车站门口等我。","emoji":"🚉"},{"w":"airport","ipa":"/ˈeəpɔːt/","pos":"n.","zh":"机场","ph":"at the airport","ex":"We arrived at the airport after two hours' drive.","exc":"我们开了两个小时车才到机场。","emoji":"✈️"},{"w":"traffic","ipa":"/ˈtræfɪk/","pos":"n.","zh":"交通；车流","ph":"traffic jam","ex":"The traffic is heavy at this hour.","exc":"这个时段交通很堵。","emoji":"🚦"}]},{"name":"购物","emoji":"🛒","words":[{"w":"buy","ipa":"/baɪ/","pos":"v.","zh":"购买；买","ph":"buy online","ex":"I want to buy a new car.","exc":"我想买一辆新车。","emoji":"🛒"},{"w":"price","ipa":"/praɪs/","pos":"n.","zh":"价格；代价","ph":"high price","ex":"What is the price of this jacket?","exc":"这件夹克的价格是多少？","emoji":"🏷️"},{"w":"size","ipa":"/saɪz/","pos":"n.","zh":"尺寸；大小；尺码","ph":"a medium size","ex":"What size do you wear?","exc":"你穿多大码？","emoji":"📏"},{"w":"discount","ipa":"/ˈdɪskaʊnt/","pos":"n.","zh":"折扣 v. 打折","ph":"a big discount","ex":"They gave me a ten percent discount.","exc":"他们给我打了九折。","emoji":"🏷️"},{"w":"brand","ipa":"/brænd/","pos":"n.","zh":"品牌；商标","ph":"a well-known brand","ex":"Which brand do you prefer?","exc":"你更喜欢哪个牌子？","emoji":"🏷️"},{"w":"sale","ipa":"/seɪl/","pos":"n.","zh":"促销；销售","ph":"on sale","ex":"The shoes are on sale today.","exc":"这双鞋今天特价。","emoji":"🏷️"},{"w":"cashier","ipa":"/kæˈʃɪə(r)/","pos":"n.","zh":"收银员","ph":"ask the cashier","ex":"Please pay at the cashier.","exc":"请在收银台付款。","emoji":"💳"},{"w":"bag","ipa":"/bæɡ/","pos":"n.","zh":"包；袋子","ph":"a shopping bag","ex":"Can I have a paper bag?","exc":"能给我一个纸袋吗？","emoji":"👜"},{"w":"fit","ipa":"/fɪt/","pos":"v.","zh":"合身；适合 adj. 健康的","ph":"fit well","ex":"These jeans fit me well.","exc":"这条牛仔裤很合身。","emoji":"👕"},{"w":"shop","ipa":"/ʃɒp/","pos":"n.","zh":"商店 v. 购物","ph":"go shopping","ex":"There is a shop near my home.","exc":"我家附近有一家商店。","emoji":"🏪"},{"w":"store","ipa":"/stɔː(r)/","pos":"n.","zh":"商店；储藏 v. 存放","ph":"a department store","ex":"The store opens at nine.","exc":"这家店九点开门。","emoji":"🏬"},{"w":"wallet","ipa":"/ˈwɒlɪt/","pos":"n.","zh":"钱包","ph":"a leather wallet","ex":"I left my wallet at home.","exc":"我把钱包落在家里了。","emoji":"👛"}]},{"name":"健康","emoji":"💪","words":[{"w":"symptom","ipa":"/ˈsɪmptəm/","pos":"n.","zh":"症状","ph":"common symptom","ex":"Fever is a common symptom.","exc":"发烧是常见症状。","emoji":"🤒"},{"w":"fever","ipa":"/ˈfiːvə(r)/","pos":"n.","zh":"发烧","ph":"high fever","ex":"She has a slight fever.","exc":"她有点发烧。","emoji":"🤒"},{"w":"cough","ipa":"/kɒf/","pos":"v./n.","zh":"咳嗽","ph":"dry cough","ex":"I've had a cough for days.","exc":"我咳嗽好几天了。","emoji":"😷"},{"w":"headache","ipa":"/ˈhedeɪk/","pos":"n.","zh":"头痛","ph":"bad headache","ex":"I have a bad headache.","exc":"我头很痛。","emoji":"🤕"},{"w":"medicine","ipa":"/ˈmedsn/","pos":"n.","zh":"药物","ph":"take medicine","ex":"Take the medicine after meals.","exc":"饭后吃药。","emoji":"💊"},{"w":"prescription","ipa":"/prɪˈskrɪpʃn/","pos":"n.","zh":"处方","ph":"doctor's prescription","ex":"The doctor wrote a prescription.","exc":"医生开了处方。","emoji":"📝"},{"w":"hospital","ipa":"/ˈhɒspɪtl/","pos":"n.","zh":"医院","ph":"local hospital","ex":"He was taken to hospital.","exc":"他被送到医院。","emoji":"🏥"},{"w":"clinic","ipa":"/ˈklɪnɪk/","pos":"n.","zh":"诊所","ph":"walk-in clinic","ex":"There is a clinic nearby.","exc":"附近有个诊所。","emoji":"🏥"},{"w":"nurse","ipa":"/nɜːs/","pos":"n.","zh":"护士","ph":"registered nurse","ex":"The nurse checked my blood pressure.","exc":"护士给我量了血压。","emoji":"👩‍⚕️"},{"w":"patient","ipa":"/ˈpeɪʃnt/","pos":"n.","zh":"病人 adj. 耐心的","ph":"new patient","ex":"The patient is recovering well.","exc":"病人恢复得不错。","emoji":"🛌"},{"w":"injury","ipa":"/ˈɪndʒəri/","pos":"n.","zh":"伤；损伤","ph":"sports injury","ex":"He suffered a knee injury.","exc":"他膝盖受伤了。","emoji":"🤕"},{"w":"recover","ipa":"/rɪˈkʌvə(r)/","pos":"v.","zh":"康复；恢复","ph":"fully recover","ex":"She recovered within a week.","exc":"她一周内康复了。","emoji":""},{"w":"diet","ipa":"/ˈdaɪət/","pos":"n.","zh":"饮食；节食","ph":"healthy diet","ex":"A balanced diet matters.","exc":"均衡饮食很重要。","emoji":"🥗"},{"w":"nutrition","ipa":"/njuˈtrɪʃn/","pos":"n.","zh":"营养","ph":"poor nutrition","ex":"Good nutrition supports growth.","exc":"良好营养有助于成长。","emoji":"🥗"},{"w":"exercise","ipa":"/ˈeksəsaɪz/","pos":"n./v.","zh":"锻炼","ph":"daily exercise","ex":"I exercise three times a week.","exc":"我每周锻炼三次。","emoji":"🏃"},{"w":"stretch","ipa":"/stretʃ/","pos":"v.","zh":"拉伸","ph":"gentle stretch","ex":"Stretch before you run.","exc":"跑步前先拉伸。","emoji":"🤸"},{"w":"breathe","ipa":"/briːð/","pos":"v.","zh":"呼吸","ph":"deeply breathe","ex":"Breathe slowly and deeply.","exc":"慢慢地深呼吸。","emoji":"😮‍💨"},{"w":"energy","ipa":"/ˈenədʒi/","pos":"n.","zh":"精力；能量","ph":"save energy","ex":"I have no energy today.","exc":"我今天没精神。","emoji":"⚡"},{"w":"sleep","ipa":"/sliːp/","pos":"n./v.","zh":"睡眠","ph":"sound sleep","ex":"I need more sleep.","exc":"我需要多睡觉。","emoji":"😴"},{"w":"allergy","ipa":"/ˈælədʒi/","pos":"n.","zh":"过敏","ph":"severe allergy","ex":"He has a nut allergy.","exc":"他对坚果过敏。","emoji":"🤧"},{"w":"vitamin","ipa":"/ˈvɪtəmɪn/","pos":"n.","zh":"维生素","ph":"vitamin C","ex":"Oranges are rich in vitamin C.","exc":"橙子富含维生素C。","emoji":"💊"},{"w":"muscle","ipa":"/ˈmʌsl/","pos":"n.","zh":"肌肉","ph":"muscle pain","ex":"My muscles are sore.","exc":"我的肌肉酸痛。","emoji":"💪"},{"w":"weight","ipa":"/weɪt/","pos":"n.","zh":"体重；重量","ph":"lose weight","ex":"He lost weight last year.","exc":"他去年瘦了。","emoji":"⚖️"},{"w":"healthy","ipa":"/ˈhelθi/","pos":"adj.","zh":"健康的","ph":"healthy lifestyle","ex":"Staying healthy takes effort.","exc":"保持健康需要付出。","emoji":""},{"w":"checkup","ipa":"/ˈtʃekʌp/","pos":"n.","zh":"体检","ph":"medical checkup","ex":"I have a checkup on Monday.","exc":"我周一有体检。","emoji":"🩺"},{"w":"eye","ipa":"/aɪ/","pos":"n.","zh":"眼睛","ph":"close your eyes","ex":"She has bright blue eyes.","exc":"她有着明亮的蓝眼睛。","emoji":"👁️"},{"w":"head","ipa":"/hed/","pos":"n.","zh":"头；头部","ph":"headache","ex":"He shook his head in doubt.","exc":"他疑惑地摇了摇头。","emoji":"🧠"},{"w":"body","ipa":"/ˈbɒdi/","pos":"n.","zh":"身体；躯体","ph":"human body","ex":"Exercise keeps your body healthy.","exc":"她摇了摇头和身体。","emoji":"🧍"},{"w":"health","ipa":"/hɛlθ/","pos":"n.","zh":"健康；卫生","ph":"health care","ex":"Good health is very important.","exc":"身体健康非常重要。","emoji":"❤️"},{"w":"foot","ipa":"/fʊt/","pos":"n.","zh":"脚；英尺","ph":"on foot","ex":"My foot hurts badly.","exc":"我的脚疼得厉害。","emoji":"🦶"},{"w":"drug","ipa":"/drʌɡ/","pos":"n.","zh":"药；毒品","ph":"take a drug","ex":"This drug can cure the flu.","exc":"这种药能治流感。","emoji":"💊"},{"w":"arm","ipa":"/ɑːm/","pos":"n.","zh":"手臂；胳膊","ph":"long arm","ex":"She hurt her left arm yesterday.","exc":"她昨天伤了左臂。","emoji":"💪"},{"w":"activity","ipa":"/ækˈtɪvəti/","pos":"n.","zh":"活动；活跃","ph":"physical activity","ex":"Swimming is a fun activity.","exc":"游泳是一项有趣的活动。","emoji":"🏃"}]},{"name":"动词","emoji":"🏃","words":[{"w":"try","ipa":"/traɪ/","pos":"v.","zh":"尝试；努力","ph":"try on","ex":"I will try my best.","exc":"我会尽力而为。","emoji":"🔁"},{"w":"ask","ipa":"/ɑːsk/","pos":"v.","zh":"问；询问","ph":"ask for","ex":"Feel free to ask questions.","exc":"请随时提问。","emoji":"🙋"},{"w":"need","ipa":"/niːd/","pos":"v.","zh":"需要；必须","ph":"need help","ex":"I need some water now.","exc":"我现在需要一些水。","emoji":"❗"},{"w":"become","ipa":"/bɪˈkʌm/","pos":"v.","zh":"变成；成为","ph":"become famous","ex":"She wants to become a doctor.","exc":"她想成为一名医生。","emoji":"🌱"},{"w":"mean","ipa":"/miːn/","pos":"v.","zh":"意思是；打算；adj. 刻薄的","ph":"mean well","ex":"What does this English word mean?","exc":"这个英语单词是什么意思？","emoji":"💬"},{"w":"let","ipa":"/let/","pos":"v.","zh":"让；允许","ph":"let go","ex":"Let me help you with that bag.","exc":"让我来帮你好拿那个包。","emoji":"🤲"},{"w":"begin","ipa":"/bɪˈɡɪn/","pos":"v.","zh":"开始","ph":"begin to do","ex":"The movie will begin in five minutes.","exc":"电影将在五分钟后开始。","emoji":"🚦"},{"w":"seem","ipa":"/siːm/","pos":"v.","zh":"似乎；好像","ph":"seem to be","ex":"You seem very tired after the trip.","exc":"旅行回来后你看起来很累。","emoji":"🤔"},{"w":"start","ipa":"/stɑːt/","pos":"v.","zh":"出发；启动","ph":"start a business","ex":"We will start the meeting now.","exc":"我们现在要开始开会了。","emoji":"▶️"},{"w":"show","ipa":"/ʃəʊ/","pos":"v.","zh":"显示；展示","ph":"show me","ex":"Show me your new phone please.","exc":"请让我看看你的新手机。","emoji":"👉"},{"w":"hear","ipa":"/hɪə(r)/","pos":"v.","zh":"听到","ph":"hear about","ex":"Can you hear the birds singing outside?","exc":"你能听到外面鸟儿在唱歌吗？","emoji":"👂"},{"w":"play","ipa":"/pleɪ/","pos":"v.","zh":"玩；播放","ph":"play football","ex":"Children love to play in the park.","exc":"孩子们喜欢在公园里玩耍。","emoji":"🎮"},{"w":"run","ipa":"/rʌn/","pos":"v.","zh":"跑；经营","ph":"run a business","ex":"I like to run in the park.","exc":"我喜欢在公园里跑步。","emoji":"🏃"},{"w":"off","ipa":"/ɒf/","pos":"prep.","zh":"离开；距","ph":"turn off","ex":"Please turn off the lights.","exc":"请把灯关掉。","emoji":"🔕"},{"w":"believe","ipa":"/bɪˈliːv/","pos":"v.","zh":"相信；认为","ph":"believe in","ex":"I believe you can do it.","exc":"我相信你能做到。","emoji":"🤔"},{"w":"hold","ipa":"/həʊld/","pos":"v.","zh":"握住；持有","ph":"hold hands","ex":"Hold my hand very tightly.","exc":"紧紧握住我的手。","emoji":"🤲"},{"w":"bring","ipa":"/brɪŋ/","pos":"v.","zh":"带来；拿来","ph":"bring back","ex":"Please bring me some water.","exc":"请给我拿点水来。","emoji":"🎁"},{"w":"happen","ipa":"/ˈhæpən/","pos":"v.","zh":"发生；碰巧","ph":"what happens","ex":"What will happen to us?","exc":"我们会发生什么事？","emoji":"🎲"},{"w":"must","ipa":"/mʌst/","pos":"aux.","zh":"必须；应当","ph":"must do","ex":"You must finish your homework now.","exc":"你现在必须完成作业。","emoji":"❗"},{"w":"sit","ipa":"/sɪt/","pos":"v.","zh":"坐，就座","ph":"sit down","ex":"Please sit on the chair.","exc":"请坐在椅子上。","emoji":"🪑"},{"w":"stand","ipa":"/stænd/","pos":"v.","zh":"站立；忍受 n. 摊位","ph":"stand up","ex":"He can stand on one leg.","exc":"他能用单腿站立。","emoji":"🧍"},{"w":"lose","ipa":"/luːz/","pos":"v.","zh":"失去；输掉","ph":"lose weight","ex":"Don't lose your keys today.","exc":"今天别弄丢了你的钥匙。","emoji":"📉"},{"w":"set","ipa":"/set/","pos":"v.","zh":"设置；安放","ph":"set goals","ex":"Please set the alarm clock.","exc":"请设置闹钟。","emoji":"⚙️"},{"w":"lead","ipa":"/liːd/","pos":"v.","zh":"领导；带领","ph":"lead to","ex":"This road will lead you home.","exc":"她将领导这个新团队。","emoji":"🧭"},{"w":"understand","ipa":"/ˌʌndəˈstænd/","pos":"v.","zh":"理解；懂得","ph":"fully understand","ex":"I understand your feelings completely.","exc":"你懂这条规则吗？","emoji":"💡"},{"w":"follow","ipa":"/ˈfɒləʊ/","pos":"v.","zh":"跟随；遵循","ph":"follow rules","ex":"Please follow me closely.","exc":"你必须遵守规则。","emoji":"👣"},{"w":"stop","ipa":"/stɒp/","pos":"v.","zh":"停止；阻止","ph":"stop smoking","ex":"Please stop making that noise.","exc":"公共汽车将停在这里。","emoji":"🛑"},{"w":"speak","ipa":"/spiːk/","pos":"v.","zh":"说话；讲话","ph":"speak English","ex":"He can speak three languages.","exc":"现在请说得慢一点。","emoji":"🗣️"},{"w":"add","ipa":"/ad/","pos":"v.","zh":"添加；增加","ph":"add to","ex":"Please add some sugar here.","exc":"把这些数字快点加在一起。","emoji":"➕"},{"w":"grow","ipa":"/ɡrəʊ/","pos":"v.","zh":"生长；增长","ph":"grow up","ex":"Flowers grow in the garden.","exc":"花儿在花园里生长。","emoji":"🌱"},{"w":"walk","ipa":"/wɔːk/","pos":"v.","zh":"& n. 步行；散步","ph":"go for a walk","ex":"Let us take a walk.","exc":"我们去散步吧。","emoji":"🚶"},{"w":"win","ipa":"/wɪn/","pos":"v.","zh":"赢得；获胜","ph":"win a game","ex":"We want to win the game.","exc":"我们想要赢得比赛。","emoji":"🏆"},{"w":"force","ipa":"/fɔːs/","pos":"n.","zh":"力量；暴力 v. 强迫","ph":"driving force","ex":"Wind is a force.","exc":"风是一种自然力量。","emoji":"💥"},{"w":"remember","ipa":"/rɪˈmembə(r)/","pos":"v.","zh":"记得；想起","ph":"remember well","ex":"I remember your name.","exc":"我记得你的名字。","emoji":"🧠"},{"w":"pull","ipa":"/pʊl/","pos":"v.","zh":"拉；拽","ph":"pull down","ex":"Pull the door to open.","exc":"拉门以打开。","emoji":"🪝"},{"w":"carry","ipa":"/ˈkæri/","pos":"v.","zh":"携带；搬运","ph":"carry bags","ex":"Can you carry this heavy box?","exc":"你能搬动这个沉重的箱子吗？","emoji":"🎒"},{"w":"break","ipa":"/breɪk/","pos":"v.","zh":"&n. 打破；休息","ph":"take a break","ex":"Do not break the glass cup.","exc":"不要打破玻璃杯。","emoji":"💔"},{"w":"hit","ipa":"/hɪt/","pos":"v.","zh":"打；击中","ph":"hit the road","ex":"Do not hit the wall.","exc":"不要打墙。","emoji":"👊"},{"w":"produce","ipa":"/prəˈdjuːs/","pos":"v.","zh":"生产；制造","ph":"produce goods","ex":"Factories produce a lot of waste.","exc":"工厂产生大量废物。","emoji":"🏭"}]},{"name":"形容词","emoji":"✨","words":[{"w":"good","ipa":"/ɡʊd/","pos":"adj.","zh":"好的；优秀的","ph":"good job","ex":"This is a good book.","exc":"这是一本好书。","emoji":"👍"},{"w":"high","ipa":"/haɪ/","pos":"adj.","zh":"高的；高度的","ph":"high school","ex":"The mountain is very high.","exc":"那座山非常高。","emoji":"⬆️"},{"w":"old","ipa":"/əʊld/","pos":"adj.","zh":"老的；旧的","ph":"old friend","ex":"This old house needs a new roof.","exc":"这座老房子需要一个新屋顶。","emoji":"👴"},{"w":"great","ipa":"/ɡreɪt/","pos":"adj.","zh":"伟大的；极好的","ph":"great success","ex":"We had a great time at the party.","exc":"我们在派对上玩得很开心。","emoji":"🌟"},{"w":"same","ipa":"/seɪm/","pos":"adj.","zh":"相同的","ph":"at the same time","ex":"We wear the exact same school uniform.","exc":"我们穿完全相同的校服。","emoji":""},{"w":"big","ipa":"/bɪɡ/","pos":"adj.","zh":"大的","ph":"big mistake","ex":"They live in a very big house.","exc":"他们住在一栋非常大的房子里。","emoji":"🐘"},{"w":"few","ipa":"/fjuː/","pos":"adj.","zh":"极少；几个","ph":"a few","ex":"I have a few questions to ask.","exc":"我有几个问题要问。","emoji":""},{"w":"right","ipa":"/raɪt/","pos":"adj.","zh":"正确的；右边的","ph":"that's right","ex":"You made the right choice today.","exc":"你今天做了正确的选择。","emoji":""},{"w":"small","ipa":"/smɔːl/","pos":"adj.","zh":"小的；少量的","ph":"small business","ex":"They live in a small house.","exc":"他们住在一所小房子里。","emoji":"🐜"},{"w":"large","ipa":"/lɑːdʒ/","pos":"adj.","zh":"大的；大规模的","ph":"large amount","ex":"They live in a large house.","exc":"他们住在一所大房子里。","emoji":""},{"w":"young","ipa":"/jʌŋ/","pos":"adj.","zh":"年轻的；青年人的","ph":"young people","ex":"They are young and full of energy.","exc":"他们年轻且充满活力。","emoji":"🧒"},{"w":"kind","ipa":"/kaɪnd/","pos":"adj.","zh":"善良的 n. 种类","ph":"all kinds of","ex":"She is a very kind teacher.","exc":"她是一位非常善良的老师。","emoji":"💗"},{"w":"white","ipa":"/waɪt/","pos":"adj.","zh":"白色的","ph":"white wine","ex":"She wore a white dress.","exc":"她穿着一件白色的连衣裙。","emoji":"⚪"},{"w":"real","ipa":"/riːəl/","pos":"adj.","zh":"真实的；真正的","ph":"real life","ex":"Is this a real diamond?","exc":"这是一颗真钻石吗？","emoji":"✅"},{"w":"best","ipa":"/best/","pos":"adj.","zh":"最好的","ph":"best friend","ex":"This is the best day ever.","exc":"这是有史以来最好的一天。","emoji":"🏆"},{"w":"open","ipa":"/ˈəʊpən/","pos":"adj.","zh":"打开的 v. 打开","ph":"open door","ex":"Please open the window now.","exc":"请现在打开窗户。","emoji":"🔓"},{"w":"low","ipa":"/ləʊ/","pos":"adj.","zh":"低的；矮的","ph":"low price","ex":"The price is very low.","exc":"这个价格非常低。","emoji":"⬇️"},{"w":"able","ipa":"/ˈeɪbl/","pos":"adj.","zh":"能够的；有能力的","ph":"be able to","ex":"She is able swim.","exc":"她能够游泳。","emoji":""},{"w":"hard","ipa":"/hɑːd/","pos":"adj.","zh":"硬的，困难的；adv. 努力地","ph":"hard work","ex":"Diamond is a very hard stone.","exc":"钻石是一种非常硬的石头。","emoji":""},{"w":"better","ipa":"/ˈbetə(r)/","pos":"adj.","zh":"更好的","ph":"much better","ex":"This book is better than that one.","exc":"这本书比那本好。","emoji":""},{"w":"strong","ipa":"/strɒŋ/","pos":"adj.","zh":"强壮的；坚强的","ph":"strong wind","ex":"He is a very strong man.","exc":"他是一个非常强壮的男人。","emoji":"💪"},{"w":"whole","ipa":"/həʊl/","pos":"adj.","zh":"整个的","ph":"the whole world","ex":"I stayed home the whole day.","exc":"我在家里呆了一整天。","emoji":""},{"w":"less","ipa":"/les/","pos":"det.","zh":"较少的；更少的","ph":"less time","ex":"We need less salt in soup.","exc":"汤里我们需要少放点盐。","emoji":""},{"w":"true","ipa":"/truː/","pos":"adj.","zh":"真的；符合事实的","ph":"come true","ex":"Is this story really true?","exc":"这个故事真的是真的吗？","emoji":"✅"},{"w":"full","ipa":"/fʊl/","pos":"adj.","zh":"满的；完整的","ph":"full of","ex":"The glass is full of water.","exc":"杯子里装满了水。","emoji":"🈵"},{"w":"special","ipa":"/ˈspeʃl/","pos":"adj.","zh":"特殊的；专门的","ph":"special guest","ex":"Today is a special day.","exc":"今天是一个特殊的日子。","emoji":"✨"},{"w":"easy","ipa":"/ˈiːzi/","pos":"adj.","zh":"容易的；舒适的","ph":"easy job","ex":"This test is very easy.","exc":"这个测试非常容易。","emoji":"😌"}]}]};
+const BUILT = "2026-12-02 10:14:23";
+
+/* ---------- 状态 ---------- */
+const LS = 'zaodu.v1';
+const S = { unit: '', idx: 0, done: {} };
+function loadState() {
+  try {
+    const raw = JSON.parse(localStorage.getItem(LS) || '{}');
+    if (raw && typeof raw === 'object') {
+      if (typeof raw.unit === 'string') S.unit = raw.unit;
+      if (typeof raw.idx === 'number') S.idx = raw.idx;
+      if (raw.done && typeof raw.done === 'object') S.done = raw.done;
+      if (raw.custom && typeof raw.custom === 'object') S.custom = raw.custom;
+    }
+  } catch (e) { /* 本地存了坏数据就当没存过，不能因为一次脏读让整页打不开 */ }
+}
+function saveState() {
+  try { localStorage.setItem(LS, JSON.stringify(S)); } catch (e) { /* 隐私模式下写不进去，本轮照常读 */ }
+}
+
+/* ---------- 音标清理 ---------- */
+// 长音符 ː 在部分中文字体里会渲染成方框或空格，统一换成冒号（读音不变，只是显示）
+function cleanIpa(s) {
+  return String(s || '').replace(/ː/g, ':').replace(/\s+/g, ' ').trim();
+}
+
+/* ---------- 单元 ---------- */
+function units() {
+  const out = DATA.units.slice();
+  const c = S.custom || {};
+  Object.keys(c).forEach(function (k) {
+    if (c[k] && c[k].words && c[k].words.length) {
+      out.push({ name: k, emoji: '📝', custom: true, words: c[k].words });
+    }
+  });
+  return out;
+}
+function curUnit() {
+  const us = units();
+  for (let i = 0; i < us.length; i++) if (us[i].name === S.unit) return us[i];
+  return us[0];
+}
+function curList() { const u = curUnit(); return u ? u.words : []; }
+function curWord() {
+  const list = curList();
+  if (!list.length) return null;
+  if (S.idx < 0) S.idx = 0;
+  if (S.idx > list.length - 1) S.idx = list.length - 1;
+  return list[S.idx];
+}
+
+/* ---------- 发音 ---------- */
+// 一个计数器管所有「读到一半」的流程：点下一个、停自动、换单元都 +1，
+// 正在跑的循环发现号变了就自己退出，不然短语读 5 遍会读到一半继续往下读。
+let seq = 0;
+let audioEl = null;
+function bump() { return ++seq; }
+function stopAudio() {
+  if (audioEl) { try { audioEl.pause(); } catch (e) { /* 老浏览器没有 pause，忽略 */ } audioEl = null; }
+  try { if (window.speechSynthesis) window.speechSynthesis.cancel(); } catch (e) { /* 无语音合成时忽略 */ }
+}
+function stopSpeak() { bump(); stopAudio(); }
+function saySystem(text) {
+  return new Promise(function (resolve) {
+    try {
+      if (!window.speechSynthesis) return resolve();
+      const u = new SpeechSynthesisUtterance(text);
+      u.lang = 'en-GB';
+      u.rate = 0.92;
+      const vs = window.speechSynthesis.getVoices() || [];
+      for (let i = 0; i < vs.length; i++) {
+        if (/en[-_]GB/i.test(vs[i].lang)) { u.voice = vs[i]; break; }
+      }
+      u.onend = function () { resolve(); };
+      u.onerror = function () { resolve(); };
+      window.speechSynthesis.speak(u);
+      setTimeout(resolve, 5000);
+    } catch (e) { resolve(); }
+  });
+}
+// 有道发音：type=1 英音、type=2 美音。只在播放音频，不查词、不解析内容。
+function say(text) {
+  const my = seq;
+  stopAudio();
+  return new Promise(function (resolve) {
+    const url = 'https://dict.youdao.com/dictvoice?audio=' + encodeURIComponent(text) + '&type=1';
+    let done = false;
+    function fin() { if (done) return; done = true; resolve(); }
+    function fb() {
+      if (done) return;
+      done = true;
+      if (my !== seq) return resolve();
+      saySystem(text).then(resolve);
+    }
+    let a;
+    try { a = new Audio(url); } catch (e) { fb(); return; }
+    audioEl = a;
+    a.onended = fin;
+    a.onerror = fb;
+    const p = a.play();
+    if (p && p.catch) p.catch(fb);
+    setTimeout(function () { if (!done) { done = true; if (my === seq) saySystem(text).then(resolve); else resolve(); } }, 4000);
+  });
+}
+
+function wait(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+
+/* ---------- 渲染 ---------- */
+const $ = function (id) { return document.getElementById(id); };
+
+function renderUnits() {
+  const box = $('units');
+  box.innerHTML = '';
+  const us = units();
+  us.forEach(function (u) {
+    const b = document.createElement('button');
+    b.className = 'chip';
+    b.type = 'button';
+    b.textContent = (u.emoji || '📘') + ' ' + u.name;
+    b.setAttribute('aria-pressed', u.name === curUnit().name ? 'true' : 'false');
+    b.onclick = function () {
+      stopAuto();
+      S.unit = u.name;
+      S.idx = (S.done[u.name] | 0) || 0;
+      const list = u.words;
+      if (S.idx > list.length - 1) S.idx = 0;
+      saveState();
+      renderUnits();
+      render();
+    };
+    box.appendChild(b);
+  });
+  const add = document.createElement('button');
+  add.className = 'chip';
+  add.type = 'button';
+  add.textContent = '＋ 导入';
+  add.setAttribute('aria-label', '导入自己的词表');
+  add.onclick = function () { $('mask').classList.add('on'); };
+  box.appendChild(add);
+}
+
+function render() {
+  const w = curWord();
+  const list = curList();
+  const u = curUnit();
+  $('srcBadge').textContent = u && u.custom ? '自建词表' : '内置词表 · 非教材同步';
+  if (!w) {
+    $('art').textContent = '📘';
+    $('word').textContent = '还没有词';
+    $('ipa').textContent = '';
+    $('zh').textContent = '点下面的「导入」放一份自己的词表';
+    $('pos').hidden = true;
+    $('phrase').hidden = true;
+    $('ex').hidden = true;
+    $('no').textContent = '';
+    $('progBar').style.width = '0%';
+    return;
+  }
+  $('art').innerHTML = w.img
+    ? '<img src="' + w.img + '" alt="">'
+    : (w.emoji || u.emoji || '📘');
+  $('word').textContent = w.w;
+  $('ipa').textContent = cleanIpa(w.ipa);
+  $('zh').textContent = w.zh || '';
+  if (w.pos) { $('pos').hidden = false; $('pos').textContent = w.pos; } else { $('pos').hidden = true; }
+  $('no').textContent = w.page ? ('第 ' + w.page + ' 页 · ' + (S.idx + 1) + '/' + list.length)
+                              : ((S.idx + 1) + ' / ' + list.length);
+  if (w.ph) { $('phrase').hidden = false; $('ph').textContent = w.ph; } else { $('phrase').hidden = true; }
+  if (w.ex) {
+    $('ex').hidden = false;
+    $('ex').innerHTML = '<b>' + esc(w.ex) + '</b>' + (w.exc ? '<span class="cn">' + esc(w.exc) + '</span>' : '');
+  } else { $('ex').hidden = true; }
+  const pct = list.length ? Math.round((S.idx + 1) / list.length * 100) : 0;
+  $('progBar').style.width = pct + '%';
+}
+function esc(s) {
+  return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+}
+
+/* ---------- 操作 ---------- */
+function step(d) {
+  const list = curList();
+  if (!list.length) return;
+  stopAuto();
+  stopSpeak();
+  S.idx = (S.idx + d + list.length) % list.length;
+  saveState();
+  render();
+}
+function goTo(i) {
+  const list = curList();
+  if (!list.length) return;
+  S.idx = Math.max(0, Math.min(list.length - 1, i));
+  saveState();
+  render();
+}
+function markDone() {
+  const u = curUnit();
+  if (!u) return;
+  const next = Math.min(S.idx + 1, u.words.length);
+  S.done[u.name] = Math.max(S.done[u.name] | 0, next);
+  saveState();
+}
+function readWord() {
+  const w = curWord();
+  if (!w) return Promise.resolve();
+  bump();
+  return say(w.w);
+}
+async function readPhrase(times) {
+  const w = curWord();
+  if (!w || !w.ph) return;
+  const my = bump();
+  for (let i = 0; i < times; i++) {
+    if (my !== seq) return;
+    await say(w.ph);
+    if (my !== seq) return;
+    await wait(520);
+  }
+}
+
+/* ---------- 自动早读 ---------- */
+let autoOn = false;
+function stopAuto() {
+  if (!autoOn) return;
+  autoOn = false;
+  const b = $('auto');
+  b.setAttribute('aria-pressed', 'false');
+  b.textContent = '▶ 自动早读';
+  stopSpeak();
+}
+async function startAuto() {
+  autoOn = true;
+  const my = bump();
+  const b = $('auto');
+  b.setAttribute('aria-pressed', 'true');
+  b.textContent = '⏸ 停下';
+  const list = curList();
+  while (autoOn && my === seq) {
+    const w = curWord();
+    if (!w) break;
+    await say(w.w);
+    if (my !== seq) return;
+    await wait(380);
+    if (my !== seq) return;
+    await say(w.w);
+    if (my !== seq) return;
+    if (w.ph) {
+      await wait(320);
+      for (let i = 0; i < 5; i++) {
+        if (my !== seq) return;
+        await say(w.ph);
+        await wait(520);
+      }
+    }
+    if (my !== seq) return;
+    markDone();
+    await wait(700);
+    if (my !== seq) return;
+    if (S.idx >= list.length - 1) {
+      autoOn = false;
+      b.setAttribute('aria-pressed', 'false');
+      b.textContent = '▶ 重读一遍';
+      $('word').textContent = '这一单元读完了 🎉';
+      $('progBar').style.width = '100%';
+      return;
+    }
+    goTo(S.idx + 1);
+  }
+}
+
+/* ---------- 导入 ---------- */
+function parseImport(text) {
+  const lines = String(text || '').split(/\r?\n/);
+  const out = [];
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i].trim();
+    if (!line || line.charAt(0) === '#') continue;
+    let parts = line.split('|');
+    if (parts.length < 2) parts = line.split('\t');
+    if (parts.length < 2) parts = line.split(',');
+    const c = parts.map(function (x) { return x.trim(); }).filter(function (x) { return x !== ''; });
+    if (!c.length) continue;
+    const w = c[0];
+    if (!/[a-zA-Z]/.test(w)) continue;
+    const o = { w: w, ipa: '', pos: '', zh: '', ph: '', page: '', emoji: '📘' };
+    if (c.length === 2) { o.zh = c[1]; }
+    else if (c.length === 3) { o.ipa = c[1]; o.zh = c[2]; }
+    else if (c.length === 4) { o.ipa = c[1]; o.zh = c[2]; o.ph = c[3]; }
+    else { o.ipa = c[1]; o.zh = c[2]; o.ph = c[3]; o.page = c[4]; }
+    const m = /^([a-z]+\.(?:\s*\/\s*[a-z]+\.)*)\s*(.+)$/.exec(o.zh);
+    if (m) { o.pos = m[1].replace(/\s+/g, ' '); o.zh = m[2]; }
+    out.push(o);
+  }
+  return out;
+}
+
+/* ---------- 事件 ---------- */
+function bind() {
+  $('prev').onclick = function () { step(-1); };
+  $('next').onclick = function () { step(1); };
+  $('sayWord').onclick = function () { stopAuto(); readWord(); };
+  $('auto').onclick = function () {
+    if (autoOn) { stopAuto(); return; }
+    const list = curList();
+    if (list.length && S.idx >= list.length - 1) goTo(0);
+    startAuto();
+  };
+  const ph = $('phrase');
+  ph.onclick = function () { stopAuto(); readPhrase(5); };
+  ph.onkeydown = function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); stopAuto(); readPhrase(5); } };
+
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'ArrowLeft') { step(-1); }
+    else if (e.key === 'ArrowRight') { step(1); }
+    else if (e.key === ' ') { e.preventDefault(); if (autoOn) stopAuto(); else startAuto(); }
+    else if (e.key === 'r' || e.key === 'R') { stopAuto(); readWord(); }
+  });
+
+  // 左右滑动切换
+  let sx = 0, sy = 0;
+  document.addEventListener('touchstart', function (e) {
+    if (!e.touches || !e.touches[0]) return;
+    sx = e.touches[0].clientX; sy = e.touches[0].clientY;
+  }, { passive: true });
+  document.addEventListener('touchend', function (e) {
+    if (!e.changedTouches || !e.changedTouches[0]) return;
+    const dx = e.changedTouches[0].clientX - sx;
+    const dy = e.changedTouches[0].clientY - sy;
+    if (Math.abs(dx) > 56 && Math.abs(dx) > Math.abs(dy) * 1.6) step(dx < 0 ? 1 : -1);
+  }, { passive: true });
+
+  $('importCancel').onclick = function () { $('mask').classList.remove('on'); };
+  $('importOk').onclick = function () {
+    const words = parseImport($('importText').value);
+    if (!words.length) { $('importErr').textContent = '一行都没解析出来，检查分隔符是不是 | 或 Tab'; return; }
+    const name = '自建 ' + new Date().toLocaleDateString('zh-CN');
+    S.custom = S.custom || {};
+    let key = name, n = 2;
+    while (S.custom[key]) { key = name + ' (' + n + ')'; n++; }
+    S.custom[key] = { words: words };
+    S.unit = key;
+    S.idx = 0;
+    saveState();
+    $('mask').classList.remove('on');
+    $('importText').value = '';
+    $('importErr').textContent = '';
+    renderUnits();
+    render();
+  };
+  document.addEventListener('dblclick', function () { $('mask').classList.add('on'); });
+}
+
+/* ---------- 启动 ---------- */
+loadState();
+bind();
+if (!S.unit) {
+  const u0 = DATA.units[0];
+  S.unit = u0 ? u0.name : '';
+  S.idx = 0;
+}
+renderUnits();
+render();
+</script>
+</body>
+</html>
