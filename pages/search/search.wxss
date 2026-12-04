@@ -68,6 +68,7 @@
   border-radius: 16rpx;
   margin-top: 12rpx;
 }
+.exam-tags { color: var(--ink-2); }
 .word-detail {
   margin-top: 16rpx;
   padding-top: 16rpx;

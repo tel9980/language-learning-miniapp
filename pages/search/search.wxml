@@ -39,9 +39,20 @@
         <view class="fav-btn {{favIds.indexOf(item.id) >= 0 ? 'on' : ''}}" data-id="{{item.id}}" catchtap="toggleFav" aria-role="button" aria-label="{{favIds.indexOf(item.id) >= 0 ? '取消收藏' : '收藏'}}">{{favIds.indexOf(item.id) >= 0 ? '⭐' : '☆'}}</view>
       </view>
       <view class="word-meaning">{{item.meaning}}</view>
-      <view class="word-cat">{{item.category}}</view>
+      <view class="word-cat">{{item.category}}<text wx:if="{{item.examTags}}" class="exam-tags"> · {{item.examTags}}</text></view>
 
       <view class="word-detail" wx:if="{{expandedId === item.id}}">
+        <!-- 第五十六轮：OpenJLPT 扩充词（CC BY-SA 4.0）：日文例句 + 英文翻译。
+             没有可信中文释义，明确写成「英文原义」，不机翻造假。 -->
+        <block wx:if="{{item.level}}">
+          <view class="detail-label">{{item.level}} · 假名</view>
+          <view class="detail-cn">{{item.kana}} · {{item.romaji}}</view>
+          <view class="detail-label">英文原义</view>
+          <view class="detail-en">{{item.meaningEn}}</view>
+          <view class="detail-label" wx:if="{{item.exJa}}">日文例句</view>
+          <view class="detail-en" wx:if="{{item.exJa}}">{{item.exJa}}</view>
+          <view class="detail-cn" wx:if="{{item.exEn}}">(英) {{item.exEn}}</view>
+        </block>
         <view class="detail-label">例句</view>
         <view class="detail-en">{{item.example}}</view>
         <view class="detail-cn">{{item.exampleCn}}</view>

@@ -2,7 +2,7 @@ const theme = require('../../utils/theme')
 const storage = require('../../utils/storage')
 const favorites = require('../../utils/favorites')
 const {
-  getWords, getLangMeta, getExamCategories, getWordsByCategory, wordExtra
+  getWords, getLangMeta, getExamCategories, getWordsByCategory, wordExtra, wordTags, searchPool
 } = require('../../utils/words')
 const sentences = require('../../utils/sentences')
 const nav = require('../../utils/nav')
@@ -163,7 +163,7 @@ Page({
     // 儿童模式过滤（第十二轮）：这是同类漏洞的第 7 处——学习页、到期队列、
     // 首页待复习、听写、测验、口语单词池、错词本都修过，只有搜索页还是全库。
     // 实测修前儿童模式下搜「全部单词」，30 条结果 30 条都是四级/六级词。
-    let words = kidMode.allowedWords(getWordsByCategory(lang, cat), kidMode.isKidOf(this))
+    let words = kidMode.allowedWords(searchPool(lang, cat), kidMode.isKidOf(this))
     // 只看收藏
     if (this.data.showMode === 'fav') {
       const favs = favorites.list(lang)
@@ -180,12 +180,17 @@ Page({
       // 第五十五轮：命中增强库时给这一条挂上「词根 / 同根词 / 美音」，
       // 详情区只在有值时出现对应行 —— 275/828 词有数据，其余和以前一样。
       const ex = wordExtra(lang, w.id)
-      if (!ex) return w
-      return Object.assign({}, w, {
-        extraUs: ex.us || '',
-        extraRoot: ex.root || '',
-        extraFam: ex.fam || ''
-      })
+      const tags = wordTags(lang, w.id)
+      const add = {}
+      if (ex) {
+        add.extraUs = ex.us || ''
+        add.extraRoot = ex.root || ''
+        add.extraFam = ex.fam || ''
+      }
+      // 第五十六轮：ECDICT（MIT）的考试标签只取事实 tag，806/828 词命中
+      if (tags) add.examTags = tags
+      if (!Object.keys(add).length) return w
+      return Object.assign({}, w, add)
     })
     const patch = {
       results: shown, resultCount: list.length,

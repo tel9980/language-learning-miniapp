@@ -38,7 +38,7 @@ const CATEGORY_ORDER = [
   '食物', '数字', '时间', '问候', '财务'
 ]
 function getExamCategories(lang) {
-  const list = getWords(lang)
+  const list = lang === 'ja' ? getWords(lang).concat(jlptWords()) : getWords(lang)
   const map = {}
   list.forEach(w => { map[w.category] = (map[w.category] || 0) + 1 })
   const known = CATEGORY_ORDER.filter(k => map[k])
@@ -64,7 +64,54 @@ function wordExtra(lang, id) {
   return _extraEn[id] || null
 }
 
+// 英语考试标签（中考/高考/四级…）：生成物在 words-tags.en.js，只有英语有。
+let _tagsEn = null
+function wordTags(lang, id) {
+  if (lang !== 'en' || !id) return ''
+  if (_tagsEn === null) {
+    try { _tagsEn = require('./words-tags.en').tags } catch (e) { _tagsEn = {} }
+  }
+  return _tagsEn[id] || ''
+}
+
+// 日语扩充词库（OpenJLPT CC BY-SA 4.0，事实字段）：转成项目词对象格式，
+// 与内置 110 词叠加后供搜索/选词用。内置词库本身不动，进度不会因升级错位。
+let _jlptAll = null
+function jlptWords() {
+  if (_jlptAll !== null) return _jlptAll
+  _jlptAll = []
+  try {
+    const ext = require('./words-extra.ja').list
+    ext.forEach(function (r) {
+      // r = [id,word,kana,romaji,level,meaningEn,exJa,exEn]
+      _jlptAll.push({
+        id: 'ja_x_' + r[0], word: r[1], phonetic: r[2],
+        meaning: r[5] ? '(英) ' + r[5] : '',
+        example: r[6] || '', exampleCn: r[7] ? '(英) ' + r[7] : '',
+        category: 'JLPT ' + r[4], level: r[4],
+        kana: r[2], romaji: r[3], meaningEn: r[5], exJa: r[6] || '', exEn: r[7] || ''
+      })
+    })
+  } catch (e) {
+    // 数据文件缺失：日语退回内置 110 词，不影响其他语种
+    _jlptAll = []
+  }
+  return _jlptAll
+}
+
+// 搜索用的词池：日语 = 内置 + JLPT 扩充，其余语种 = 内置
+function searchPool(lang, category) {
+  let list = getWords(lang)
+  if (lang === 'ja') {
+    const extra = jlptWords().filter(function (w) {
+      return !category || category === '全部' || w.category === category
+    })
+    list = list.concat(extra)
+  }
+  return (!category || category === '全部') ? list : list.filter(w => w.category === category)
+}
+
 module.exports = {
   WORDS, LANG_KEYS, getWords, getLangMeta, getExamCategories, getWordsByCategory,
-  wordExtra
+  wordExtra, wordTags, jlptWords, searchPool
 }

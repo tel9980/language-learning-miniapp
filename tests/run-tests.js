@@ -1070,7 +1070,7 @@ recordings.save('wxfile://tmp_abc.mp3', { label: 'hi' }).then((entry) => {
 }).then((entry) => {
   eq(entry, null, 'save resolves null when saveFile fails and nothing can be freed')
   return runExtraTests()
-}).then(() => runTailTests()).then(() => runSmokeTests()).then(() => runRound20Tests()).then(() => runKidArtTests()).then(() => runRound22Tests()).then(() => runRound23Tests()).then(() => runRound24Tests()).then(() => runRound25Tests()).then(() => runRound25bTests()).then(() => runRound26Tests()).then(() => runRound27Tests()).then(() => runRound28Tests()).then(() => runRound29Tests()).then(() => runRound29bTests()).then(() => runRound30Tests()).then(() => runRound31Tests()).then(() => runRound32Tests()).then(() => runRound33Tests()).then(() => runRound34Tests()).then(() => runRound35Tests()).then(() => runRound36Tests()).then(() => runRound37Tests()).then(() => runRound38Tests()).then(() => runRound39Tests()).then(() => runRound40Tests()).then(() => runRound41Tests()).then(() => runRound42Tests()).then(() => runRound43Tests()).then(() => runRound44Tests()).then(() => runRound45Tests()).then(() => runRound46Tests()).then(() => runRound47Tests()).then(() => runRound48Tests()).then(() => runRound49Tests()).then(() => runRound50Tests()).then(() => runRound51Tests()).then(() => runRound52Tests()).then(() => runRound53Tests()).then(() => runRound54Tests()).then(() => runRound55Tests()).then(() => {
+}).then(() => runTailTests()).then(() => runSmokeTests()).then(() => runRound20Tests()).then(() => runKidArtTests()).then(() => runRound22Tests()).then(() => runRound23Tests()).then(() => runRound24Tests()).then(() => runRound25Tests()).then(() => runRound25bTests()).then(() => runRound26Tests()).then(() => runRound27Tests()).then(() => runRound28Tests()).then(() => runRound29Tests()).then(() => runRound29bTests()).then(() => runRound30Tests()).then(() => runRound31Tests()).then(() => runRound32Tests()).then(() => runRound33Tests()).then(() => runRound34Tests()).then(() => runRound35Tests()).then(() => runRound36Tests()).then(() => runRound37Tests()).then(() => runRound38Tests()).then(() => runRound39Tests()).then(() => runRound40Tests()).then(() => runRound41Tests()).then(() => runRound42Tests()).then(() => runRound43Tests()).then(() => runRound44Tests()).then(() => runRound45Tests()).then(() => runRound46Tests()).then(() => runRound47Tests()).then(() => runRound48Tests()).then(() => runRound49Tests()).then(() => runRound50Tests()).then(() => runRound51Tests()).then(() => runRound52Tests()).then(() => runRound53Tests()).then(() => runRound54Tests()).then(() => runRound55Tests()).then(() => runRound56Tests()).then(() => {
   console.log(`\n单元测试结果：${pass} 通过 / ${fail} 失败`)
   if (fail) {
     failures.forEach(f => console.log('  ✗ ' + f))
@@ -2895,7 +2895,7 @@ async function runTailTests() {
 
     // R2 搜索页是第 7 个取词入口（前 6 个上一批修过，只有它还漏着）
     const searchSrcR = read('pages/search/search.js')
-    ok(/kidMode\.allowedWords\(getWordsByCategory\(lang, cat\)/.test(searchSrcR), '搜索结果要过儿童模式')
+    ok(/kidMode\.allowedWords\((getWordsByCategory|searchPool)\(lang, cat\)/.test(searchSrcR), '搜索结果要过儿童模式')
     ok(/const kidChanged = this\._catKid !== kidMode\.isKidOf\(this\)/.test(searchSrcR),
       '切模式后搜索页的分类下拉要跟着换')
     ok(/isKid \? kidMode\.filterCategories\(all\) : all/.test(searchSrcR),
@@ -7914,8 +7914,8 @@ async function runRound55Tests() {
   ok(/wordExtra\n?\s*\} = require\('\.\.\/\.\.\/utils\/words'\)/.test(sjs55) ||
     /wordExtra/.test(sjs55.split('\n').slice(0, 15).join('\n')), 'S55-4 搜索页引入了 wordExtra')
   ok(/const ex = wordExtra\(lang, w\.id\)/.test(sjs55), 'S55-4 每条结果按 lang+id 查增强信息')
-  ok(/extraUs: ex\.us \|\| ''/.test(sjs55) && /extraRoot: ex\.root \|\| ''/.test(sjs55) &&
-    /extraFam: ex\.fam \|\| ''/.test(sjs55), 'S55-4 三条都给空串兜底（没数据的词不受影响）')
+  ok(/add\.extraUs = ex\.us \|\| ''/.test(sjs55) && /add\.extraRoot = ex\.root \|\| ''/.test(sjs55) &&
+    /add\.extraFam = ex\.fam \|\| ''/.test(sjs55), 'S55-4 三条都给空串兜底（没数据的词不受影响）')
   ok(/detail-extra/.test(swxml55) && /item\.extraUs/.test(swxml55), 'S55-4 详情区露出美音')
   ok(/item\.extraRoot/.test(swxml55) && /item\.extraFam/.test(swxml55), 'S55-4 详情区露出词根/同根词')
   ok(/\.detail-extra/.test(swxss55) && /var\(--fs/.test(swxss55), 'S55-4 样式带字号变量')
@@ -7966,4 +7966,120 @@ async function runRound55Tests() {
   ok(bytes55 < 40 * 1024, 'S55-5 增强库 ' + Math.round(bytes55 / 1024) + 'KB < 40KB')
   const v55 = fs55.readFileSync(path55.join(root55, 'tools', 'validate.js'), 'utf8')
   ok(/tools\|tests\|deploy\|audio-src/.test(v55), 'S55-5 主包体积仍排除 deploy')
+}
+
+// ================= 第五十六轮：ECDICT 考试标签 + OpenJLPT 日语扩充 =================
+async function runRound56Tests() {
+  const fs56 = require('fs')
+  const path56 = require('path')
+  const root56 = path56.join(__dirname, '..')
+
+  // S56-1 生成脚本与产物存在、--check 通过
+  ok(fs56.existsSync(path56.join(root56, 'tools', 'build-word-tags.js')), 'S56-1 有 ECDICT 标签生成器')
+  ok(fs56.existsSync(path56.join(root56, 'utils', 'words-tags.en.js')), 'S56-1 有标签产物')
+  ok(fs56.existsSync(path56.join(root56, 'tools', 'build-jlpt-words.js')), 'S56-1 有 JLPT 生成器')
+  ok(fs56.existsSync(path56.join(root56, 'utils', 'words-extra.ja.js')), 'S56-1 有日语扩充产物')
+  const gen56 = fs56.readFileSync(path56.join(root56, 'tools', 'build-word-tags.js'), 'utf8')
+  ok(/只取\*\*事实字段 tag/.test(gen56) && /西里尔/.test(gen56),
+    'S56-1 注释写明音标不取的原因（ECDICT 音标是西里尔/ASCII，会改坏数据）')
+  const chk56a = require('child_process').spawnSync(process.execPath,
+    [path56.join(root56, 'tools', 'build-word-tags.js'), '--check'], { encoding: 'utf8', timeout: 30000 })
+  eq(chk56a.status, 0, 'S56-1 英语标签 --check 通过')
+  const chk56b = require('child_process').spawnSync(process.execPath,
+    [path56.join(root56, 'tools', 'build-jlpt-words.js'), '--check'], { encoding: 'utf8', timeout: 30000 })
+  eq(chk56b.status, 0, 'S56-1 日语扩充 --check 通过')
+
+  // S56-2 数据事实：标签只含 8 类，id 都属于英语词库；JLPT 事实字段合法
+  const tags56 = require('../utils/words-tags.en')
+  const en56 = require('../utils/words.en.js').words
+  const enIds56 = {}
+  en56.forEach(function (w) { enIds56[w.id] = true })
+  const valid56 = ['中考', '高考', '四级', '六级', '考研', '雅思', '托福', 'GRE']
+  let badTag56 = 0
+  Object.keys(tags56.tags).forEach(function (id) {
+    if (!enIds56[id]) badTag56++
+    tags56.tags[id].split(' ').forEach(function (t) { if (valid56.indexOf(t) < 0) badTag56++ })
+  })
+  eq(badTag56, 0, 'S56-2 所有标签 id 合法、标签名只含 8 类')
+  ok(tags56.size > 700 && tags56.size <= 828, 'S56-2 命中 ' + tags56.size + ' 词（700–828）')
+  ok(/中考/.test(tags56.tags.en_002) && /四级/.test(tags56.tags.en_002), 'S56-2 abandon 之外的真标签命中')
+  const ja56 = require('../utils/words-extra.ja')
+  ok(ja56.size > 2000, 'S56-2 日语扩充 ' + ja56.size + ' 条 > 2000')
+  let badRow56 = 0
+  ja56.list.forEach(function (r) {
+    if (r.length !== 8 || !r[1] || !r[2] || !/^N[1-5]$/.test(r[4])) badRow56++
+    if (r[5] && /[\u4e00-\u9fff]/.test(r[5])) badRow56++ // 英文释义不该含中文
+  })
+  eq(badRow56, 0, 'S56-2 日语行字段齐全、等级合法、没有伪造中文释义')
+
+  // S56-3 接入层：words.js 提供两个查询接口，搜索页真用了
+  const w56 = require('../utils/words')
+  eq(typeof w56.wordTags, 'function', 'S56-3 wordTags 存在')
+  eq(w56.wordTags('en', 'en_002'), tags56.tags.en_002, 'S56-3 英语按 id 查标签')
+  eq(w56.wordTags('ja', 'ja_001'), '', 'S56-3 非英语返回空')
+  eq(w56.wordTags('en', 'en_99999'), '', 'S56-3 查不到返回空')
+  eq(typeof w56.jlptWords, 'function', 'S56-3 jlptWords 存在')
+  ok(w56.jlptWords().length > 2000, 'S56-3 jlptWords 返回扩充词条')
+  ok(w56.jlptWords()[0].word === '会う' && !!w56.jlptWords()[0].meaningEn,
+    'S56-3 扩充词条转成项目词对象，含英文原义')
+  const sj56 = fs56.readFileSync(path56.join(root56, 'pages', 'search', 'search.js'), 'utf8')
+  ok(/wordTags, searchPool/.test(sj56.split('\n').slice(0, 8).join('\n')), 'S56-3 搜索页引入 wordTags/searchPool')
+  ok(/add\.examTags = tags/.test(sj56) && /searchPool\(lang, cat\)/.test(sj56), 'S56-3 搜索页挂考试标签并用扩充词池')
+  const sw56 = fs56.readFileSync(path56.join(root56, 'pages', 'search', 'search.wxml'), 'utf8')
+  ok(/item\.examTags/.test(sw56) && /item\.meaningEn/.test(sw56) && /item\.exJa/.test(sw56),
+    'S56-3 模板露出考试标签与日文例句')
+
+  // S56-4 行为：英语查词真挂标签、日语查词能搜到 JLPT 扩充词且不机翻
+  const sp56 = require('./smoke-pages')
+  const saved56 = {
+    wx: global.wx, getApp: global.getApp, App: global.App,
+    Behavior: global.Behavior, Component: global.Component, Page: global.Page
+  }
+  try {
+    const store56 = {}
+    sp56.seedStore(store56, { lang: 'en' })
+    global.wx = sp56.makeWx(store56)
+    global.getApp = function () { return { globalData: {} } }
+    global.App = function () {}
+    global.Behavior = function (o) { return o || {} }
+    global.Component = function () {}
+    let def56 = null
+    global.Page = function (d) { def56 = d; return d }
+    const spath56 = path56.join(root56, 'pages', 'search', 'search.js')
+    delete require.cache[spath56]
+    require(spath56)
+    const inst56 = sp56.hydrate(def56)
+    inst56.route = 'pages/search/search'
+    if (inst56.onLoad) inst56.onLoad({})
+    inst56.data.keyword = 'abandon'
+    inst56.doSearch(true)
+    const hit56 = (inst56.data.results || [])[0]
+    ok(!!hit56 && typeof hit56.examTags === 'string' && hit56.examTags.indexOf('四级') >= 0,
+      'S56-4 英语搜 abandon 挂上考试标签')
+    // 切日语搜「会う」：内置没有，只有扩充词能命中
+    inst56.data.lang = 'ja'
+    inst56.data.keyword = '会う'
+    inst56._applyLang && inst56._applyLang('ja')
+    inst56.doSearch(true)
+    const jaHit56 = (inst56.data.results || [])[0]
+    ok(!!jaHit56 && jaHit56.word === '会う' && /^ja_x_/.test(jaHit56.id),
+      'S56-4 日语扩充词能被搜到（内置 110 词里没有）')
+    ok(!!jaHit56 && jaHit56.meaningEn === 'to meet' && jaHit56.kana === 'あう' && !!jaHit56.exJa,
+      'S56-4 扩充词带假名/英文原义/日文例句，不伪造中文')
+  } catch (e56) {
+    ok(false, 'S56-4 行为测试自身出错：' + e56.message)
+  } finally {
+    Object.keys(saved56).forEach(function (k) {
+      if (saved56[k] === undefined) delete global[k]
+      else global[k] = saved56[k]
+    })
+  }
+
+  // S56-5 体积：两份产物都不进 deploy 词表；日语扩充文件可接受 (<600KB)
+  const tagsBytes56 = fs56.statSync(path56.join(root56, 'utils', 'words-tags.en.js')).size
+  const jaBytes56 = fs56.statSync(path56.join(root56, 'utils', 'words-extra.ja.js')).size
+  ok(tagsBytes56 < 60 * 1024, 'S56-5 英语标签 ' + Math.round(tagsBytes56 / 1024) + 'KB < 60KB')
+  ok(jaBytes56 < 600 * 1024, 'S56-5 日语扩充 ' + Math.round(jaBytes56 / 1024) + 'KB < 600KB')
+  const dep56 = fs56.readFileSync(path56.join(root56, 'deploy', 'data.json'), 'utf8')
+  ok(!/ja_x_/.test(dep56), 'S56-5 deploy 词表没被扩充词污染')
 }
