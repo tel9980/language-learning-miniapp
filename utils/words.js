@@ -52,4 +52,19 @@ function getWordsByCategory(lang, category) {
   return (!category || category === '全部') ? list : list.filter(w => w.category === category)
 }
 
-module.exports = { WORDS, LANG_KEYS, getWords, getLangMeta, getExamCategories, getWordsByCategory }
+// 英语词库增强信息（词根 / 同根词 / 美音）：生成物在 words-extra.en.js，
+// 只有英语有；按 id 查，查不到返回 null，页面据此决定要不要显示那一行。
+// 注意：**只在英语命中时 require**，别的语种不会为这份数据付解析成本。
+let _extraEn = null
+function wordExtra(lang, id) {
+  if (lang !== 'en' || !id) return null
+  if (_extraEn === null) {
+    try { _extraEn = require('./words-extra.en').rows } catch (e) { _extraEn = {} }
+  }
+  return _extraEn[id] || null
+}
+
+module.exports = {
+  WORDS, LANG_KEYS, getWords, getLangMeta, getExamCategories, getWordsByCategory,
+  wordExtra
+}

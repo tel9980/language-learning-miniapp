@@ -1070,7 +1070,7 @@ recordings.save('wxfile://tmp_abc.mp3', { label: 'hi' }).then((entry) => {
 }).then((entry) => {
   eq(entry, null, 'save resolves null when saveFile fails and nothing can be freed')
   return runExtraTests()
-}).then(() => runTailTests()).then(() => runSmokeTests()).then(() => runRound20Tests()).then(() => runKidArtTests()).then(() => runRound22Tests()).then(() => runRound23Tests()).then(() => runRound24Tests()).then(() => runRound25Tests()).then(() => runRound25bTests()).then(() => runRound26Tests()).then(() => runRound27Tests()).then(() => runRound28Tests()).then(() => runRound29Tests()).then(() => runRound29bTests()).then(() => runRound30Tests()).then(() => runRound31Tests()).then(() => runRound32Tests()).then(() => runRound33Tests()).then(() => runRound34Tests()).then(() => runRound35Tests()).then(() => runRound36Tests()).then(() => runRound37Tests()).then(() => runRound38Tests()).then(() => runRound39Tests()).then(() => runRound40Tests()).then(() => runRound41Tests()).then(() => runRound42Tests()).then(() => runRound43Tests()).then(() => runRound44Tests()).then(() => runRound45Tests()).then(() => runRound46Tests()).then(() => runRound47Tests()).then(() => runRound48Tests()).then(() => runRound49Tests()).then(() => runRound50Tests()).then(() => runRound51Tests()).then(() => runRound52Tests()).then(() => runRound53Tests()).then(() => runRound54Tests()).then(() => {
+}).then(() => runTailTests()).then(() => runSmokeTests()).then(() => runRound20Tests()).then(() => runKidArtTests()).then(() => runRound22Tests()).then(() => runRound23Tests()).then(() => runRound24Tests()).then(() => runRound25Tests()).then(() => runRound25bTests()).then(() => runRound26Tests()).then(() => runRound27Tests()).then(() => runRound28Tests()).then(() => runRound29Tests()).then(() => runRound29bTests()).then(() => runRound30Tests()).then(() => runRound31Tests()).then(() => runRound32Tests()).then(() => runRound33Tests()).then(() => runRound34Tests()).then(() => runRound35Tests()).then(() => runRound36Tests()).then(() => runRound37Tests()).then(() => runRound38Tests()).then(() => runRound39Tests()).then(() => runRound40Tests()).then(() => runRound41Tests()).then(() => runRound42Tests()).then(() => runRound43Tests()).then(() => runRound44Tests()).then(() => runRound45Tests()).then(() => runRound46Tests()).then(() => runRound47Tests()).then(() => runRound48Tests()).then(() => runRound49Tests()).then(() => runRound50Tests()).then(() => runRound51Tests()).then(() => runRound52Tests()).then(() => runRound53Tests()).then(() => runRound54Tests()).then(() => runRound55Tests()).then(() => {
   console.log(`\n单元测试结果：${pass} 通过 / ${fail} 失败`)
   if (fail) {
     failures.forEach(f => console.log('  ✗ ' + f))
@@ -7858,4 +7858,112 @@ async function runRound54Tests() {
   const v54 = fs54.readFileSync(path54.join(root54, 'tools', 'validate.js'), 'utf8')
   ok(/\(\^\\(\\\.github\|tools\|tests\|deploy\|audio-src\\)/.test(v54) || /tools\|tests\|deploy\|audio-src/.test(v54),
     'S54-5 validate 的主包体积确实排除 deploy（否则这个 html 会算进 2MB）')
+}
+
+// ---- 第五十五轮：TypeWords 增强信息（只收可核实事实，不收中文词源长文） ----
+async function runRound55Tests() {
+  const fs55 = require('fs')
+  const path55 = require('path')
+  const root55 = path55.join(__dirname, '..')
+
+  // S55-1 来源与生成脚本
+  ok(fs55.existsSync(path55.join(root55, 'tools', 'build-words-extra.js')), 'S55-1 有生成脚本')
+  ok(fs55.existsSync(path55.join(root55, 'utils', 'words-extra.en.js')), 'S55-1 有生成物')
+  const gen55 = fs55.readFileSync(path55.join(root55, 'tools', 'build-words-extra.js'), 'utf8')
+  ok(/function rootOk\(/.test(gen55), 'S55-1 生成器里有词根过滤闸')
+  ok(/a\.indexOf\(b\) >= 0 \|\| b\.indexOf\(a\) >= 0/.test(gen55), 'S55-1 过滤用「互为子串」')
+  ok(/不含中文词源长文/.test(gen55), 'S55-1 注释说明不收中文词源长文')
+  const chk55 = require('child_process').spawnSync(process.execPath,
+    [path55.join(root55, 'tools', 'build-words-extra.js'), '--check'], { encoding: 'utf8', timeout: 30000 })
+  eq(chk55.status, 0, 'S55-1 --check 通过')
+
+  // S55-2 数据事实：词根必须和词形对得上，fam 必须配 root
+  const extra55 = require('../utils/words-extra.en')
+  const en55 = require('../utils/words.en.js').words
+  ok(extra55.size > 200 && extra55.size < 400, 'S55-2 条目数 ' + extra55.size + ' 在 200–400')
+  let rootBad55 = 0, famNoRoot55 = 0
+  Object.keys(extra55.rows).forEach(function (id) {
+    const e = extra55.rows[id]
+    const w = en55.filter(function (x) { return x.id === id })[0]
+    if (!e.root || !w) return
+    const a = w.word.toLowerCase(), b = e.root.toLowerCase()
+    if (!(a === b || a.indexOf(b) >= 0 || b.indexOf(a) >= 0)) rootBad55++
+    if (e.fam && !e.root) famNoRoot55++
+  })
+  eq(rootBad55, 0, 'S55-2 所有保留的 root 都与词形互为子串')
+  eq(famNoRoot55, 0, 'S55-2 有同根词必有词根')
+  // 已知的错误词根必须被剔掉
+  const ab55 = extra55.rows.en_001
+  ok(!!ab55 && ab55.root === 'abandon', 'S55-2 en_001 词根是 abandon（不是 background）')
+  ok(!extra55.rows.en_002 || !extra55.rows.en_002.root || extra55.rows.en_002.root !== 'bath',
+    'S55-2 明显跑偏的 root 没混进来')
+
+  // S55-3 查询接口：只有英语、只按 id、查不到返回 null
+  const words55 = require('../utils/words')
+  eq(typeof words55.wordExtra, 'function', 'S55-3 words.wordExtra 存在')
+  ok(!!words55.wordExtra('en', 'en_001'), 'S55-3 英语命中返回对象')
+  eq(words55.wordExtra('ja', 'ja_001'), null, 'S55-3 非英语返回 null')
+  eq(words55.wordExtra('en', 'en_99999'), null, 'S55-3 查不到返回 null')
+  const wu55 = fs55.readFileSync(path55.join(root55, 'utils', 'words.js'), 'utf8')
+  ok(/if \(lang !== 'en' \|\| !id\) return null/.test(wu55), 'S55-3 非英语不 require 增强库')
+
+  // S55-4 搜索页露出：只在详情区、只在有值时
+  const sjs55 = fs55.readFileSync(path55.join(root55, 'pages', 'search', 'search.js'), 'utf8')
+  const swxml55 = fs55.readFileSync(path55.join(root55, 'pages', 'search', 'search.wxml'), 'utf8')
+  const swxss55 = fs55.readFileSync(path55.join(root55, 'pages', 'search', 'search.wxss'), 'utf8')
+  ok(/wordExtra\n?\s*\} = require\('\.\.\/\.\.\/utils\/words'\)/.test(sjs55) ||
+    /wordExtra/.test(sjs55.split('\n').slice(0, 15).join('\n')), 'S55-4 搜索页引入了 wordExtra')
+  ok(/const ex = wordExtra\(lang, w\.id\)/.test(sjs55), 'S55-4 每条结果按 lang+id 查增强信息')
+  ok(/extraUs: ex\.us \|\| ''/.test(sjs55) && /extraRoot: ex\.root \|\| ''/.test(sjs55) &&
+    /extraFam: ex\.fam \|\| ''/.test(sjs55), 'S55-4 三条都给空串兜底（没数据的词不受影响）')
+  ok(/detail-extra/.test(swxml55) && /item\.extraUs/.test(swxml55), 'S55-4 详情区露出美音')
+  ok(/item\.extraRoot/.test(swxml55) && /item\.extraFam/.test(swxml55), 'S55-4 详情区露出词根/同根词')
+  ok(/\.detail-extra/.test(swxss55) && /var\(--fs/.test(swxss55), 'S55-4 样式带字号变量')
+
+  // S55-6 行为：真跑一次 doSearch，确认增强字段挂到结果上（静态正则挡不住写错分支）
+  try {
+    const sp55 = require('./smoke-pages')
+    const store55 = {}
+    sp55.seedStore(store55)
+    const saved55 = {
+      wx: global.wx, getApp: global.getApp, App: global.App,
+      Behavior: global.Behavior, Component: global.Component, Page: global.Page
+    }
+    try {
+      global.wx = sp55.makeWx(store55)
+      global.getApp = function () { return { globalData: {} } }
+      global.App = function () {}
+      global.Behavior = function (o) { return o || {} }
+      global.Component = function () {}
+      let def55 = null
+      global.Page = function (d) { def55 = d; return d }
+      // 清掉 search 页模块缓存，保证拿到刚 require 的最新版本
+      const sp55path = path55.join(root55, 'pages', 'search', 'search.js')
+      delete require.cache[sp55path]
+      require(sp55path)
+      const inst55 = sp55.hydrate(def55)
+      inst55.route = 'pages/search/search'
+      if (inst55.onLoad) inst55.onLoad({})
+      inst55.data.keyword = 'abandon'
+      inst55.doSearch(true)
+      const hit55 = (inst55.data.results || [])[0]
+      ok(!!hit55 && hit55.extraRoot === 'abandon', 'S55-6 doSearch 给 abandon 挂上词根 abandon')
+      ok(!!hit55 && typeof hit55.extraFam === 'string' && hit55.extraFam.indexOf('abandonment') >= 0,
+        'S55-6 同根词串带 abandonment')
+      ok(!!hit55 && hit55.extraUs === '', 'S55-6 没美音的词给空串（详情行不显示）')
+    } finally {
+      Object.keys(saved55).forEach(function (k) {
+        if (saved55[k] === undefined) delete global[k]
+        else global[k] = saved55[k]
+      })
+    }
+  } catch (e55) {
+    ok(false, 'S55-6 行为测试自身出错：' + e55.message)
+  }
+
+  // S55-5 体积：增强库不进 deploy 词表产物、validate 仍排除 deploy
+  const bytes55 = fs55.statSync(path55.join(root55, 'utils', 'words-extra.en.js')).size
+  ok(bytes55 < 40 * 1024, 'S55-5 增强库 ' + Math.round(bytes55 / 1024) + 'KB < 40KB')
+  const v55 = fs55.readFileSync(path55.join(root55, 'tools', 'validate.js'), 'utf8')
+  ok(/tools\|tests\|deploy\|audio-src/.test(v55), 'S55-5 主包体积仍排除 deploy')
 }

@@ -2,7 +2,7 @@ const theme = require('../../utils/theme')
 const storage = require('../../utils/storage')
 const favorites = require('../../utils/favorites')
 const {
-  getWords, getLangMeta, getExamCategories, getWordsByCategory
+  getWords, getLangMeta, getExamCategories, getWordsByCategory, wordExtra
 } = require('../../utils/words')
 const sentences = require('../../utils/sentences')
 const nav = require('../../utils/nav')
@@ -176,7 +176,17 @@ Page({
         (w.example || '').toLowerCase().indexOf(kw) >= 0
     })
     const count = reset === false ? this.data.visibleCount : 30
-    const shown = list.slice(0, count)
+    const shown = list.slice(0, count).map(function (w) {
+      // 第五十五轮：命中增强库时给这一条挂上「词根 / 同根词 / 美音」，
+      // 详情区只在有值时出现对应行 —— 275/828 词有数据，其余和以前一样。
+      const ex = wordExtra(lang, w.id)
+      if (!ex) return w
+      return Object.assign({}, w, {
+        extraUs: ex.us || '',
+        extraRoot: ex.root || '',
+        extraFam: ex.fam || ''
+      })
+    })
     const patch = {
       results: shown, resultCount: list.length,
       favIds: favorites.list(lang),

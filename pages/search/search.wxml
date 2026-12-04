@@ -45,6 +45,11 @@
         <view class="detail-label">例句</view>
         <view class="detail-en">{{item.example}}</view>
         <view class="detail-cn">{{item.exampleCn}}</view>
+        <!-- 第五十五轮：TypeWords 增强信息只显示有据可查的三行；没有数据的词
+             和以前完全一样（不能为了凑版面编词源）。 -->
+        <view class="detail-extra" wx:if="{{item.extraUs}}">美音 /{{item.extraUs}}/</view>
+        <view class="detail-extra" wx:if="{{item.extraRoot}}">词根 {{item.extraRoot}}</view>
+        <view class="detail-extra" wx:if="{{item.extraFam}}">同根 {{item.extraFam}}</view>
         <!-- 去跟读这个词（第十二轮）：句子结果一直有「去跟读这句」，
              单词结果只有播放和收藏，想练发音只能退出去在口语页翻队列找它。 -->
         <view class="mini-btn" data-id="{{item.id}}" catchtap="practiceOne" aria-role="button">🎤 去跟读这个词</view>

@@ -76,6 +76,13 @@
 .detail-label { font-size: calc(22rpx * var(--fs, 1) * var(--kid, 1)); color: var(--ink-2); margin-bottom: 8rpx; }
 .detail-en { font-size: calc(28rpx * var(--fs, 1) * var(--kid, 1)); color: #1f2533; }
 .detail-cn { font-size: calc(26rpx * var(--fs, 1) * var(--kid, 1)); color: #6b7280; margin-top: 6rpx; }
+/* 第五十五轮：词根 / 同根词 / 美音（来自可核实的增强数据，没数据的词没有这几行） */
+.detail-extra {
+  font-size: calc(24rpx * var(--fs, 1) * var(--kid, 1));
+  color: var(--ink-2);
+  margin-top: 6rpx;
+  line-height: 1.5;
+}
 
 .empty {
   text-align: center;
